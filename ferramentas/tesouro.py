@@ -12,9 +12,11 @@ dados/tesouro.json (uns poucos KB):
 Só lê dados públicos do Tesouro; não toca em nenhum dado do Oink.
 """
 import csv
+import datetime
 import io
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.request
@@ -59,17 +61,44 @@ def ano_do_nome(tipo, venc):
     return ano
 
 
-def baixar(tentativas=5):
-    # O site do Tesouro às vezes derruba a conexão (RemoteDisconnected): tenta de novo, esperando mais a cada vez.
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+DIAS_ATE_ALARME = 5  # só vira erro (e-mail do GitHub) se os preços salvos ficarem mais velhos que isso
+
+
+def _pelo_python():
+    req = urllib.request.Request(URL, headers={"User-Agent": UA})
+    return urllib.request.urlopen(req, timeout=300).read()
+
+
+def _pelo_curl():  # outro "jeito de conversar" com o site; às vezes passa quando o Python é barrado
+    r = subprocess.run(["curl", "-sSfL", "--http1.1", "--retry", "2", "--max-time", "300", "-A", UA, URL],
+                       capture_output=True, timeout=400)
+    if r.returncode != 0:
+        raise RuntimeError(f"curl {r.returncode}: {r.stderr.decode(errors='ignore').strip()}")
+    return r.stdout
+
+
+def baixar(tentativas=4):
+    # Desde 2026-11-21 o site do Tesouro recusa a conexão de parte das máquinas do GitHub
+    # ("Connection reset by peer"). Tenta pelos dois jeitos, esperando mais a cada vez.
     for n in range(1, tentativas + 1):
-        try:
-            req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (oink-robo-tesouro)"})
-            return urllib.request.urlopen(req, timeout=300).read()
-        except Exception as e:
-            print(f"Tentativa {n}/{tentativas} falhou: {e!r}", file=sys.stderr)
-            if n == tentativas:
-                raise
+        for jeito in (_pelo_python, _pelo_curl):
+            try:
+                return jeito()
+            except Exception as e:
+                print(f"Tentativa {n}/{tentativas} ({jeito.__name__}) falhou: {e!r}", file=sys.stderr)
+        if n < tentativas:
             time.sleep(20 * n)
+    return None
+
+
+def idade_dos_precos_salvos():
+    try:
+        with open(SAIDA, encoding="utf-8") as f:
+            data = json.load(f)["data"]
+        return (datetime.date.today() - datetime.date.fromisoformat(data)).days, data
+    except Exception:
+        return None, None
 
 
 def main():
@@ -77,6 +106,13 @@ def main():
         bruto = open(sys.argv[1], "rb").read()
     else:
         bruto = baixar()
+        if bruto is None:
+            dias, data = idade_dos_precos_salvos()
+            if dias is not None and dias <= DIAS_ATE_ALARME:
+                # O app continua com os preços de antes; a próxima rodada tenta de novo. Não é erro.
+                print(f"Site do Tesouro recusou desta vez; ficam os preços de {data} ({dias} dia(s)). Tento na próxima rodada.")
+                return
+            sys.exit(f"Site do Tesouro recusando há dias: preços salvos são de {data}. Precisa olhar.")
     linhas = list(csv.reader(io.StringIO(bruto.decode("latin-1")), delimiter=";"))
     cab = linhas[0]
     i = {nome: cab.index(nome) for nome in ("Tipo Titulo", "Data Vencimento", "Data Base", "Taxa Venda Manha", "PU Venda Manha")}

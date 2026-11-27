@@ -4,8 +4,10 @@ name: Preços do Tesouro
 # e atualiza dados/tesouro.json (o app lê esse arquivinho). Só dados públicos.
 on:
   schedule:
-    - cron: "17 11 * * *"   # 8h17 em Brasília
-    - cron: "47 22 * * *"   # 19h47 em Brasília
+    # A cada 3 horas: o site do Tesouro às vezes recusa a máquina do GitHub, então
+    # rodar mais vezes aumenta a chance de pegar os preços no mesmo dia.
+    # (Só cria "foto" quando os preços mudam.)
+    - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
