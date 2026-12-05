@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Tags, Trash2, X, Check, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2 } from "lucide-react";
 import { nuvem, registrar } from "./pessoal/nuvem.js";
-import { usePrefs, IconeOink } from "./tema.jsx";
+import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
 import { supabase } from "./supa.js";
 
 // Configurações do app todo. Regras de segurança (skill zero-data-loss):
@@ -165,10 +165,17 @@ export function AvisoDesfazerGeral() {
   return (
     <>
       <style>{`
-        .cf-aviso{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:90;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);
-          background:var(--o-ink);color:var(--o-bg);border-radius:16px;padding:10px 10px 10px 16px;font:800 14px 'Nunito',sans-serif;box-shadow:0 16px 40px -12px rgba(0,0,0,.6)}
-        .cf-aviso button{border:none;border-radius:10px;background:var(--o-bg);color:var(--o-entrou);font:900 13px 'Nunito',sans-serif;padding:8px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-        .cf-aviso .cf-aviso-x{background:transparent;color:var(--o-bg);padding:6px}
+        .cf-aviso{position:fixed;left:0;right:0;top:calc(12px + env(safe-area-inset-top));z-index:90;width:fit-content;max-width:min(560px,calc(100vw - 24px));margin:0 auto;
+          display:flex;align-items:center;gap:8px;background:var(--o-ink);color:var(--o-bg);border-radius:28px;padding:8px 8px 8px 18px;
+          font:800 14px/1.35 'Nunito',sans-serif;box-shadow:var(--o-sombra-flut);animation:cf-aviso-chega .4s var(--o-chega)}
+        @keyframes cf-aviso-chega{from{opacity:0;transform:translateY(-14px)}}
+        .cf-aviso > span{flex:1;min-width:0;padding:4px 0}
+        .cf-aviso button{flex-shrink:0;height:36px;border:none;border-radius:18px;background:var(--o-lima);color:var(--o-lima-ink);font:900 13px 'Nunito',sans-serif;
+          padding:0 14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+        .cf-aviso button:disabled{opacity:.6;cursor:default}
+        .cf-aviso .cf-aviso-x{width:36px;padding:0;justify-content:center;border-radius:50%;background:transparent;color:var(--o-bg)}
+        .cf-aviso button:focus-visible{outline:2px solid var(--o-bg);outline-offset:2px}
+        @media (prefers-reduced-motion:reduce){.cf-aviso{animation:none}}
       `}</style>
       <div className="cf-aviso" role="status">
         <span>{txt} O que tinha antes ficou guardado.</span>
@@ -179,17 +186,23 @@ export function AvisoDesfazerGeral() {
   );
 }
 
-function Item({ titulo, sub, children, onClick }) {
+// Uma linha de um card: quadradinho de cor suave com o ícone, título, subtítulo e o controle à direita.
+function Item({ titulo, sub, children, onClick, icone: Icone, tinta }) {
+  const quadro = Icone ? <span className={"cf-qd " + tinta} aria-hidden="true"><Icone size={19} strokeWidth={2} /></span> : null;
+  const texto = <div className="cf-item-txt"><b>{titulo}</b>{sub && <small>{sub}</small>}</div>;
   return onClick
-    ? <button className="cf-item cf-item-bt" onClick={onClick}><div><b>{titulo}</b>{sub && <small>{sub}</small>}</div>{children || <ChevronRight size={18} className="cf-fraco" />}</button>
-    : <div className="cf-item"><div><b>{titulo}</b>{sub && <small>{sub}</small>}</div>{children}</div>;
+    ? <button className="cf-item cf-item-bt" onClick={onClick}>{quadro}{texto}{children || <ChevronRight size={16} strokeWidth={2.4} className="cf-seta" aria-hidden="true" />}</button>
+    : <div className="cf-item">{quadro}{texto}{children}</div>;
 }
 
+// Mini pílula de opções. A pílula escura desliza até a opção escolhida (só visual: quem guarda a escolha é o onChange).
 function Seg({ opcoes, valor, onChange, rotulo }) {
+  const [caixaRef, pilula] = usePilula([valor]);
   return (
-    <div className="cf-seg" role="radiogroup" aria-label={rotulo}>
+    <div className={"cf-seg" + (pilula.opacity === 1 ? " cf-seg-ok" : "")} role="radiogroup" aria-label={rotulo} ref={caixaRef}>
+      <span className="cf-seg-pil" data-pilula aria-hidden="true" style={pilula} />
       {opcoes.map(([k, t]) => (
-        <button key={k} role="radio" aria-checked={valor === k} className={valor === k ? "on" : ""} onClick={() => onChange(k)}>{t}</button>
+        <button key={k} role="radio" aria-checked={valor === k} className={valor === k ? "on" : ""} data-on={valor === k ? "1" : undefined} onClick={() => onChange(k)}>{t}</button>
       ))}
     </div>
   );
@@ -353,101 +366,54 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
 
   return (
     <div className={"cf-tela" + (larga ? " cf-larga" : "")}>
-      <style>{`
-        .cf-tela{position:fixed;inset:0;z-index:55;background:var(--o-bg);overflow-y:auto;font-family:'Nunito',sans-serif;color:var(--o-ink);animation:oink-sobe .25s cubic-bezier(.22,.9,.32,1)}
-        html[data-plat="mac"] .cf-tela{background:color-mix(in srgb, var(--o-bg) 78%, transparent);backdrop-filter:blur(40px) saturate(150%);-webkit-backdrop-filter:blur(40px) saturate(150%)}
-        .cf-larga{left:276px}
-        .cf-in{max-width:980px;margin:0 auto;padding:18px 16px 60px}
-        .cf-topo{display:flex;align-items:center;gap:12px;padding:6px 0 8px}
-        .cf-topo h1{margin:0;font-size:28px;font-weight:900}
-        .cf-ib{width:44px;height:44px;border-radius:15px;border:1px solid var(--o-line);background:var(--o-sf);color:var(--o-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
-        .cf-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px}
-        .cf-larga .cf-grade{grid-template-columns:repeat(2,minmax(0,1fr))}
-        .cf-sec{font-size:12px;font-weight:900;letter-spacing:.07em;color:var(--o-faint);padding:18px 8px 8px}
-        .cf-caixa{background:var(--o-sf);border:1px solid var(--o-line);border-radius:22px;overflow:hidden}
-        .cf-item{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border:none;border-bottom:1px solid var(--o-line2);background:transparent;color:var(--o-ink);text-align:left;font-family:inherit}
-        .cf-item:last-child{border-bottom:none}
-        .cf-item > div{flex-grow:1;min-width:0}
-        .cf-item b{display:block;font-size:15px;font-weight:800}
-        .cf-item small{display:block;font-size:12.5px;color:var(--o-faint);font-weight:600;margin-top:2px}
-        .cf-item-bt{cursor:pointer}
-        .cf-item-bt:hover{background:color-mix(in srgb, var(--o-ink) 5%, transparent)}
-        .cf-fraco{color:var(--o-faint)}
-        .cf-status{display:flex;align-items:center;gap:14px;padding:16px;background:linear-gradient(160deg,#1E8A5E,#0C5237);color:#fff}
-        .cf-status b{display:block;font-weight:900}
-        .cf-status small{display:block;font-size:12.5px;color:#C9F1DC;font-weight:600}
-        .cf-bt-verde{height:38px;padding:0 14px;border:none;border-radius:999px;background:linear-gradient(180deg,#7DF0B6,#3CC486);color:#06301E;font:900 13px 'Nunito',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
-        .cf-bt-verde:disabled{opacity:.5}
-        .cf-bt-perigo{height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--o-saiu);background:transparent;color:var(--o-saiu);font:900 13px 'Nunito',sans-serif;cursor:pointer;flex-shrink:0}
-        .cf-bt-perigo.armado{background:var(--o-saiu);color:#fff}
-        .cf-seg{display:flex;background:var(--o-sf2);border-radius:12px;padding:3px;flex-shrink:0}
-        .cf-seg button{border:none;background:transparent;color:var(--o-faint);font:800 12.5px 'Nunito',sans-serif;padding:7px 10px;border-radius:9px;cursor:pointer}
-        .cf-seg button.on{background:var(--o-ink);color:var(--o-bg)}
-        .cf-msg{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--o-sf2);font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
-        .cf-msg button{border:none;background:none;color:var(--o-faint);cursor:pointer}
-        .cf-fim{text-align:center;padding:30px 0 10px}
-        .cf-fim .oink-logo{font-size:30px}
-        .cf-fim div{font-size:13px;color:var(--o-faint);font-weight:700}
-        .cf-modal-fundo{position:fixed;inset:0;z-index:70;background:rgba(4,8,6,.72);display:flex;align-items:center;justify-content:center;padding:18px}
-        .cf-modal{width:100%;max-width:440px;background:var(--o-sf);border:1px solid var(--o-line);border-radius:24px;padding:22px 18px 18px;display:flex;flex-direction:column;gap:12px}
-        .cf-modal h2{margin:0;font-size:20px;font-weight:900}
-        .cf-modal p{margin:0;color:var(--o-soft);font-size:14px;line-height:1.5}
-        .cf-modal .cf-linha-bts{display:flex;gap:10px}
-        .cf-modal .cf-linha-bts button{flex:1;height:50px;border-radius:16px;font:900 15px 'Nunito',sans-serif;cursor:pointer}
-        .cf-b-sec{border:1px solid var(--o-line);background:transparent;color:var(--o-ink)}
-        .cf-b-pri{border:none;background:var(--o-entrou);color:var(--o-entrou-deep)}
-        .cf-b-verm{border:none;background:var(--o-saiu);color:#fff}
-        .cf-opcoes{display:flex;flex-direction:column;gap:8px}
-        .cf-opcoes button{height:50px;border-radius:14px;border:1px solid var(--o-line);background:var(--o-sf2);color:var(--o-ink);font:800 15px 'Nunito',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-      `}</style>
+      {/* o visual desta tela mora em src/visual/config.js */}
       <div className="cf-in">
         <div className="cf-topo">
-          <button className="cf-ib" aria-label="Voltar" onClick={onFechar}><ChevronLeft size={20} /></button>
+          <button className="cf-ib" aria-label="Voltar" onClick={onFechar}><ChevronLeft size={19} strokeWidth={2.2} /></button>
           <h1>Configurações</h1>
         </div>
 
+        <div className="cf-status"><ShieldCheck size={24} strokeWidth={2} aria-hidden="true" /><div><b>Backup automático ligado</b><small>Último: {ultimoBackup} · uma cópia por dia, guardada no cofre</small></div></div>
+
         <div className="cf-grade">
           <div>
-            <div className="cf-sec">SEUS DADOS</div>
+            <div className="cf-sec">Seus dados</div>
             <div className="cf-caixa">
-              <div className="cf-status"><ShieldCheck size={30} /><div><b>Backup automático ligado</b><small>Último: {ultimoBackup} · uma cópia por dia, guardada no cofre</small></div></div>
-              <Item titulo="Baixar backup de tudo" sub="Contas da casa, Minhas contas e Investimentos num arquivo só">
-                <button className="cf-bt-verde" disabled={ocupado} onClick={backupTudo}><Download size={15} /> Baixar</button>
+              <Item icone={Download} tinta="ceu" titulo="Baixar backup de tudo" sub="Contas da casa, Minhas contas e Investimentos num arquivo só">
+                <button className="cf-bt-verde" disabled={ocupado} onClick={backupTudo}>Baixar</button>
               </Item>
-              <Item titulo="Exportar uma aba" sub="Escolha a aba e o formato (pra levar pra outro app ou planilha)" onClick={() => setExportando(true)} />
-              <Item titulo="Restaurar de um arquivo" sub="Usa um arquivo de “Baixar backup de tudo” · pede confirmação e dá pra desfazer" onClick={() => arquivoRef.current?.click()}>
-                <Upload size={18} className="cf-fraco" />
-              </Item>
-              <Item titulo="Registro de atividades" sub="Tudo que foi lançado, mudado ou apagado" onClick={() => abrirNaAba("atividades")}><History size={18} className="cf-fraco" /></Item>
+              <Item icone={Table2} tinta="lilas" titulo="Exportar uma aba" sub="Escolha a aba e o formato (pra levar pra outro app ou planilha)" onClick={() => setExportando(true)} />
+              <Item icone={Upload} tinta="pessego" titulo="Restaurar de um arquivo" sub="Usa um arquivo de “Baixar backup de tudo” · pede confirmação e dá pra desfazer" onClick={() => arquivoRef.current?.click()} />
+              <Item icone={History} tinta="manteiga" titulo="Registro de atividades" sub="Tudo que foi lançado, mudado ou apagado" onClick={() => abrirNaAba("atividades")} />
             </div>
             <input ref={arquivoRef} type="file" accept="application/json,.json" style={{ display: "none" }} onChange={escolherArquivo} />
           </div>
 
           <div>
-            <div className="cf-sec">PREFERÊNCIAS (neste aparelho)</div>
+            <div className="cf-sec">Preferências (neste aparelho)</div>
             <div className="cf-caixa">
-              <Item titulo="Ordem dos lançamentos" sub="Pela data">
+              <Item icone={ArrowUpDown} tinta="salvia" titulo="Ordem dos lançamentos" sub="Pela data">
                 <Seg rotulo="Ordem" valor={prefs.ordem} onChange={(v) => setPref("ordem", v)} opcoes={[["crescente", "Crescente"], ["decrescente", "Decrescente"]]} />
               </Item>
-              <Item titulo="Período padrão" sub="O que aparece ao abrir o app">
+              <Item icone={CalendarDays} tinta="ceu" titulo="Período padrão" sub="O que aparece ao abrir o app">
                 <Seg rotulo="Período padrão" valor={prefs.periodo} onChange={(v) => setPref("periodo", v)} opcoes={[["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]]} />
               </Item>
-              <Item titulo="Aparência">
+              <Item icone={Contrast} tinta="lilas" titulo="Aparência">
                 <Seg rotulo="Aparência" valor={prefs.aparencia} onChange={(v) => setPref("aparencia", v)} opcoes={[["escuro", "Escuro"], ["claro", "Claro"], ["auto", "Auto"]]} />
               </Item>
-              <Item titulo="Categorias" sub="Criar, editar, arquivar" onClick={() => abrirNaAba("categorias")}><Tags size={18} className="cf-fraco" /></Item>
+              <Item icone={LayoutGrid} tinta="rosa" titulo="Categorias" sub="Criar, editar, arquivar" onClick={() => abrirNaAba("categorias")} />
             </div>
 
-            <div className="cf-sec">ESTE APARELHO</div>
+            <div className="cf-sec">Este aparelho</div>
             <div className="cf-caixa">
-              <Item titulo="Sair deste aparelho" sub={emailEntrada ? `Entrou como ${emailEntrada} · pra voltar, é só pedir o link de novo` : "Pra voltar, é só pedir o link de novo"}>
+              <Item icone={LogOut} tinta="menta" titulo="Sair deste aparelho" sub={emailEntrada ? `Entrou como ${emailEntrada} · pra voltar, é só pedir o link de novo` : "Pra voltar, é só pedir o link de novo"}>
                 <button className={"cf-bt-perigo" + (sairArmado ? " armado" : "")} onClick={tocarSair}>{sairArmado ? "Toque de novo pra sair" : "Sair"}</button>
               </Item>
             </div>
 
-            <div className="cf-sec">COMEÇAR DO ZERO</div>
+            <div className="cf-sec">Começar do zero</div>
             <div className="cf-caixa">
-              <Item titulo="Apagar os lançamentos de Minhas contas" sub="As categorias ficam. Guarda uma cópia antes e dá pra desfazer. (Pra aba da casa, use o botão no fim dela.)">
+              <Item icone={Trash2} tinta="coral" titulo="Apagar os lançamentos de Minhas contas" sub="As categorias ficam. Guarda uma cópia antes e dá pra desfazer. (Pra aba da casa, use o botão no fim dela.)">
                 <button className={"cf-bt-perigo" + (zeroArmado ? " armado" : "")} disabled={ocupado} onClick={tocarZero}>{zeroTxt}</button>
               </Item>
             </div>
