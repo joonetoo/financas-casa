@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
-import { Carregando, SemInternet } from "./tema.jsx";
+import { Carregando, SemInternet, IconeOink } from "./tema.jsx";
+import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
 import {
@@ -28,6 +29,8 @@ import {
   Eye,
   EyeOff,
   CalendarPlus,
+  Pencil,
+  Settings,
 } from "lucide-react";
 import { supabase } from "./supa.js";
 
@@ -170,6 +173,14 @@ function budgetState(orcamento, gasto) {
     color: pct >= 85 ? "var(--warn)" : "var(--pos)",
   };
 }
+
+// Só aparência (Oink 2.0): a classe da etiqueta colorida sai do MESMO estado de
+// cima (verde folga, amarela no limite/>=85%, vermelha acima) e o "R$" some onde
+// o espaço é curto. Nada aqui calcula nem grava valor.
+const etqDe = (est) => (est.over ? "er" : est.word || est.color === "var(--warn)" ? "av" : "ok");
+const semRS = (texto) => String(texto).replace(/^(-?)R\$\s?/, "$1");
+// nome curto das categorias nos chips do celular (o nome inteiro continua no Mac e nas listas)
+const CAT_CURTO = { servicos: "Serviços", feira: "Feira", combustivel: "Combustível", comprasCasa: "Compras" };
 
 const PERSON_COLORS = { joel: "#4CC38A", antonio: "#7FB0B8" };
 
@@ -612,7 +623,7 @@ const mesCurto = (label) => {
 /* Pequenos componentes de UI                                          */
 /* ------------------------------------------------------------------ */
 
-function EditableAmount({ value, onCommit, align = "right", className = "", mask = false }) {
+function EditableAmount({ value, onCommit, align = "right", className = "", mask = false, lapis = false }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value ?? 0));
 
@@ -649,6 +660,7 @@ function EditableAmount({ value, onCommit, align = "right", className = "", mask
   return (
     <button className={"fc-amount-btn fc-tabular " + className} onClick={() => setEditing(true)}>
       {mask ? "••••••" : fmt(value)}
+      {lapis && <Pencil size={13} strokeWidth={2.4} aria-hidden="true" className="fc-lapis" />}
     </button>
   );
 }
@@ -1275,6 +1287,19 @@ export default function FinancasCasa({ ativo = true }) {
     [plannedTotal]
   );
 
+  // O botão redondo "+" da barra de baixo (Shell) avisa com "oink-novo": na Casa
+  // ele faz o mesmo que o "+ Lançar" do Mac (vai pra Lançamentos, cursor na
+  // Descrição). Só escuta com a aba Casa na tela e um mês aberto; não grava nada.
+  const irLancarRef = useRef(irLancar);
+  irLancarRef.current = irLancar;
+  const podeLancar = ativo && loaded && !loadError && !!month;
+  useEffect(() => {
+    if (!podeLancar) return undefined;
+    const aoPedirNovo = () => irLancarRef.current();
+    window.addEventListener("oink-novo", aoPedirNovo);
+    return () => window.removeEventListener("oink-novo", aoPedirNovo);
+  }, [podeLancar]);
+
   if (loadError) {
     return (
       <div className="fc-wrap">
@@ -1711,13 +1736,39 @@ export default function FinancasCasa({ ativo = true }) {
     <div className="fc-wrap">
       <FcStyles />
 
-      {/* cabeçalho numa linha só: título · abas · mês · Lançar · olho */}
+      {/* topo: porquinho + título + olho + configurações (celular) / título + olho + Lançar (Mac);
+          embaixo, as sub-abas e o mês */}
       <header className="fc-header">
-        <div className="fc-brand">
-          <div className="fc-brand-name">Contas da casa</div>
-          <div className="fc-subtitle">Joel &amp; Antonio</div>
+        <div className="fc-topo">
+          <span className="fc-topo-porco"><IconeOink size={40} /></span>
+          <div className="fc-brand">
+            <h1 className="fc-brand-name">Contas da casa</h1>
+            <div className="fc-subtitle">Joel &amp; Antonio</div>
+          </div>
+          <div className="fc-topo-acoes">
+            <button
+              className="o-red fc-hide-btn"
+              title={hideValues ? "Mostrar valores" : "Esconder valores"}
+              aria-label="Esconder valores"
+              onClick={() => setHideValues((v) => !v)}
+            >
+              {hideValues ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+            <button
+              className="o-red fc-cfg-btn"
+              title="Configurações"
+              aria-label="Configurações"
+              onClick={() => window.dispatchEvent(new Event("oink-config"))}
+            >
+              <Settings size={18} />
+            </button>
+            <button className="o-cta fc-lancar" onClick={irLancar}>
+              <Plus size={18} strokeWidth={2.6} /> Lançar
+            </button>
+          </div>
         </div>
 
+        <div className="fc-barra">
         <nav className="fc-tabs" ref={tabsRef}>
           <div className="fc-slide-pill fc-slide-pill-tab" style={tabSlider.style} />
           <TabButton
@@ -1747,6 +1798,7 @@ export default function FinancasCasa({ ativo = true }) {
         </nav>
 
         <nav className="fc-period">
+          <div className="fc-period-pill">
           <button
             className="fc-period-arrow"
             title="Mês anterior"
@@ -1754,7 +1806,7 @@ export default function FinancasCasa({ ativo = true }) {
             disabled={!canStepMonth(-1)}
             onClick={() => stepMonth(-1)}
           >
-            <ChevronLeft size={17} />
+            <ChevronLeft size={19} />
           </button>
           <button
             className={"fc-period-label" + (periodOpen ? " fc-period-label-open" : "")}
@@ -1766,7 +1818,7 @@ export default function FinancasCasa({ ativo = true }) {
           >
             <span className="fc-mes-longo">{month.label}</span>
             <span className="fc-mes-curto">{mesCurto(month.label)}</span> {activeAno.label}
-            <ChevronDown size={14} className="fc-period-caret" />
+            <ChevronDown size={15} strokeWidth={2.4} className="fc-period-caret" />
           </button>
           <button
             className="fc-period-arrow"
@@ -1775,14 +1827,15 @@ export default function FinancasCasa({ ativo = true }) {
             disabled={!canStepMonth(1)}
             onClick={() => stepMonth(1)}
           >
-            <ChevronRight size={17} />
+            <ChevronRight size={19} />
           </button>
+          </div>
           {(() => {
             const prox = proximoMes();
             const nome = prox ? prox.nome + (String(prox.anoLabel) !== String(activeAno.label) ? " " + prox.anoLabel : "") : "o próximo mês";
             return (
               <button className="fc-period-arrow fc-period-add" title={`Adicionar ${nome}`} aria-label={`Adicionar ${nome}`} onClick={adicionarProximoMes}>
-                <CalendarPlus size={16} />
+                <CalendarPlus size={21} />
               </button>
             );
           })()}
@@ -1797,7 +1850,18 @@ export default function FinancasCasa({ ativo = true }) {
             return (
               <>
                 <div className="fc-mes-fundo" onClick={() => setPeriodOpen(false)} />
-                <div className="fc-mes-menu vidro" role="menu" aria-label="Escolher mês">
+                <div
+                  className="fc-mes-menu"
+                  role="menu"
+                  aria-label="Escolher mês"
+                  ref={(el) => {
+                    // ao abrir, a lista já aparece no mês que está aberto (só rola a lista, uma vez)
+                    if (!el || el.dataset.rolou) return;
+                    el.dataset.rolou = "1";
+                    const aberto = el.querySelector(".fc-mes-item.on");
+                    if (aberto) el.scrollTop = Math.max(0, aberto.offsetTop - el.clientHeight / 2);
+                  }}
+                >
                   <div className="fc-mes-ano">
                     <button aria-label="Ano anterior" disabled={anoIdx === 0} onClick={() => { setMenuAnoId(data.anos[anoIdx - 1].id); setConfirmDeleteMonthId(null); }}><ChevronLeft size={18} /></button>
                     <b>{menuAno.label}</b>
@@ -1824,7 +1888,7 @@ export default function FinancasCasa({ ativo = true }) {
                           <small>{ehHoje(m) ? "hoje · " : ""}{qtdLanc(m)} {qtdLanc(m) === 1 ? "lançamento" : "lançamentos"}</small>
                         </button>
                         <button className="fc-mes-lixo" title={`Apagar ${m.label}`} aria-label={`Apagar ${m.label}`} onClick={() => setConfirmDeleteMonthId(m.id)}>
-                          <Trash2 size={15} />
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     )
@@ -1839,8 +1903,8 @@ export default function FinancasCasa({ ativo = true }) {
                         onChange={(e) => setNewMonthLabel(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && confirmAddMonth()}
                       />
-                      <button className="fc-icon-btn" onClick={confirmAddMonth} title="Adicionar"><Check size={15} /></button>
-                      <button className="fc-icon-btn" onClick={() => setAddingMonth(false)} title="Cancelar"><X size={15} /></button>
+                      <button className="fc-icon-btn" onClick={confirmAddMonth} title="Adicionar"><Check size={16} /></button>
+                      <button className="fc-icon-btn" onClick={() => setAddingMonth(false)} title="Cancelar"><X size={16} /></button>
                     </span>
                   ) : (
                     <button className="fc-mes-add" onClick={adicionarProximoMes}>
@@ -1856,62 +1920,68 @@ export default function FinancasCasa({ ativo = true }) {
             );
           })()}
         </nav>
-
-        <button className="fc-lancar" onClick={irLancar}>
-          <Plus size={16} strokeWidth={2.8} /> Lançar
-        </button>
-        <button
-          className="fc-icon-btn fc-hide-btn"
-          title={hideValues ? "Mostrar valores" : "Esconder valores"}
-          aria-label="Esconder valores"
-          onClick={() => setHideValues((v) => !v)}
-        >
-          {hideValues ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
+        </div>
       </header>
 
       <div className="fc-quadro">
       <main className="fc-main">
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
-            <section className="fc-hero">
-              <span className="fc-hero-eyebrow">Total de {month.label}</span>
-              <span className="fc-hero-number fc-tabular">
-                {hideValues ? (
-                  "••••••"
-                ) : (
-                  <>
-                    <small>R$ </small>
-                    {fmt(Math.abs(totalPrevisto)).replace(/^-?R\$\s?/, "").split(",")[0]}
-                    <small>,{fmt(Math.abs(totalPrevisto)).split(",")[1]}</small>
-                  </>
-                )}
-              </span>
-              <div className="fc-hero-chips">
-                <span className="fc-hero-chip">
+            <section className="fc-hero o-heroi">
+              <div className="fc-hero-topo">
+                <div className="fc-hero-total">
+                  <span className="fc-hero-eyebrow">Total de {month.label}</span>
+                  <span className="fc-hero-number fc-tabular">
+                    {!hideValues && <small className="fc-hero-rs">R$</small>}
+                    <span className="fc-hero-valor">
+                      <NumeroRola texto={hideValues ? "••••••" : fmt(Math.abs(totalPrevisto)).replace(/^-?R\$\s?/, "").split(",")[0]} />
+                      {!hideValues && <NumeroRola className="fc-hero-cent" texto={"," + fmt(Math.abs(totalPrevisto)).split(",")[1]} />}
+                    </span>
+                  </span>
+                </div>
+                <span className="fc-hero-porco"><IconeOink size={46} /></span>
+              </div>
+              {/* quem paga quanto: Antonio (lima) e Joel (rosa), na proporção de cada um */}
+              <div className="fc-hero-divide" aria-hidden="true">
+                {(() => {
+                  const pctAntonio = totalPrevisto > 0 ? Math.max(0, Math.min(100, (antonioValor / totalPrevisto) * 100)) : 0;
+                  return (
+                    <>
+                      {pctAntonio > 0 && <i className="fc-div-a" style={{ width: pctAntonio + "%" }} />}
+                      {pctAntonio < 100 && <i className="fc-div-j" />}
+                    </>
+                  );
+                })()}
+              </div>
+              <div className="fc-pessoas">
+                <div className="fc-pes">
                   <span className="fc-hero-avatar fc-av-antonio">A</span>
-                  <span className="fc-hero-role">Antonio</span>
+                  <span className="fc-pes-nome">Antonio</span>
+                  <span className="fc-pes-nota">valor combinado</span>
                   <EditableAmount
                     value={month.antonio}
                     onCommit={(v) => setPerson("antonio", v)}
                     className="fc-hero-chip-value"
                     mask={hideValues}
+                    lapis
                   />
-                </span>
-                <span className="fc-hero-chip">
+                </div>
+                <div className="fc-pes">
                   <span className="fc-hero-avatar fc-av-joel">J</span>
-                  <span className="fc-hero-role">Joel</span>
+                  <span className="fc-pes-nome">Joel<span className="fc-so-cel">, o resto</span></span>
+                  <span className="fc-pes-nota">o resto · calculado</span>
                   <span className="fc-hero-chip-value fc-tabular">{money(joelCalculado)}</span>
-                </span>
+                </div>
               </div>
             </section>
-            <section className="fc-orc vidro" aria-label="Orçamentos do mês">
+            <section className="fc-orc" aria-label="Orçamentos do mês">
               <div className="fc-orc-topo">
                 <h2>Orçamentos do mês</h2>
-                <span>toque numa categoria pra ver os lançamentos</span>
+                <span className="fc-so-mac">toque numa categoria pra ver os lançamentos</span>
+                <span className="fc-so-cel">toque pra ver</span>
               </div>
+              <div className="fc-orc-lista">
               <div className="fc-orc-cab" aria-hidden="true">
-                <span />
                 <span>Categoria</span>
                 <span>Quanto já foi</span>
                 <span>Já usou</span>
@@ -1923,37 +1993,45 @@ export default function FinancasCasa({ ativo = true }) {
                 orcamento: plannedTotal(month, c.key),
               }))
                 .filter((x) => x.orcamento > 0 || x.gasto > 0)
-                .map(({ c, gasto, orcamento }) => {
+                .map(({ c, gasto, orcamento }, i) => {
                   const est = budgetState(orcamento, gasto);
+                  const pago = c.key === "contasCasa";
                   return (
                     <button
                       className="fc-env-card"
                       key={c.key}
-                      style={{ "--cat": c.color }}
+                      style={{ "--i": i }}
                       onClick={() => {
                         setActiveCat(c.key);
                         setActiveTab("lancamentos");
                       }}
                     >
-                      <span className="fc-env-icon">
-                        <CatIcon name={c.icon} />
+                      <span className="fc-env-icon o-tile" style={{ "--cat": c.color }}>
+                        <CatIcon name={c.icon} size={19} />
                       </span>
-                      <span className="fc-env-txt">
-                        <span className="fc-env-name">{c.label}</span>
-                        <span className="fc-env-budget fc-tabular">orçamento {money(orcamento)}</span>
-                      </span>
-                      <span className="fc-env-gauge">
-                        <span
-                          className="fc-env-gauge-fill"
-                          style={{ width: est.barPct + "%", background: est.color }}
-                        />
-                      </span>
-                      <span className={"fc-env-usou fc-tabular" + (c.key === "contasCasa" ? " fc-env-pago" : "")}>
-                        −{money(gasto)} <small>{c.key === "contasCasa" ? "já pago" : "já usou"}</small>
-                      </span>
-                      <span className="fc-env-resta">
-                        <span className="fc-env-left fc-tabular fc-env-left-num" style={{ color: est.color, "--tag": est.color }}>
-                          {est.word ? est.word : est.over ? `−${money(-est.resta)}` : money(est.resta)}
+                      <span className="fc-env-corpo">
+                        <span className="fc-env-l1">
+                          <span className="fc-env-txt">
+                            <span className="fc-env-name">{c.label}</span>
+                            <span className="fc-env-budget fc-tabular">orçamento {money(orcamento)}</span>
+                          </span>
+                          <span className="fc-env-resta">
+                            <span className={"o-etq fc-tabular " + etqDe(est)}>
+                              {est.word ? est.word : est.over ? `${semRS(money(-est.resta))} acima` : `resta ${semRS(money(est.resta))}`}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="fc-env-l2">
+                          <span className="fc-env-gauge">
+                            <span
+                              className="fc-env-gauge-fill"
+                              style={{ width: est.barPct + "%", background: est.color }}
+                            />
+                          </span>
+                          <span className={"fc-env-usou fc-tabular" + (pago ? " fc-env-pago" : "")}>
+                            <span className="fc-so-mac">−{semRS(money(gasto))}{pago && <small>já pago</small>}</span>
+                            <span className="fc-so-cel">{semRS(money(gasto))} de {semRS(money(orcamento))}{pago ? " · já pago" : ""}</span>
+                          </span>
                         </span>
                       </span>
                     </button>
@@ -1964,76 +2042,74 @@ export default function FinancasCasa({ ativo = true }) {
                   {semOrcamento === 1
                     ? "1 categoria sem orçamento definido"
                     : `${semOrcamento} categorias sem orçamento definido`}
-                  <ChevronRight size={14} />
+                  <ChevronRight size={15} strokeWidth={2.4} />
                 </button>
               )}
+              </div>
             </section>
           </div>
         )}
 
-        {activeTab === "lancamentos" && (
+        {activeTab === "lancamentos" && (() => {
+          const orcamento = getOrcamento(month, activeCat);
+          const gasto = categoryTotal(month, activeCat);
+          const est = budgetState(orcamento, gasto);
+          const pct = est.barPct;
+          const barColor = est.color;
+          const catAtiva = CATS.find((c) => c.key === activeCat);
+          const sobraTxt = est.word ? est.word : est.over ? `${money(-est.resta)} acima` : `sobra ${money(est.resta)}`;
+          return (
           <div className="fc-tab-content">
             <div className="fc-cat-chips">
-              <div className="fc-slide-pill" style={chipSlider.style} />
               {VAR_CATS.filter((c) => visivel(c) || activeCat === c.key).map((c) => (
                 <button
                   key={c.key}
-                  ref={chipSlider.registerItem(c.key)}
-                  className={"fc-chip" + (activeCat === c.key ? " fc-chip-active" : "")}
-                  style={{ "--cat": c.color }}
+                  className={"fc-chip" + (activeCat === c.key ? " fc-chip-active" : "") + (CAT_CURTO[c.key] ? " fc-chip-tem-curto" : "")}
                   onClick={() => setActiveCat(c.key)}
                 >
-                  <span className="fc-chip-icon">
-                    <CatIcon name={c.icon} size={13} />
+                  <span className="fc-chip-icon o-tile" style={{ "--cat": c.color }}>
+                    <CatIcon name={c.icon} size={14} />
                   </span>
-                  {c.label}
+                  <span className="fc-chip-longo">{c.label}</span>
+                  {CAT_CURTO[c.key] && <span className="fc-chip-curto">{CAT_CURTO[c.key]}</span>}
                 </button>
               ))}
             </div>
 
             <div className="fc-lanc-layout">
+            {/* Mac: painel do orçamento à esquerda */}
             <div className="fc-lanc-side">
-            {(() => {
-              const orcamento = getOrcamento(month, activeCat);
-              const gasto = categoryTotal(month, activeCat);
-              const est = budgetState(orcamento, gasto);
-              const pct = est.barPct;
-              const barColor = est.color;
-              const catAtiva = CATS.find((c) => c.key === activeCat);
-              return (
-                <div className="fc-budget-panel" style={{ "--cat": catAtiva?.color }}>
+                <div className="fc-budget-panel">
                   <div className="fc-budget-head">
-                    <span className="fc-env-icon">
-                      <CatIcon name={catAtiva?.icon} size={19} />
+                    <span className="fc-env-icon o-tile" style={{ "--cat": catAtiva?.color }}>
+                      <CatIcon name={catAtiva?.icon} size={20} />
                     </span>
                     <span className="fc-budget-head-txt">
                       <b>{catAtiva?.label}</b>
                       <small>orçamento vem de Fixas</small>
                     </span>
-                    <span className="fc-env-left" style={{ color: est.color, "--tag": est.color }}>
-                      {est.word ? est.word : est.over ? `${money(-est.resta)} acima` : `sobra ${money(est.resta)}`}
-                    </span>
+                    <span className={"o-etq fc-tabular " + etqDe(est)}>{sobraTxt}</span>
                   </div>
                   <div className="fc-budget-row">
                     <span className="fc-budget-item">
                       <span className="fc-budget-label">Orçamento</span>
-                      <span className="fc-tabular fc-amount-computed">{money(orcamento)}</span>
+                      <span className="fc-tabular fc-amount-computed">{semRS(money(orcamento))}</span>
                     </span>
                     <span className="fc-budget-item">
                       <span className="fc-budget-label">Gasto</span>
-                      <span className="fc-tabular">{money(gasto)}</span>
+                      <span className="fc-tabular">{semRS(money(gasto))}</span>
                     </span>
                     <span className="fc-budget-item">
                       <span className="fc-budget-label">Resta</span>
                       <span
                         className={est.word ? "" : "fc-tabular"}
-                        style={{ color: est.color, fontWeight: 600 }}
+                        style={{ color: est.color }}
                       >
                         {est.word
                           ? est.word
                           : est.over
-                          ? `${money(-est.resta)} acima`
-                          : money(est.resta)}
+                          ? `${semRS(money(-est.resta))} acima`
+                          : semRS(money(est.resta))}
                       </span>
                     </span>
                   </div>
@@ -2044,10 +2120,28 @@ export default function FinancasCasa({ ativo = true }) {
                     />
                   </div>
                 </div>
-              );
-            })()}
             </div>
             <div className="fc-lanc-main">
+
+            <div className="fc-add-row">
+              <input
+                ref={lancDescRef}
+                className="fc-input fc-input-grow"
+                placeholder="Descrição"
+                value={lancDesc}
+                onChange={(e) => setLancDesc(e.target.value)}
+              />
+              <input
+                className="fc-input"
+                placeholder="R$ 0,00"
+                value={lancValor}
+                onChange={(e) => setLancValor(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addLancamento()}
+              />
+              <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
+                <Plus size={22} strokeWidth={2.4} />
+              </button>
+            </div>
 
             {(() => {
               const catDef = CATS.find((c) => c.key === activeCat);
@@ -2067,7 +2161,7 @@ export default function FinancasCasa({ ativo = true }) {
                         className="fc-chip fc-chip-quickadd"
                         onClick={() => addLancamentoDireto(activeCat, item.name, item.valor)}
                       >
-                        <Plus size={13} /> {item.name} · <b>{money(item.valor)}</b>
+                        <Plus size={15} strokeWidth={2.6} /> {item.name} · <b>{money(item.valor)}</b>
                       </button>
                     ))}
                   </div>
@@ -2075,28 +2169,22 @@ export default function FinancasCasa({ ativo = true }) {
               );
             })()}
 
-            <div className="fc-add-row">
-              <input
-                ref={lancDescRef}
-                className="fc-input fc-input-grow"
-                placeholder="Descrição"
-                value={lancDesc}
-                onChange={(e) => setLancDesc(e.target.value)}
-              />
-              <input
-                className="fc-input"
-                placeholder="R$ 0,00"
-                value={lancValor}
-                onChange={(e) => setLancValor(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addLancamento()}
-                style={{ width: 120 }}
-              />
-              <button className="fc-icon-btn fc-icon-btn-solid" onClick={addLancamento}>
-                <Plus size={16} />
-              </button>
-            </div>
-
-            <div className="fc-ledger" style={{ marginTop: 12 }}>
+            <div className="fc-ledger fc-lanc-lista">
+              {/* celular: o resumo da categoria numa linha só, no topo da lista */}
+              <div className="fc-lanc-resumo">
+                <span className="fc-env-icon o-tile" style={{ "--cat": catAtiva?.color }}>
+                  <CatIcon name={catAtiva?.icon} size={18} />
+                </span>
+                <span className="fc-lanc-resumo-txt">
+                  <span className="fc-lanc-resumo-l1">
+                    <span className="fc-tabular">{semRS(money(gasto))} de {semRS(money(orcamento))}</span>
+                    <span className={"o-etq fc-tabular " + etqDe(est)}>{sobraTxt}</span>
+                  </span>
+                  <span className="fc-progress-track">
+                    <span className="fc-progress-fill" style={{ width: pct + "%", background: barColor }} />
+                  </span>
+                </span>
+              </div>
               {(month.lancamentos[activeCat] || []).length === 0 && (
                 <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>
               )}
@@ -2115,15 +2203,16 @@ export default function FinancasCasa({ ativo = true }) {
                     />
                     <button
                       className="fc-icon-btn fc-icon-btn-trash"
+                      aria-label={`Excluir ${item.desc || "lançamento"}`}
                       onClick={() => removeLancamento(activeCat, item.id)}
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={17} />
                     </button>
                   </span>
                 </div>
               ))}
               {(month.lancamentos[activeCat] || []).length > 0 && (
-                <div className="fc-ledger-row fc-ledger-total">
+                <div className="fc-ledger-total">
                   <span>Subtotal</span>
                   <span className="fc-tabular">{money(categoryTotal(month, activeCat))}</span>
                 </div>
@@ -2132,21 +2221,17 @@ export default function FinancasCasa({ ativo = true }) {
             </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {activeTab === "fixas" && (
           <div className="fc-tab-content">
           <div className="fc-fixas-grid">
             <div className="fc-fixas-card">
               <div className="fc-section-title">
-                <span className="fc-section-title-with-icon">
-                  <span className="fc-env-icon fc-env-icon-sm" style={{ "--cat": CATS[0].color }}>
-                    <CatIcon name="contas" size={17} />
-                  </span>
-                  Contas da casa
-                </span>
-                <button className="fc-icon-btn" onClick={addContasCasaItem}>
-                  <Plus size={14} />
+                <h2>Contas da casa</h2>
+                <button className="fc-icon-btn fc-mais" aria-label="Nova conta" onClick={addContasCasaItem}>
+                  <Plus size={18} strokeWidth={2.4} />
                 </button>
               </div>
               <p className="fc-hint">
@@ -2169,14 +2254,15 @@ export default function FinancasCasa({ ativo = true }) {
                       />
                       <button
                         className="fc-icon-btn fc-icon-btn-trash"
+                        aria-label={`Excluir ${item.name || "conta"}`}
                         onClick={() => removeItem("contasCasaItems", item.id)}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={17} />
                       </button>
                     </span>
                   </div>
                 ))}
-                <div className="fc-ledger-row fc-ledger-total">
+                <div className="fc-ledger-total">
                   <span>Subtotal</span>
                   <span className="fc-tabular">{money(catalogTotal(month, "contasCasaItems"))}</span>
                 </div>
@@ -2185,14 +2271,9 @@ export default function FinancasCasa({ ativo = true }) {
 
             <div className="fc-fixas-card">
               <div className="fc-section-title">
-                <span className="fc-section-title-with-icon">
-                  <span className="fc-env-icon fc-env-icon-sm" style={{ "--cat": CATS[1].color }}>
-                    <CatIcon name="servicos" size={17} />
-                  </span>
-                  Serviços &amp; assinaturas
-                </span>
-                <button className="fc-icon-btn" onClick={addServicoItem}>
-                  <Plus size={14} />
+                <h2>Serviços &amp; assinaturas</h2>
+                <button className="fc-icon-btn fc-mais" aria-label="Nova assinatura" onClick={addServicoItem}>
+                  <Plus size={18} strokeWidth={2.4} />
                 </button>
               </div>
               <p className="fc-hint">
@@ -2215,14 +2296,15 @@ export default function FinancasCasa({ ativo = true }) {
                       />
                       <button
                         className="fc-icon-btn fc-icon-btn-trash"
+                        aria-label={`Excluir ${item.name || "assinatura"}`}
                         onClick={() => removeItem("servicosItems", item.id)}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={17} />
                       </button>
                     </span>
                   </div>
                 ))}
-                <div className="fc-ledger-row fc-ledger-total">
+                <div className="fc-ledger-total">
                   <span>Subtotal</span>
                   <span className="fc-tabular">{money(catalogTotal(month, "servicosItems"))}</span>
                 </div>
@@ -2231,20 +2313,20 @@ export default function FinancasCasa({ ativo = true }) {
           </div>
 
           <div className="fc-orcamentos-section">
-            <div className="fc-section-title">
-              <span>Orçamentos do mês (Mercado, Feira, Combustível...)</span>
+            <div className="fc-section-title fc-section-fora">
+              <h2>Orçamentos do mês <small>(Mercado, Feira, Combustível...)</small></h2>
             </div>
             <div className="fc-fixas-card">
-              <p className="fc-hint" style={{ marginBottom: 12 }}>
+              <p className="fc-hint">
                 Reserve aqui quanto pretende gastar em cada categoria variável. Esse valor aparece
                 automaticamente em Lançamentos, junto com o que já foi gasto.
               </p>
               <div className="fc-ledger">
                 {VAR_CATS.filter((c) => !c.catalog && visivel(c)).map((c) => (
-                  <div className="fc-row fc-ledger-row" key={c.key} style={{ "--cat": c.color }}>
+                  <div className="fc-row fc-ledger-row" key={c.key}>
                     <span className="fc-cat-name">
-                      <span className="fc-env-icon fc-env-icon-sm">
-                        <CatIcon name={c.icon} size={13} />
+                      <span className="fc-env-icon o-tile" style={{ "--cat": c.color }}>
+                        <CatIcon name={c.icon} size={18} />
                       </span>
                       {c.label}
                     </span>
@@ -2260,7 +2342,7 @@ export default function FinancasCasa({ ativo = true }) {
                         aria-label={`Esconder a categoria ${c.label}`}
                         onClick={() => esconderCat(c)}
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={17} />
                       </button>
                     </span>
                   </div>
@@ -2270,8 +2352,8 @@ export default function FinancasCasa({ ativo = true }) {
                 <div className="fc-ocultas">
                   <span>Escondidas (toque pra mostrar de novo):</span>
                   {VAR_CATS.filter((c) => !c.catalog && !visivel(c)).map((c) => (
-                    <button key={c.key} className="fc-chip" style={{ "--cat": c.color }} onClick={() => mostrarCat(c.key)}>
-                      <Plus size={13} /> {c.label}
+                    <button key={c.key} className="fc-chip fc-chip-quickadd" onClick={() => mostrarCat(c.key)}>
+                      <Plus size={15} strokeWidth={2.6} /> {c.label}
                     </button>
                   ))}
                 </div>
@@ -2425,581 +2507,9 @@ export default function FinancasCasa({ ativo = true }) {
 /* Estilos                                                              */
 /* ------------------------------------------------------------------ */
 
+// O visual da Casa (Oink 2.0) mora inteiro em src/visual/casa.js, que o Shell
+// carrega por último (visual/Creme.jsx). Aqui não sobrou estilo nenhum; o
+// componente continua existindo só pra não mexer em quem o chama.
 function FcStyles() {
-  return (
-    <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
-
-      .fc-wrap {
-        color-scheme: dark;
-        --bg: #0D1512;
-        --surface: #161F1A;
-        --surface-2: #1D2921;
-        --ink: #EAF2EC;
-        --ink-soft: #B3C4BA;
-        --ink-faint: #7E9086;
-        --line: #293830;
-        --accent: #4CC38A;
-        --accent-deep: #092018;
-        --accent-bright: #7CE0AC;
-        --pos: #4CC38A;
-        --neg: #E39478;
-        --neg-soft: #3A2620;
-        --warn: #D9A55D;
-        --hero-1: #072118;
-        --hero-2: #125038;
-        --hero-glow: #2C8A61;
-        --hero-ink: #FFFFFF;
-        --hero-sub: #C3DFD0;
-        --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
-        --shadow-md: 0 10px 24px -10px rgba(0,0,0,.55);
-        --shadow-lg: 0 26px 52px -18px rgba(0,0,0,.7);
-        --ease: cubic-bezier(.22,.9,.32,1);
-        --ease-slide: cubic-bezier(.66,.01,.24,1.02);
-
-        background: var(--bg);
-        color: var(--ink);
-        font-family: 'Manrope', sans-serif;
-        font-weight: 500;
-        /* digitos de largura fixa em todo o app: sem isso uma coluna de
-           valores nao alinha na virgula, porque cada digito tem largura
-           propria na Manrope. */
-        font-variant-numeric: tabular-nums;
-        border-radius: 18px;
-        padding: 24px;
-        max-width: 1320px;
-        margin: 0 auto;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .fc-wrap *, .fc-wrap *::before, .fc-wrap *::after {
-          animation-duration: .001ms !important; transition-duration: .001ms !important;
-        }
-      }
-
-      .fc-wrap h1, .fc-wrap h2, .fc-wrap h3, .fc-serif { font-family: 'Sora', sans-serif; }
-      .fc-wrap button, .fc-wrap input, .fc-wrap textarea { font-family: 'Manrope', sans-serif; font-weight: 500; }
-      .fc-loading { text-align: center; padding: 60px 0; color: var(--ink-soft); max-width: 420px; margin: 0 auto; }
-      .fc-btn-primary { background: var(--accent); color: var(--accent-deep); border: none; border-radius: 999px; padding: 10px 22px; font-weight: 700; cursor: pointer; transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
-      .fc-btn-primary:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-
-      .fc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px; }
-      .fc-brand { display: flex; align-items: center; gap: 10px; }
-      .fc-brand-badge {
-        width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
-        background: linear-gradient(145deg, var(--hero-2), var(--accent)); color: #fff;
-        display: inline-flex; align-items: center; justify-content: center;
-      }
-      .fc-brand-name { font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700; }
-      .fc-subtitle { color: var(--ink-soft); font-size: 12px; margin-top: 1px; font-weight: 500; }
-      .fc-hide-btn { flex-shrink: 0; }
-      @media (max-width: 820px) { .fc-hide-btn { width: 44px; height: 44px; } }
-
-      /* -------- indicador deslizante (abas, meses, ano, categorias) -------- */
-      .fc-anos, .fc-months, .fc-tabs, .fc-cat-chips { position: relative; }
-      .fc-anos > *, .fc-months > *, .fc-tabs > *, .fc-cat-chips > * { position: relative; z-index: 1; }
-      .fc-slide-pill {
-        position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
-        border-radius: 999px; background: var(--ink);
-        transition: transform .44s var(--ease-slide), width .44s var(--ease-slide), height .44s var(--ease-slide), opacity .2s ease;
-        will-change: transform, width;
-      }
-      .fc-slide-pill-tab { background: var(--surface); box-shadow: var(--shadow-sm); border-radius: 14px; }
-
-      .fc-month-pill {
-        border: none; background: transparent; color: var(--ink-soft);
-        padding: 9px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer;
-        font-family: inherit; transition: color .3s var(--ease-slide);
-      }
-      .fc-month-pill-ghost {
-        display: inline-flex; align-items: center; gap: 4px; border: 1px dashed var(--line); background: transparent;
-        color: var(--ink-faint); padding: 9px 14px; transition: border-color .15s ease, color .15s ease;
-      }
-      .fc-month-pill-ghost:hover { border-color: var(--accent); color: var(--accent); }
-      .fc-add-month-form { display: inline-flex; align-items: center; gap: 4px; }
-
-      /* -------- periodo: ano e mes numa linha so --------
-         Antes eram duas faixas que, num celular, quebravam em varias linhas e
-         somavam 243px antes de qualquer conteudo — com uma lixeira colada em
-         cada mes, bem onde o polegar passa. Criar e excluir moram na folha que
-         abre ao tocar no nome, longe do caminho do dia a dia. */
-      .fc-period { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-      .fc-period-arrow {
-        width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px;
-        border: 1px solid var(--line); background: transparent; color: var(--ink-soft); cursor: pointer;
-        display: inline-flex; align-items: center; justify-content: center;
-        transition: color .15s var(--ease), border-color .15s var(--ease), transform .12s var(--ease);
-      }
-      .fc-period-arrow:hover:not(:disabled) { color: var(--ink); border-color: var(--ink-faint); }
-      .fc-period-arrow:active:not(:disabled) { transform: scale(.92); }
-      .fc-period-arrow:disabled { opacity: .3; cursor: default; }
-      .fc-period-label {
-        flex: 1; min-height: 44px; border-radius: 999px; cursor: pointer;
-        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-        font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 700;
-        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-        transition: border-color .15s var(--ease), background-color .15s var(--ease);
-      }
-      .fc-period-label:hover { border-color: var(--ink-faint); }
-      .fc-period-label-open { border-color: var(--accent); }
-      .fc-period-caret { color: var(--ink-faint); transition: transform .2s var(--ease); }
-      .fc-period-label-open .fc-period-caret { transform: rotate(180deg); }
-      @media (min-width: 700px) { .fc-period-label { flex: 0 0 auto; padding: 0 22px; } }
-
-      .fc-period-sheet {
-        background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
-        padding: 16px 18px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 14px;
-        animation: fcFadeUp .28s var(--ease);
-      }
-      .fc-period-group { display: flex; flex-direction: column; gap: 8px; }
-      .fc-period-group-label {
-        font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-        color: var(--ink-faint);
-      }
-      .fc-period-items { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-      .fc-period-chip {
-        min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer; font-family: inherit;
-        border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
-        font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
-        transition: border-color .15s ease, color .15s ease, background-color .15s ease;
-      }
-      .fc-period-chip:hover { color: var(--ink); border-color: var(--ink-faint); }
-      .fc-period-chip-active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-      .fc-period-chip-ghost { border-style: dashed; color: var(--ink-faint); }
-      .fc-period-chip-ghost:hover { border-color: var(--accent); color: var(--accent); }
-      .fc-period-month {
-        display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px;
-        padding: 2px; transition: border-color .15s ease;
-      }
-      .fc-period-month-active { border-color: var(--accent); }
-      .fc-period-month-btn {
-        min-height: 40px; padding: 0 14px; border: none; background: transparent; cursor: pointer;
-        font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink-soft); border-radius: 999px;
-      }
-      .fc-period-month-active .fc-period-month-btn { color: var(--ink); }
-      .fc-period-month-btn:hover { color: var(--ink); }
-      .fc-period-month-del {
-        width: 40px; height: 40px; flex-shrink: 0; border-radius: 999px; border: none;
-        background: transparent; color: var(--ink-faint); cursor: pointer;
-        display: inline-flex; align-items: center; justify-content: center;
-        transition: background-color .18s var(--ease), color .18s var(--ease), transform .12s var(--ease);
-      }
-      .fc-period-month-del:hover { background: var(--neg-soft); color: var(--neg); }
-      .fc-period-month-del:active { transform: scale(.88); }
-
-      .fc-hero {
-        position: relative; overflow: hidden;
-        background:
-          radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--hero-glow) 55%, transparent), transparent 62%),
-          linear-gradient(155deg, var(--hero-1) 0%, var(--hero-2) 82%);
-        color: var(--hero-ink);
-        border-radius: 28px; padding: 22px;
-        display: flex; flex-direction: column; gap: 16px;
-        box-shadow: var(--shadow-lg);
-      }
-      .fc-hero-eyebrow {
-        font-size: 12px; font-weight: 700; letter-spacing: .03em;
-        color: var(--hero-sub);
-      }
-      .fc-hero-number { font-family: 'Sora', sans-serif; font-size: 36px; font-weight: 800; line-height: 1.05; }
-      .fc-hero-sub { font-size: 12.5px; color: var(--hero-sub); font-weight: 500; }
-      /* Um por linha, e nao dois lado a lado: a coluna do herói tem ~360px e
-         "Joel (calc.) R$ 2.964,71" + "Antonio R$ 1.583,22" nunca couberam nela.
-         Lado a lado, um quebrava o nome em duas linhas e o valor do outro
-         vazava pra fora da borda arredondada. Empilhados viram uma listinha de
-         quem paga o que, com o valor sempre alinhado a direita. */
-      .fc-hero-chips { display: flex; flex-direction: column; gap: 7px; margin-top: auto; }
-      .fc-hero-chip {
-        display: flex; align-items: center; gap: 9px;
-        background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.16);
-        padding: 7px 14px 7px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
-        transition: background-color .18s var(--ease), border-color .18s var(--ease);
-      }
-      .fc-hero-chip:hover { background: rgba(0,0,0,.3); border-color: rgba(255,255,255,.3); }
-      .fc-hero-avatar {
-        width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
-        background: rgba(255,255,255,.28); display: inline-flex; align-items: center; justify-content: center;
-        font-size: 10px; font-weight: 800; color: #fff;
-      }
-      .fc-hero-role {
-        color: #FFFFFF; font-weight: 700;
-        flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      }
-      .fc-hero-chip-value {
-        font-weight: 700 !important; color: var(--hero-ink) !important; font-size: 13px !important;
-        padding: 0 !important; flex-shrink: 0; white-space: nowrap;
-      }
-      .fc-amount-computed { color: inherit; }
-
-      .fc-hero-gauge { display: flex; align-items: center; gap: 14px; }
-      .fc-ring-wrap { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
-      .fc-ring-wrap svg { width: 100%; height: 100%; }
-      .fc-ring-track { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 6; }
-      .fc-ring-fill { fill: none; stroke: var(--accent-bright); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.6s var(--ease); }
-      .fc-ring-label { display: flex; flex-direction: column; }
-      .fc-ring-pct { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 15px; }
-      .fc-ring-cap { font-size: 11px; color: var(--hero-sub); font-weight: 500; }
-
-      .fc-tabs {
-        display: flex; gap: 3px; margin-bottom: 16px; flex-wrap: wrap;
-        background: var(--surface-2); padding: 5px; border-radius: 18px;
-      }
-      .fc-tab {
-        border: none; background: transparent; color: var(--ink-soft); font-size: 12.5px; font-weight: 700;
-        padding: 10px 6px; cursor: pointer; font-family: inherit; border-radius: 14px; flex: 1;
-        min-height: 40px; transition: color .3s var(--ease-slide), transform .15s var(--ease);
-      }
-      .fc-tab:hover:not(.fc-tab-active) { color: var(--ink); }
-      .fc-tab:active { transform: scale(.98); }
-      .fc-tab-active { color: var(--ink); }
-      .fc-tab-short { display: none; }
-
-      /* No celular as quatro secoes descem pro rodape: alcance do polegar e,
-         por ficar fixa por cima do conteudo, custo zero de altura na pagina.
-         O indicador deslizante sai de cena aqui — ele e posicionado a partir
-         do offset dentro do .fc-tabs, que numa barra fixa nao corresponde mais
-         ao que se ve; o estado ativo vira cor e um tracinho. */
-      @media (max-width: 820px) {
-        .fc-tabs {
-          position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-          display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
-          margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-          border-radius: 0; border-top: 1px solid var(--line);
-          background: color-mix(in srgb, var(--bg) 88%, var(--surface));
-          backdrop-filter: blur(12px);
-        }
-        .fc-tabs .fc-slide-pill { display: none; }
-        .fc-tab {
-          min-height: 56px; border-radius: 12px; font-size: 11px; padding: 6px 2px;
-          display: flex; flex-direction: column; align-items: center; justify-content: center;
-        }
-        .fc-tab-long { display: none; }
-        .fc-tab-short { display: inline; }
-        .fc-tab-active { color: var(--accent-bright); }
-        .fc-tab-active::after {
-          content: ""; width: 16px; height: 2px; border-radius: 2px;
-          background: var(--accent-bright); margin-top: 4px;
-        }
-        .fc-main { padding-bottom: 96px; }
-      }
-
-      .fc-tab-content { animation: fcTabIn .4s var(--ease-slide); }
-      @keyframes fcTabIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
-      @media (prefers-reduced-motion: reduce) { .fc-tab-content { animation: none; } }
-
-      .fc-hero-resumo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-      @media (min-width: 900px) { .fc-hero-resumo { grid-template-columns: 360px minmax(0, 1fr); } }
-      @media (min-width: 1150px) { .fc-hero-resumo { grid-template-columns: 420px minmax(0, 1fr); gap: 20px; } }
-      .fc-hero-resumo-total { grid-column: 1 / -1; }
-
-      /* Orçamentos do mês: UM cartão com uma linha por categoria e colunas
-         alinhadas (ícone, nome + orçamento, barra, já usou, ainda tem). Cada
-         linha é um botão que leva pra Lançamentos já na categoria. */
-      .fc-orc { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px 0 4px; min-width: 0; }
-      .fc-orc-topo { display: flex; align-items: baseline; gap: 12px; padding: 0 20px 14px; }
-      .fc-orc-topo h2 { margin: 0; font-size: 16px; font-weight: 900; }
-      .fc-orc-topo span { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--ink-faint); text-align: right; }
-      .fc-orc-cab, .fc-env-card {
-        display: grid; grid-template-columns: 34px minmax(0, 1.5fr) minmax(0, 1.3fr) 124px 124px; column-gap: 16px; align-items: center;
-      }
-      .fc-orc-cab { padding: 0 20px 8px; font-size: 12.5px; font-weight: 700; color: var(--ink-faint); }
-      .fc-orc-cab span:nth-child(n+4) { text-align: right; }
-      .fc-env-card {
-        width: 100%; padding: 13px 20px; border: none; border-top: 1px solid var(--line); background: none;
-        text-align: left; font: inherit; color: inherit; cursor: pointer;
-        transition: background-color .18s var(--ease);
-        opacity: 0; animation: fcLinhaSobe .4s var(--ease) forwards;
-      }
-      .fc-env-card:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-      .fc-env-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-      .fc-env-card:nth-of-type(1) { animation-delay: .02s; } .fc-env-card:nth-of-type(2) { animation-delay: .05s; }
-      .fc-env-card:nth-of-type(3) { animation-delay: .08s; } .fc-env-card:nth-of-type(4) { animation-delay: .11s; }
-      .fc-env-card:nth-of-type(5) { animation-delay: .14s; } .fc-env-card:nth-of-type(6) { animation-delay: .17s; }
-      .fc-env-card:nth-of-type(7) { animation-delay: .2s; } .fc-env-card:nth-of-type(8) { animation-delay: .23s; }
-      @keyframes fcLinhaSobe { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-      @keyframes fcFadeUp { from { opacity: 0; transform: translateY(22px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-      @media (prefers-reduced-motion: reduce) { .fc-env-card { opacity: 1; animation: none; } }
-      .fc-env-txt { min-width: 0; display: flex; flex-direction: column; }
-      .fc-env-usou { text-align: right; font-weight: 800; white-space: nowrap; }
-      .fc-env-usou small { display: none; font-size: 12.5px; font-weight: 600; color: var(--ink-faint); }
-      .fc-env-usou.fc-env-pago small { display: block; }
-      .fc-env-resta { display: flex; justify-content: flex-end; min-width: 0; }
-      /* celular (e janela estreita): linha mais baixa em dois andares */
-      @media (max-width: 820px) {
-        .fc-orc { padding: 14px 0 2px; }
-        .fc-orc-topo { padding: 0 14px 10px; }
-        .fc-orc-topo span, .fc-orc-cab { display: none; }
-        .fc-env-card {
-          grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "ic txt resta" "bar bar usou";
-          column-gap: 10px; row-gap: 8px; padding: 10px 14px;
-        }
-        .fc-env-card .fc-env-icon { grid-area: ic; } .fc-env-txt { grid-area: txt; } .fc-env-resta { grid-area: resta; }
-        .fc-env-card .fc-env-gauge { grid-area: bar; } .fc-env-usou { grid-area: usou; font-size: 13px; }
-        .fc-env-usou small, .fc-env-usou.fc-env-pago small { display: inline; font-size: 12px; }
-      }
-      .fc-env-icon {
-        --cat-on: color-mix(in srgb, var(--cat, var(--accent)), var(--ink) 42%);
-        width: 28px; height: 28px; border-radius: 10px; flex-shrink: 0;
-        display: inline-flex; align-items: center; justify-content: center;
-        background: color-mix(in srgb, var(--cat-on) 20%, var(--surface));
-        color: var(--cat-on);
-      }
-      .fc-env-icon-sm { width: 24px; height: 24px; border-radius: 8px; }
-      .fc-env-name { font-weight: 700; font-size: 12.5px; line-height: 1.25; overflow-wrap: anywhere; }
-      .fc-env-gauge { display: block; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
-      .fc-env-gauge-fill {
-        --cat-on: color-mix(in srgb, var(--cat, var(--accent)), var(--ink) 42%);
-        display: block; height: 100%; border-radius: 999px; background: var(--cat-on); transition: width 0.5s var(--ease);
-      }
-      .fc-env-budget { font-size: 11px; color: var(--ink-faint); font-weight: 600; display: block; }
-      /* o que sobrou e o numero de destaque: e a mesma pergunta que o herói
-         faz la em cima ("ainda da pra gastar"), respondida por categoria. */
-      .fc-env-left { font-size: 13px; font-weight: 700; flex-shrink: 0; white-space: nowrap; }
-      .fc-env-left-num { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; }
-      .fc-env-empty {
-        display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 20px;
-        border: none; border-top: 1px solid var(--line); background: transparent;
-        color: var(--ink-faint); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left;
-        transition: color .15s ease;
-      }
-      .fc-env-empty:hover { color: var(--ink); }
-
-      .fc-chart-tip {
-        background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
-        padding: 10px 12px; box-shadow: var(--shadow-md); min-width: 190px;
-      }
-      .fc-chart-tip-title { font-family: 'Sora', sans-serif; font-size: 12.5px; font-weight: 700; margin-bottom: 7px; }
-      .fc-chart-tip-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 1.8; }
-      .fc-chart-tip-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
-      .fc-chart-tip-name { flex: 1; min-width: 0; color: var(--ink-soft); }
-      .fc-chart-tip-val { font-weight: 700; color: var(--ink); }
-
-      .fc-section-title-with-icon { display: flex; align-items: center; gap: 8px; }
-
-      .fc-ledger { display: flex; flex-direction: column; }
-      .fc-ledger-row {
-        display: flex; justify-content: space-between; align-items: center;
-        padding: 9px 6px; font-size: 13.5px; border-radius: 11px;
-        transition: background-color .15s var(--ease);
-        opacity: 0; animation: fcFadeUp .4s var(--ease) forwards;
-      }
-      .fc-ledger-row:hover { background: var(--surface-2); }
-      .fc-ledger-row:nth-child(1) { animation-delay: .02s; } .fc-ledger-row:nth-child(2) { animation-delay: .05s; }
-      .fc-ledger-row:nth-child(3) { animation-delay: .08s; } .fc-ledger-row:nth-child(4) { animation-delay: .11s; }
-      .fc-ledger-row:nth-child(5) { animation-delay: .14s; } .fc-ledger-row:nth-child(6) { animation-delay: .17s; }
-      .fc-ledger-row.fc-ledger-total { opacity: 1; animation: none; }
-      @media (prefers-reduced-motion: reduce) { .fc-ledger-row { opacity: 1; animation: none; } }
-      .fc-anos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
-      .fc-ano-pill {
-        border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
-        padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
-        transition: color .3s var(--ease-slide), border-color .3s var(--ease-slide), transform .15s var(--ease);
-      }
-      .fc-ano-pill:hover:not(.fc-ano-pill-active) { border-color: var(--accent); color: var(--ink); transform: translateY(-1px); }
-      .fc-ano-pill-active { color: var(--bg); border-color: var(--ink); }
-      .fc-ano-pill-ghost { display: inline-flex; align-items: center; gap: 2px; border-style: dashed; }
-
-      .fc-empty-year {
-        display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
-        padding: 40px 4px; color: var(--ink-soft);
-      }
-
-      .fc-quickadd { margin-top: 14px; }
-      .fc-quickadd-label { font-size: 11.5px; color: var(--ink-faint); display: block; margin-bottom: 6px; font-weight: 600; }
-      .fc-chip-quickadd { display: inline-flex; align-items: center; gap: 3px; }
-
-      .fc-hint { font-size: 11.5px; color: var(--ink-faint); margin: 0 0 8px; font-weight: 500; }
-
-      .fc-confirm-inline {
-        display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
-        background: var(--surface); border: 1px solid var(--neg); border-radius: 999px; padding: 3px 6px 3px 10px;
-      }
-      .fc-confirm-inline-center {
-        flex-wrap: wrap; justify-content: center; border-radius: 12px; padding: 10px 14px; gap: 10px;
-      }
-      .fc-confirm-text { color: var(--ink); }
-      .fc-icon-btn-danger { border-color: var(--neg); color: var(--neg); }
-      .fc-icon-btn-danger:hover { background: var(--neg); color: #fff; }
-      .fc-danger-btn {
-        border: 1px solid var(--neg); background: var(--neg); color: #fff; border-radius: 10px;
-        padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; font-weight: 700;
-      }
-      .fc-danger-btn:hover { opacity: 0.9; }
-
-      .fc-data-zone { text-align: center; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
-      .fc-data-buttons { display: flex; justify-content: center; align-items: center; gap: 8px; }
-      .fc-data-link {
-        border: none; background: none; color: var(--ink-soft); font-size: 12px; cursor: pointer;
-        font-family: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
-      }
-      .fc-data-link:hover { color: var(--ink); }
-      .fc-data-sep { color: var(--line); font-size: 12px; }
-      .fc-data-panel {
-        margin-top: 12px; text-align: left; background: var(--surface-2); border-radius: 12px; padding: 12px;
-      }
-      .fc-data-textarea {
-        width: 100%; min-height: 120px; font-family: monospace; font-size: 11px; border: 1px solid var(--line);
-        border-radius: 10px; padding: 8px; background: var(--surface); color: var(--ink); resize: vertical; box-sizing: border-box;
-      }
-      .fc-data-panel-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-
-      .fc-danger-zone { text-align: center; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
-      .fc-toast {
-        position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-        display: flex; align-items: center; gap: 14px;
-        background: var(--surface-2); color: var(--ink); border: 1px solid var(--line);
-        border-radius: 999px; padding: 10px 10px 10px 18px; box-shadow: var(--shadow-lg);
-        font-size: 13.5px; z-index: 40; max-width: calc(100vw - 32px);
-        animation: fcToastIn .3s var(--ease);
-      }
-      .fc-toast-undo {
-        background: var(--accent); color: var(--accent-deep); border: none; border-radius: 999px;
-        padding: 7px 16px; font-weight: 700; cursor: pointer; white-space: nowrap;
-        transition: transform .15s var(--ease);
-      }
-      .fc-toast-undo:hover { transform: translateY(-1px); }
-      @keyframes fcToastIn { from { opacity: 0; transform: translateX(-50%) translateY(12px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
-      @media (prefers-reduced-motion: reduce) { .fc-toast { animation: none; } }
-      .fc-conflito {
-        position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 60;
-        display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-        width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
-        background: var(--surface-2); color: var(--ink); border: 1px solid var(--warn);
-        border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow-lg);
-        font-size: 13.5px; line-height: 1.45;
-      }
-      .fc-conflito span { flex: 1 1 260px; }
-      .fc-conflito b { color: var(--warn); }
-      .fc-conflito button {
-        border: 0; background: var(--accent); color: var(--accent-deep); border-radius: 999px;
-        padding: 9px 18px; font-weight: 700; min-height: 40px; cursor: pointer;
-      }
-      .fc-save-error {
-        position: fixed; left: 50%; top: 14px; transform: translateX(-50%);
-        display: flex; align-items: center; gap: 10px;
-        background: var(--neg-soft); color: var(--neg); border: 1px solid var(--neg);
-        border-radius: 999px; padding: 9px 18px; box-shadow: var(--shadow-lg);
-        font-size: 13.5px; font-weight: 700; z-index: 50;
-        max-width: calc(100vw - 32px); white-space: nowrap;
-      }
-      .fc-save-error-dot {
-        flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--neg);
-        animation: fcPulse 1.2s ease-in-out infinite;
-      }
-      @keyframes fcPulse { 50% { opacity: .3; } }
-      @media (prefers-reduced-motion: reduce) { .fc-save-error-dot { animation: none; } }
-      .fc-danger-link {
-        border: none; background: none; color: var(--ink-faint); font-size: 11.5px; cursor: pointer;
-        font-family: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
-      }
-      .fc-danger-link:hover { color: var(--neg); }
-
-      .fc-cat-name { display: flex; align-items: center; gap: 8px; }
-
-      .fc-lanc-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
-      @media (min-width: 900px) { .fc-lanc-layout { grid-template-columns: 300px 1fr; } }
-      .fc-lanc-side .fc-budget-panel { margin-top: 0; }
-
-      .fc-budget-panel {
-        background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 18px;
-        transition: transform .22s var(--ease), box-shadow .22s var(--ease);
-        opacity: 0; animation: fcFadeUp .65s var(--ease) forwards;
-      }
-      .fc-budget-panel:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
-      .fc-budget-row { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 10px; }
-      .fc-budget-item { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
-      .fc-budget-label { font-size: 10.5px; color: var(--ink-faint); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-      .fc-progress-track {
-        height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden;
-      }
-      .fc-progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s var(--ease); }
-      .fc-ledger-total { border-top: 1.5px solid var(--ink); margin-top: 4px; font-weight: 700; padding-top: 12px; }
-      .fc-ledger-total:hover { background: transparent; }
-      .fc-row-right { display: flex; align-items: center; gap: 6px; }
-      .fc-tabular { font-variant-numeric: tabular-nums; }
-      .fc-empty { color: var(--ink-faint); font-size: 13px; padding: 12px 6px; font-weight: 500; }
-
-      .fc-amount-btn {
-        background: none; border: none; font: inherit; color: var(--ink); cursor: pointer;
-        padding: 8px 10px; border-radius: 10px; font-variant-numeric: tabular-nums; font-weight: 700;
-        transition: background-color .15s var(--ease);
-      }
-      .fc-amount-btn:hover { background: var(--surface-2); }
-
-      .fc-input {
-        font-family: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 11px;
-        padding: 9px 11px; background: var(--surface); color: var(--ink);
-        transition: border-color .15s var(--ease), background-color .15s var(--ease);
-      }
-      .fc-input:focus { outline: none; border-color: var(--accent); }
-      .fc-input-amount { min-width: 96px; width: auto; text-align: right; }
-      .fc-input-plain { border: none; background: transparent; padding: 6px 8px; font-size: 13.5px; flex: 1; border-radius: 9px; }
-      .fc-input-plain:hover, .fc-input-plain:focus { background: var(--surface-2); outline: none; }
-      .fc-input-grow { flex: 1; }
-
-      .fc-icon-btn {
-        border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px;
-        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-        color: var(--ink-soft); min-width: 34px; min-height: 34px;
-        transition: color .15s var(--ease), border-color .15s var(--ease), background-color .15s var(--ease), transform .12s var(--ease);
-      }
-      .fc-icon-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
-      .fc-icon-btn:active { transform: scale(.94); }
-      .fc-icon-btn-solid {
-        background: linear-gradient(140deg, var(--hero-2), var(--accent)); color: #fff; border-color: transparent;
-      }
-      .fc-icon-btn-solid:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: var(--shadow-md); }
-      .fc-icon-btn-trash {
-        width: 40px; height: 40px; min-width: 40px; min-height: 40px; border-radius: 50%;
-        border-color: transparent; background: transparent; color: var(--ink-faint);
-      }
-      .fc-icon-btn-trash:hover { background: var(--neg-soft); color: var(--neg); border-color: transparent; }
-
-      .fc-add-row { display: flex; gap: 7px; margin-top: 12px; flex-wrap: wrap; }
-
-      /* uma linha que rola, em vez de sete linhas empilhadas no celular */
-      .fc-cat-chips {
-        display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
-        scrollbar-width: none; padding-bottom: 2px;
-      }
-      .fc-cat-chips::-webkit-scrollbar { display: none; }
-      .fc-cat-chips > .fc-chip { flex: 0 0 auto; }
-      .fc-chip {
-        --cat-on: color-mix(in srgb, var(--cat, var(--accent)), var(--ink) 42%);
-        border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
-        padding: 7px 14px 7px 7px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit;
-        display: inline-flex; align-items: center; gap: 8px; min-height: 40px;
-        transition: border-color .3s var(--ease-slide), color .3s var(--ease-slide), transform .15s var(--ease);
-      }
-      .fc-chip:hover:not(.fc-chip-active) { border-color: var(--cat-on); color: var(--ink); transform: translateY(-1px); }
-      .fc-chip:active { transform: scale(.98); }
-      .fc-chip-active { font-weight: 700; border-color: var(--ink); color: var(--bg); }
-      .fc-chip-icon {
-        width: 22px; height: 22px; border-radius: 8px; flex-shrink: 0;
-        display: inline-flex; align-items: center; justify-content: center;
-        background: color-mix(in srgb, var(--cat-on) 20%, var(--surface)); color: var(--cat-on);
-        transition: background-color .3s var(--ease-slide), color .3s var(--ease-slide);
-      }
-      .fc-chip-active .fc-chip-icon { background: color-mix(in srgb, var(--bg) 26%, transparent); color: var(--bg); }
-
-      .fc-fixas-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-      @media (min-width: 720px) {
-        .fc-fixas-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-      }
-      .fc-fixas-card {
-        background: var(--surface); border-radius: 26px; padding: 18px;
-        box-shadow: var(--shadow-sm); border: 1px solid var(--line);
-        transition: transform .22s var(--ease), box-shadow .22s var(--ease);
-        opacity: 0; animation: fcFadeUp .65s var(--ease) forwards;
-      }
-      .fc-fixas-card:nth-child(1) { animation-delay: .05s; }
-      .fc-fixas-card:nth-child(2) { animation-delay: .14s; }
-      .fc-fixas-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
-      @media (prefers-reduced-motion: reduce) { .fc-budget-panel, .fc-fixas-card { opacity: 1; animation: none; } }
-      .fc-orcamentos-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-      .fc-section-title {
-        display: flex; justify-content: space-between; align-items: center;
-        font-weight: 700; font-size: 13.5px; margin-bottom: 8px;
-      }
-    `}</style>
-  );
+  return null;
 }

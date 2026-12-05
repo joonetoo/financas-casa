@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useR
 import { createPortal } from "react-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
-  Filter, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
+  LayoutGrid, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
 } from "lucide-react";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -14,6 +14,7 @@ import {
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { NumeroRola } from "../visual/NumeroRola.jsx";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -98,7 +99,7 @@ export function CatIcone({ cat, size = 38 }) {
   const cor = cat?.cor || "#8C959B";
   const svg = ICONES[cat?.icone] || ICONES.lista;
   return (
-    <span className="mc-ic" style={{ width: size, height: size, background: cor }} aria-hidden="true">
+    <span className="mc-ic o-tile" style={{ width: size, height: size, "--cat": cor }} aria-hidden="true">
       <svg viewBox="0 0 24 24" width={Math.round(size * 0.5)} height={Math.round(size * 0.5)}
         dangerouslySetInnerHTML={{ __html: svg }} />
     </span>
@@ -127,7 +128,12 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [sel, setSel] = useState(() => new Set());
   const [escolhendoCatSel, setEscolhendoCatSel] = useState(false);
   const [moedaCaindo, setMoedaCaindo] = useState(0);
-  const [pulo, setPulo] = useState(null);
+  const [novoId, setNovoId] = useState(null); // linha recém-lançada: pisca uma vez (só aparência)
+  useEffect(() => {
+    if (!novoId) return undefined;
+    const t = setTimeout(() => setNovoId(null), 2600); // garante que a marca sai mesmo sem animação
+    return () => clearTimeout(t);
+  }, [novoId]);
   const [obsAberta, setObsAberta] = useState(null); // balãozinho da observação aberto por toque
   const buscaRef = useRef(null);
   // fecha o balãozinho da observação ao tocar em qualquer outro lugar
@@ -170,6 +176,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   const doMesTodos = useMemo(() => doPeriodo(lancs, periodo, prefs.ordem), [lancs, periodo, prefs.ordem]);
   const tot = useMemo(() => totais(doMesTodos), [doMesTodos]);
+  const aPagar = useMemo(() => totais(doMesTodos.filter((l) => !l.pago)).saidas, [doMesTodos]);
   const visiveis = useMemo(
     () => doMesTodos.filter((l) =>
       (estado === "todas" || (estado === "receitas" ? l.tipo === "receita" : estado === "pagas" ? l.pago : !l.pago)) &&
@@ -234,6 +241,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       : p.serie?.tipo === "fixo" ? " (todo mês)" : "";
     registrarLanc("lancou", `Você lançou ${p.desc}${extra}`, [], novos);
     irPara(p.data);
+    setNovoId(p.id);
     setMoedaCaindo((n) => n + 1);
     mostrarToast(`${p.desc} lançado`, () => {
       trocar(novos, []);
@@ -317,7 +325,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   const alternarPago = (item) => {
     const novo = { ...item, pago: !item.pago };
-    if (novo.pago) setPulo(item.id);
     editar((d) => ({ ...d, lancamentos: d.lancamentos.map((l) => (l.id === item.id ? novo : l)) }));
     const verbo = item.tipo === "receita" ? (novo.pago ? "marcou como recebido" : "desmarcou o recebido de")
       : (novo.pago ? "marcou como pago" : "desmarcou o pago de");
@@ -409,6 +416,24 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     return () => window.removeEventListener("oink-abrir", abrir);
   }, []);
 
+  // celular: quando o teclado abre, a folha de lançar sobe junto com ele, pra os
+  // botões de salvar não ficarem escondidos atrás. Só muda a posição na tela.
+  const folhaRef = useRef(null);
+  const folhaAberta = !larga && !!painel;
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = folhaRef.current;
+    if (!folhaAberta || !vv || !el) return undefined;
+    const medir = () => {
+      const falta = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      el.style.setProperty("--teclado", (vv.scale > 1.01 || falta < 80 ? 0 : falta) + "px");
+    };
+    medir();
+    vv.addEventListener("resize", medir);
+    vv.addEventListener("scroll", medir);
+    return () => { vv.removeEventListener("resize", medir); vv.removeEventListener("scroll", medir); };
+  }, [folhaAberta]);
+
   /* ---------------- telas de estado ---------------- */
 
   if (nv.erroCarregar) {
@@ -462,36 +487,46 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [sInteiro, sCentavos] = fmtValor(Math.abs(somaCats ? somaCats.total : 0)).split(",");
   const olho = (
     <button className="mc-ib mc-olho" title={oculto ? "Mostrar valores" : "Esconder valores"} aria-label="Esconder valores" onClick={() => setOculto((o) => !o)}>
-      {oculto ? <EyeOff size={larga ? 16 : 19} /> : <Eye size={larga ? 16 : 19} />}
+      {oculto ? <EyeOff size={17} /> : <Eye size={17} />}
     </button>
   );
-  const porquinho = larga && <span className="mc-hero-ic"><IconeOink size={46} moedaCaindo={moedaCaindo > 0} key={moedaCaindo} /></span>;
+  // o porquinho do cartão: a moeda cai nele ao lançar, e ele dá um aperto leve (sem quicar)
+  const porquinho = (
+    <span className={"mc-hero-ic" + (moedaCaindo > 0 ? " aperta" : "")} key={moedaCaindo}>
+      <IconeOink size={larga ? 54 : 48} moedaCaindo={moedaCaindo > 0} />
+    </span>
+  );
+  // número grande do cartão: os algarismos rolam até o valor novo; escondido, vira bolinhas
+  const numeroHero = (sinal, int, cent) => (
+    <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
+      <span className="mc-hero-rs">{oculto ? "" : sinal}R$</span>
+      <NumeroRola texto={oculto ? "••••" : int} className="mc-hero-int" />
+      {!oculto && <NumeroRola texto={"," + cent} className="mc-hero-cent" />}
+    </div>
+  );
+  const mini = (cls, rotulo, valor) => (
+    <span className={"mc-mini " + cls}>
+      <small><i aria-hidden="true" />{rotulo}</small>
+      <b className="mc-vl" key={oculto ? "o" : "v"}>{valor}</b>
+    </span>
+  );
   const hero = larga && somaCats ? (
-    <div className="mc-hero mc-hero-card vidro">
-      <div className="mc-hero-esq">
-        <div className="mc-hero-topo"><span className="mc-hero-rot">{rotSoma}</span>{olho}</div>
-        <div className="mc-hero-num">{oculto ? "R$ ••••" : <>R$ {somaCats.total < 0 ? "−" : ""}{sInteiro}<small>,{sCentavos}</small></>}</div>
-      </div>
-      <div className="mc-hero-fim">
-        <div className="mc-hero-es">
-          <span><b>{comSinal(somaCats.pago)}</b><small>pago</small></span>
-          <span><b>{comSinal(somaCats.apagar)}</b><small>a pagar</small></span>
-        </div>
-        {porquinho}
+    <div className="mc-hero o-heroi">
+      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotSoma}</span>{olho}</div>
+      <div className="mc-hero-meio">{numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)}{porquinho}</div>
+      <div className="mc-hero-es dois">
+        {mini("e", "Pago", comSinal(somaCats.pago))}
+        {mini("a", "A pagar", comSinal(somaCats.apagar))}
       </div>
     </div>
   ) : (
-    <div className={"mc-hero" + (larga ? " mc-hero-card vidro" : " mc-hero-faixa") + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
-      <div className="mc-hero-esq">
-        <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{larga && olho}</div>
-        <div className="mc-hero-num">{oculto ? "R$ ••••" : <>{res < 0 ? "−" : res > 0 ? "+" : ""}R$ {inteiro}<small>,{centavos}</small></>}</div>
-      </div>
-      <div className="mc-hero-fim">
-        <div className="mc-hero-es">
-          <span><b>+{v(tot.entradas)}</b><small>entrou</small></span>
-          <span><b>−{v(tot.saidas)}</b><small>saiu</small></span>
-        </div>
-        {porquinho}
+    <div className={"mc-hero o-heroi" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
+      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
+      <div className="mc-hero-meio">{numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}{porquinho}</div>
+      <div className="mc-hero-es">
+        {mini("e", "Entrou", v(tot.entradas))}
+        {mini("s", "Saiu", v(tot.saidas))}
+        {mini("a", "A pagar", v(aPagar))}
       </div>
     </div>
   );
@@ -499,26 +534,31 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   // cartão "Para onde foi" (coluna da direita, só no Mac)
   const nomeCat = (id) => catPorId[id]?.nome || "Sem categoria";
   const maiorSaida = ondeFoi.maiores.length ? ondeFoi.maiores[0].total : 0;
-  const linhaOnde = (chave, ids, rotulo, total, icone, resto) => {
+  const linhaOnde = (chave, ids, rotulo, total, icone, resto, cor, ordem = 0) => {
     const on = filtroEh(ids);
+    const pct = Math.max(2, Math.min(100, maiorSaida ? (total / maiorSaida) * 100 : 0));
     return (
       <button key={chave} className={"mc-onde-cat" + (on ? " on" : "") + (resto ? " resto" : "")} aria-pressed={on}
         title={on ? "Tirar o filtro" : `Mostrar só ${rotulo} na lista`} onClick={() => filtrarPorCats(ids)}>
         {icone}
         <span className="mc-onde-nome">{rotulo}</span>
-        <span className="mc-onde-val">{v(total)}</span>
-        <span className="mc-onde-barra" aria-hidden="true"><i style={{ width: Math.max(2, Math.min(100, maiorSaida ? (total / maiorSaida) * 100 : 0)) + "%" }} /></span>
+        <span className="mc-onde-val mc-vl" key={oculto ? "o" : "v"}>{v(total)}</span>
+        {!resto && (
+          <span className="mc-onde-barra" aria-hidden="true">
+            <i style={{ "--cat": cor, transform: `translateX(${(pct - 100).toFixed(2)}%)`, animationDelay: `${120 + ordem * 60}ms` }} />
+          </span>
+        )}
       </button>
     );
   };
   const paraOndeFoi = larga && (
-    <section className="mc-onde vidro" aria-label="Para onde foi">
+    <section className="mc-onde" aria-label="Para onde foi">
       <div className="mc-onde-topo">
         <h2>Para onde foi</h2>
         {ondeFoi.maiores.length > 0 && <span>toque pra filtrar a lista</span>}
       </div>
       {ondeFoi.maiores.length === 0 && <div className="mc-onde-vazio">Nada saiu neste período</div>}
-      {ondeFoi.maiores.map((x) => linhaOnde(String(x.catId), [x.catId], nomeCat(x.catId), x.total, <CatIcone cat={catPorId[x.catId]} size={22} />))}
+      {ondeFoi.maiores.map((x, i) => linhaOnde(String(x.catId), [x.catId], nomeCat(x.catId), x.total, <CatIcone cat={catPorId[x.catId]} size={36} />, false, catPorId[x.catId]?.cor || "#8C959B", i))}
       {ondeFoi.outras && linhaOnde("outras", ondeFoi.outras.catIds, `Outras ${ondeFoi.outras.catIds.length} categorias`, ondeFoi.outras.total, null, true)}
     </section>
   );
@@ -560,14 +600,16 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const sele = sel.has(l.id);
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
     return (
-      <div key={l.id} className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "")}>
+      <div key={l.id}
+        className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "")}
+        onAnimationEnd={novoId === l.id ? (e) => { if (e.target === e.currentTarget) setNovoId(null); } : undefined}>
         {selecionando && (
           <button className={"mc-caixa" + (sele ? " on" : "")} aria-label={sele ? "Desmarcar" : "Marcar"} aria-pressed={sele} onClick={() => alternarSel(l.id)}>
             {sele && <Check size={16} strokeWidth={3.2} />}
           </button>
         )}
         <button className="mc-linha-bt" onClick={aoTocar}>
-          <CatIcone cat={c} size={larga ? 30 : 34} />
+          <CatIcone cat={c} size={larga ? 38 : 44} />
           <span className="mc-nm">
             <span className="mc-t">{l.desc}</span>
             <span className="mc-s">
@@ -588,19 +630,18 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               />
             </span>
           )}
-          <span className={"mc-val" + (l.tipo === "receita" ? " mc-pos" : "")}>
+          <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
             {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
           </span>
         </button>
         {!selecionando && (
           <button
-            className={"mc-moeda-bt" + (pulo === l.id ? " oink-pulo" : "")}
-            onAnimationEnd={() => setPulo(null)}
+            className="mc-moeda-bt"
             aria-label={l.pago ? (l.tipo === "receita" ? "Recebido" : "Pago") : (l.tipo === "receita" ? "Marcar como recebido" : "Marcar como pago")}
             aria-pressed={l.pago}
             onClick={() => alternarPago(l)}
           >
-            {l.pago ? <MoedaOk size={larga ? 22 : 26} /> : <span className="mc-moeda-vazia" />}
+            <Selo pago={!!l.pago} size={larga ? 26 : 28} />
           </button>
         )}
       </div>
@@ -618,116 +659,127 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     <div className={"mc-wrap" + (larga ? " mc-larga" : "")}>
       <MCStyles />
 
-      {!larga && (
-        <header className="mc-topo">
-          <div className="mc-marca"><IconeOink size={36} moedaCaindo={moedaCaindo > 0} key={moedaCaindo} /><span className="oink-logo">oink<i>.</i></span></div>
-          <div className="mc-topo-bts">
-            {olho}
-            <button className="mc-ib" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={19} /></button>
+      {/* topo numa linha só. Celular: porquinho, mês, busca e Configurações. Mac: título, quantos, mês, busca e Lançar */}
+      <header className={"mc-cab" + (busca !== null ? " buscando" : "")}>
+        {larga ? (
+          <div className="mc-cab-esq">
+            <h1 className="mc-cab-tit">Minhas contas</h1>
+            <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>
           </div>
-        </header>
-      )}
+        ) : (
+          <span className="mc-cab-porco"><IconeOink size={40} /></span>
+        )}
+        <div className="mc-periodo">
+          <button className="mc-ib" aria-label="Período anterior" onClick={() => setPeriodo(andarPeriodo(periodo, -1))}><ChevronLeft size={18} /></button>
+          <div className="mc-per-centro">
+            <button className={"mc-per-bt" + (menuPeriodo ? " on" : "")} aria-expanded={menuPeriodo} onClick={() => setMenuPeriodo((o) => !o)}
+              aria-label={`${nomePeriodo(periodo)}, ${doMesTodos.length} ${doMesTodos.length === 1 ? "lançamento" : "lançamentos"}`}>
+              <span className="mc-per-nome">{nomePeriodo(periodo)}</span>
+              {!larga && <span className="mc-per-n">· {doMesTodos.length}</span>}
+              <ChevronDown size={14} strokeWidth={2.6} />
+            </button>
+          </div>
+          <button className="mc-ib" aria-label="Próximo período" onClick={() => setPeriodo(andarPeriodo(periodo, 1))}><ChevronRight size={18} /></button>
+          {menuPeriodo && (
+            <>
+              <div className="mc-menu-fundo" onClick={() => setMenuPeriodo(false)} />
+              <div className="mc-menu" role="menu">
+                {[["dia", "Hoje"], ["semana", "Esta semana"], ["mes", "Este mês"]].map(([k, t]) => (
+                  <button key={k} role="menuitem" className={periodo.tipo === k && dentroDo(periodo, hoje) ? "on" : ""}
+                    onClick={() => { setPeriodo(periodoCom(k)); setMenuPeriodo(false); }}>
+                    {t}<span>{nomeOpcaoPeriodo(k)}</span>
+                  </button>
+                ))}
+                <button role="menuitem" className={periodo.tipo === "intervalo" ? "on" : ""} onClick={() => { setMenuPeriodo(false); setEscolhendoIntervalo(true); }}>
+                  Escolher período<span>De / Até</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+        {!selecionando && (
+          <div className="mc-fbusca">
+            <input
+              ref={buscaRef}
+              value={busca ?? ""}
+              tabIndex={busca === null ? -1 : 0}
+              placeholder="Buscar por descrição"
+              aria-label="Buscar em todos os meses"
+              onChange={(e) => setBusca(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setBusca(null)}
+              onBlur={() => { if (!(busca || "").trim()) setBusca(null); }}
+            />
+            {busca === null ? (
+              <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={19} /></button>
+            ) : (
+              <button className="mc-fbusca-bt" aria-label="Fechar busca" title="Fechar busca" onMouseDown={(e) => e.preventDefault()} onClick={() => setBusca(null)}><X size={19} /></button>
+            )}
+          </div>
+        )}
+        {!larga && (
+          <button className="mc-ib" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={19} /></button>
+        )}
+        {larga && (
+          <button className="mc-btn-rosa" onClick={() => setPainel({ modo: "novo", n: Date.now() })}><Plus size={19} strokeWidth={2.6} /> Lançar</button>
+        )}
+      </header>
 
       {!larga && hero}
 
       <div className="mc-corpo">
-        <section className={"mc-lista-card" + (larga ? " vidro" : "")}>
-          {/* cabeçalho numa linha só: título, mês, quantos, busca e Lançar */}
-          <div className={"mc-cab" + (busca !== null ? " buscando" : "")}>
-            {larga && <h1 className="mc-cab-tit">Minhas contas</h1>}
-            <div className="mc-periodo">
-              <button className="mc-ib" aria-label="Período anterior" onClick={() => setPeriodo(andarPeriodo(periodo, -1))}><ChevronLeft size={larga ? 17 : 20} /></button>
-              <div className="mc-per-centro">
-                <button className={"mc-per-bt" + (menuPeriodo ? " on" : "")} aria-expanded={menuPeriodo} onClick={() => setMenuPeriodo((o) => !o)}
-                  aria-label={`${nomePeriodo(periodo)}, ${doMesTodos.length} ${doMesTodos.length === 1 ? "lançamento" : "lançamentos"}`}>
-                  <span className="mc-per-nome">{nomePeriodo(periodo)}</span>
-                  {!larga && <span className="mc-per-n">· {doMesTodos.length}</span>}
-                  <ChevronDown size={larga ? 14 : 16} />
-                </button>
-                {menuPeriodo && (
-                  <>
-                    <div className="mc-menu-fundo" onClick={() => setMenuPeriodo(false)} />
-                    <div className="mc-menu vidro" role="menu">
-                      {[["dia", "Hoje"], ["semana", "Esta semana"], ["mes", "Este mês"]].map(([k, t]) => (
-                        <button key={k} role="menuitem" className={periodo.tipo === k && dentroDo(periodo, hoje) ? "on" : ""}
-                          onClick={() => { setPeriodo(periodoCom(k)); setMenuPeriodo(false); }}>
-                          {t}<span>{nomeOpcaoPeriodo(k)}</span>
-                        </button>
-                      ))}
-                      <button role="menuitem" className={periodo.tipo === "intervalo" ? "on" : ""} onClick={() => { setMenuPeriodo(false); setEscolhendoIntervalo(true); }}>
-                        Escolher período<span className="mc-rosa">De / Até</span>
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-              <button className="mc-ib" aria-label="Próximo período" onClick={() => setPeriodo(andarPeriodo(periodo, 1))}><ChevronRight size={larga ? 17 : 20} /></button>
-            </div>
-            {larga && <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>}
-            <div className="mc-cab-fim">
-              {!selecionando && (
-                <div className="mc-fbusca">
-                  <input
-                    ref={buscaRef}
-                    value={busca ?? ""}
-                    tabIndex={busca === null ? -1 : 0}
-                    placeholder="Buscar por descrição"
-                    aria-label="Buscar em todos os meses"
-                    onChange={(e) => setBusca(e.target.value)}
-                    onKeyDown={(e) => e.key === "Escape" && setBusca(null)}
-                    onBlur={() => { if (!(busca || "").trim()) setBusca(null); }}
-                  />
-                  {busca === null ? (
-                    <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={larga ? 16 : 19} /></button>
-                  ) : (
-                    <button className="mc-fbusca-bt" aria-label="Fechar busca" title="Fechar busca" onMouseDown={(e) => e.preventDefault()} onClick={() => setBusca(null)}><X size={larga ? 16 : 19} /></button>
-                  )}
-                </div>
-              )}
-              {larga && (
-                <button className="mc-btn-rosa" onClick={() => setPainel({ modo: "novo", n: Date.now() })}><Plus size={16} strokeWidth={2.8} /> Lançar</button>
-              )}
-            </div>
-          </div>
-
+        <section className="mc-lista-card">
           <div className="mc-fbar">
             {selecionando ? (
               <div className="mc-chips mc-fpill">
                 <span className="mc-sel-conta">{sel.size} {sel.size === 1 ? "selecionado" : "selecionados"}</span>
-                <button className="mc-chip" onClick={() => setSel(sel.size === idsVisiveis.length && sel.size ? new Set() : new Set(idsVisiveis))}>
+                <button className="mc-chip mc-chip-todos" onClick={() => setSel(sel.size === idsVisiveis.length && sel.size ? new Set() : new Set(idsVisiveis))}>
                   {sel.size === idsVisiveis.length && sel.size ? "Nenhum" : "Todos"}
                 </button>
-                {!larga && <button className="mc-chip mc-chip-sel on" onClick={sairSelecao}><X size={14} /> Cancelar</button>}
               </div>
             ) : (
               <div className="mc-chips mc-fpill" ref={filtrosRef}>
                 <div className="mc-pilula" data-pilula style={pilulaFiltros} />
                 {[["todas", "Todas"], ["apagar", "A pagar"], ["pagas", "Pagas"], ["receitas", "Receitas"]].map(([k, t]) => (
-                  <button key={k} className={"mc-chip" + (estado === k && busca === null ? " on" : "")} data-on={estado === k && busca === null ? "1" : undefined} onClick={() => { setBusca(null); setEstado(k); }}>{t}</button>
+                  <button key={k} data-f={k} className={"mc-chip" + (estado === k && busca === null ? " on" : "")} data-on={estado === k && busca === null ? "1" : undefined} onClick={() => { setBusca(null); setEstado(k); }}>{t}</button>
                 ))}
-                {catsEscolhidas.length === 0 ? (
-                  <button className="mc-chip" onClick={abrirFiltroCat}><Filter size={13} /> Categoria</button>
-                ) : catsEscolhidas.length === 1 ? (
-                  <span className="mc-chip on mc-chip-cat">
-                    <button className="mc-chip-cat-nome" title="Mudar as categorias do filtro" onClick={abrirFiltroCat}><CatIcone cat={catsEscolhidas[0]} size={18} /> {catsEscolhidas[0].nome}</button>
-                    <button className="mc-chip-cat-x" aria-label={`Tirar ${catsEscolhidas[0].nome} do filtro`} onClick={() => setCatsFiltro(new Set())}><X size={14} /></button>
-                  </span>
-                ) : (
-                  <span className="mc-chip on mc-chip-cat">
-                    <button className="mc-chip-cat-nome" title="Mudar as categorias do filtro" onClick={abrirFiltroCat}>
-                      <span className="mc-pilhas">{catsEscolhidas.slice(0, 3).map((c) => <CatIcone key={String(c.id)} cat={c} size={18} />)}</span>
-                      {catsEscolhidas.length} categorias
-                    </button>
-                    <button className="mc-chip-cat-x" aria-label="Limpar o filtro de categorias" onClick={() => setCatsFiltro(new Set())}><X size={14} /></button>
-                  </span>
-                )}
-                {!larga && <button className="mc-chip mc-chip-sel" onClick={() => { setBusca(null); setSelecionando(true); }}><CheckSquare size={14} /> Selecionar</button>}
               </div>
             )}
-            {larga && (selecionando
-              ? <button className="mc-sel-bt on" onClick={sairSelecao}><X size={14} /> Cancelar</button>
-              : <button className="mc-sel-bt" onClick={() => { setBusca(null); setSelecionando(true); }}><CheckSquare size={14} /> Selecionar</button>)}
+            <div className="mc-fbar-fim">
+              {selecionando ? (
+                <button className="mc-fred txt on" onClick={sairSelecao}><X size={16} /><span className="mc-fred-txt">Cancelar</span></button>
+              ) : (
+                <>
+                  <button className={"mc-fred" + (catsEscolhidas.length ? " on" : "")} title="Filtrar por categoria" onClick={abrirFiltroCat}>
+                    <LayoutGrid size={18} /><span className="mc-fred-txt">Categoria</span>
+                    {catsEscolhidas.length > 0 && <span className="mc-fred-n" aria-label={`${catsEscolhidas.length} no filtro`}>{catsEscolhidas.length}</span>}
+                  </button>
+                  <button className="mc-fred" title="Selecionar vários" onClick={() => { setBusca(null); setSelecionando(true); }}>
+                    <CheckSquare size={18} /><span className="mc-fred-txt">Selecionar</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
+
+          {/* categorias escolhidas no filtro: tocar no nome muda, tocar no X tira */}
+          {!selecionando && catsEscolhidas.length > 0 && (
+            <div className="mc-fcats">
+              {catsEscolhidas.length === 1 ? (
+                <span className="mc-chip-cat">
+                  <button className="mc-chip-cat-nome" title="Mudar as categorias do filtro" onClick={abrirFiltroCat}><CatIcone cat={catsEscolhidas[0]} size={28} /> {catsEscolhidas[0].nome}</button>
+                  <button className="mc-chip-cat-x" aria-label={`Tirar ${catsEscolhidas[0].nome} do filtro`} onClick={() => setCatsFiltro(new Set())}><X size={15} /></button>
+                </span>
+              ) : (
+                <span className="mc-chip-cat">
+                  <button className="mc-chip-cat-nome" title="Mudar as categorias do filtro" onClick={abrirFiltroCat}>
+                    <span className="mc-pilhas">{catsEscolhidas.slice(0, 3).map((c) => <CatIcone key={String(c.id)} cat={c} size={28} />)}</span>
+                    {catsEscolhidas.length} categorias
+                  </button>
+                  <button className="mc-chip-cat-x" aria-label="Limpar o filtro de categorias" onClick={() => setCatsFiltro(new Set())}><X size={15} /></button>
+                </span>
+              )}
+            </div>
+          )}
 
           {selecionando && <div className="mc-sel-aviso">Só no período que está na tela: nada muda nos outros meses.</div>}
 
@@ -741,7 +793,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               {resultadosBusca.grupos.map((g) => (
                 <div key={g.ym}>
                   <div className="mc-dia"><span>{nomeMes(g.ym)}</span><span>{g.itens.length}</span></div>
-                  {g.itens.map((l) => linha(l, true))}
+                  <div className="mc-dia-card">{g.itens.map((l) => linha(l, true))}</div>
                 </div>
               ))}
             </div>
@@ -750,7 +802,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               {somaCats && !larga && visiveis.length > 0 && (
                 <div className="mc-soma-cats">
                   <span>{rotSoma}</span>
-                  <b>{oculto ? "R$ ••••" : `R$ ${comSinal(somaCats.total)}`}</b>
+                  <b className="mc-vl" key={oculto ? "o" : "v"}>{oculto ? "R$ ••••" : `R$ ${comSinal(somaCats.total)}`}</b>
                 </div>
               )}
               {filtrando && !somaCats && visiveis.length > 0 && (
@@ -771,9 +823,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
                   <div key={g.data}>
                     <div className={"mc-dia" + (g.data === hoje ? " mc-dia-hoje" : "")}>
                       <span>{g.data === hoje ? "Hoje · " : ""}{nomeDia(g.data)}</span>
-                      <span>{tg.resultado < 0 ? "−" : "+"}{v(Math.abs(tg.resultado))}</span>
+                      <span className="mc-vl" key={oculto ? "o" : "v"}>{tg.resultado < 0 ? "−" : "+"}{v(Math.abs(tg.resultado))}</span>
                     </div>
-                    {g.itens.map((l) => linha(l, false))}
+                    <div className="mc-dia-card">{g.itens.map((l) => linha(l, false))}</div>
                   </div>
                 );
               })}
@@ -794,8 +846,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
           )}
 
           {selecionando && (
-            <div className={"mc-sel-barra" + (larga ? "" : " fixa") + " vidro"}>
-              <button disabled={!sel.size} onClick={() => acaoSel("pagar")}><MoedaOk size={22} /> Pagar</button>
+            <div className={"mc-sel-barra" + (larga ? "" : " fixa")}>
+              <button disabled={!sel.size} onClick={() => acaoSel("pagar")}><Selo pago size={22} /> Pagar</button>
               <button disabled={!sel.size} onClick={() => setEscolhendoCatSel(true)}><Tags size={18} /> Categoria</button>
               <button disabled={!sel.size} onClick={() => acaoSel("prox")}><ArrowRight size={18} /> Próx. mês</button>
               <button disabled={!sel.size} className="mc-perigo" onClick={() => acaoSel("excluir")}><Trash2 size={18} /> Excluir</button>
@@ -817,7 +869,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         )}
       </div>
 
-      {!larga && form && <div className="mc-folha-fundo" onClick={() => setPainel(null)}><div className="mc-folha" onClick={(e) => e.stopPropagation()}>{form}</div></div>}
+      {!larga && form && <div className="mc-folha-fundo" ref={folhaRef} onClick={() => setPainel(null)}><div className="mc-folha" onClick={(e) => e.stopPropagation()}>{form}</div></div>}
 
       {escolhendoIntervalo && (
         <EscolherIntervalo
@@ -904,20 +956,24 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         <div className="mc-aviso mc-aviso-erro" role="alert"><span className="mc-ponto" /> Erro ao salvar · tentando de novo…</div>
       )}
       {toast && (
-        <div className="mc-toast">
+        <div className="mc-toast" key={toast.id}>
           <span>{toast.msg}</span>
           {toast.desfazer && <button onClick={() => { toast.desfazer(); setToast(null); }}>Desfazer</button>}
+          {toast.desfazer && <span className="mc-toast-tempo" aria-hidden="true" />}
         </div>
       )}
     </div>
   );
 }
 
-function MoedaOk({ size = 28 }) {
+// Marca de pago. A pagar = aro tracejado; pago = bolinha lima com o visto.
+// As duas partes ficam sempre no desenho: é a classe "pago" que faz a bolinha crescer e o visto se desenhar.
+function Selo({ pago, size = 28 }) {
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <circle cx="20" cy="20" r="18" fill="#C98714" /><circle cx="20" cy="19" r="17" fill="#FFC94D" />
-      <path d="M13 20l5 5 9-10" stroke="#7A4E00" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className={"mc-selo" + (pago ? " pago" : "")} viewBox="0 0 28 28" width={size} height={size} fill="none" aria-hidden="true">
+      <circle className="sa" cx="14" cy="14" r="11.5" strokeWidth="1.6" strokeDasharray="3.2 3.6" strokeLinecap="round" />
+      <circle className="sb" cx="14" cy="14" r="13" />
+      <path className="sc" d="M8.6 14.4l3.6 3.6 7.2-7.6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -946,7 +1002,7 @@ export function CampoData({ value, onChange, rotulo = "Data" }) {
       {aberto && (
         <>
           <div className="mc-menu-fundo" onClick={() => setAberto(false)} />
-          <div className="mc-cal vidro" role="dialog" aria-label={rotulo}>
+          <div className="mc-cal" role="dialog" aria-label={rotulo}>
             <div className="mc-cal-topo">
               <button type="button" aria-label="Mês anterior" onClick={() => setYmCal(somaYm(ym, -1))}><ChevronLeft size={18} /></button>
               <b>{MESES[m - 1]} {a}</b>
@@ -1147,8 +1203,12 @@ function FormLancamento({
 
   const catsDoTipo = cats.filter((c) => c.tipo === f.tipo && (!c.arquivada || c.id === f.catId));
 
+  // o bloco "Repetir" só existe ao lançar ou num avulso (igual a antes); aberto mostra as opções
+  const podeRepetir = modo === "novo" || !item?.serie;
+  const repAberto = !!(verRepetir || f.repetir);
+
   return (
-    <div className="mc-form">
+    <div className="mc-form mc-form-lanc">
       <div className="mc-form-topo">
         <div>
           {modo === "editar" && <div className={"mc-form-tipo " + (f.tipo === "receita" ? "mc-pos" : "mc-neg")}>{f.tipo === "receita" ? "Receita" : "Despesa"}{item.serie?.tipo === "fixo" ? " · todo mês" : ""}</div>}
@@ -1157,128 +1217,137 @@ function FormLancamento({
         <button className="mc-ib mc-ib-plano" aria-label="Fechar" onClick={onFechar}><X size={18} /></button>
       </div>
 
-      {item?.serie?.tipo === "parcela" && pos >= 0 && (
-        <div className="mc-parc-nav">
-          <button aria-label="Parcela anterior" disabled={pos <= 0} onClick={() => onNavegar(serieItens[pos - 1])}><ChevronLeft size={18} /></button>
-          <span>Parcela {item.serie.n} de {item.serie.total}</span>
-          <button aria-label="Próxima parcela" disabled={pos >= serieItens.length - 1} onClick={() => onNavegar(serieItens[pos + 1])}><ChevronRight size={18} /></button>
-        </div>
-      )}
-
-      <div className="mc-seg mc-seg-tipo">
-        {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
-          <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
-        ))}
-      </div>
-
-      <label className="mc-campo">
-        <span className="mc-rot">Descrição</span>
-        <input className="mc-inp" value={f.desc} placeholder="Ex.: Fatura Nubank" onChange={(e) => set("desc", e.target.value)} />
-      </label>
-
-      <div className="mc-2col">
-        <label className="mc-campo">
-          <span className="mc-rot">{f.repetir === "parcela" ? (f.modoValor === "parcela" ? "Valor da parcela" : "Valor total") : "Valor"}</span>
-          <div className="mc-valor-wrap">
-            <input className="mc-inp mc-inp-valor" inputMode="decimal" placeholder="0,00" value={f.valorTxt}
-              onChange={(e) => set("valorTxt", e.target.value)} onFocus={(e) => e.target.select()} />
-            <button type="button" className="mc-calc-bt" aria-label="Abrir calculadora" onClick={() => setCalc(true)}>
-              <Calculator size={16} />
-            </button>
+      {/* o miolo rola; os botões de salvar ficam presos embaixo (mc-form-pe) */}
+      <div className="mc-form-miolo">
+        {item?.serie?.tipo === "parcela" && pos >= 0 && (
+          <div className="mc-parc-nav">
+            <button aria-label="Parcela anterior" disabled={pos <= 0} onClick={() => onNavegar(serieItens[pos - 1])}><ChevronLeft size={18} /></button>
+            <span>Parcela {item.serie.n} de {item.serie.total}</span>
+            <button aria-label="Próxima parcela" disabled={pos >= serieItens.length - 1} onClick={() => onNavegar(serieItens[pos + 1])}><ChevronRight size={18} /></button>
           </div>
-          {calc && <CalcValor inicial={f.valorTxt} onUsar={(t) => { set("valorTxt", t); setCalc(false); }} onFechar={() => setCalc(false)} />}
-        </label>
-        <div className="mc-campo">
-          <span className="mc-rot">{f.repetir === "parcela" ? "1ª parcela" : "Data"}</span>
-          <CampoData value={f.data} onChange={(v) => set("data", v)} rotulo={f.repetir === "parcela" ? "Data da 1ª parcela" : "Data"} />
+        )}
+
+        <div className="mc-seg mc-seg-tipo">
+          {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
+            <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
+          ))}
         </div>
-      </div>
 
-      <div className="mc-campo">
-        <span className="mc-rot">Categoria</span>
-        <button className="mc-inp mc-cat-bt" onClick={() => setEscolhendoCat(true)}>
-          {cat ? <><CatIcone cat={cat} size={28} /><span>{cat.nome}</span></> : <span className="mc-fraco">Escolher categoria</span>}
-          <ChevronDown size={18} className="mc-fraco" />
-        </button>
-      </div>
+        <label className="mc-campo">
+          <span className="mc-rot">Descrição</span>
+          <input className="mc-inp" value={f.desc} placeholder="Ex.: Fatura Nubank" onChange={(e) => set("desc", e.target.value)} />
+        </label>
 
-      <label className="mc-chave">
-        <span>{f.tipo === "receita" ? "Já recebi" : "Já está pago"}</span>
-        <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
-        <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
-      </label>
+        <div className="mc-2col">
+          <label className="mc-campo">
+            <span className="mc-rot">{f.repetir === "parcela" ? (f.modoValor === "parcela" ? "Valor da parcela" : "Valor total") : "Valor"}</span>
+            <div className="mc-valor-wrap">
+              <input className="mc-inp mc-inp-valor" inputMode="decimal" placeholder="0,00" value={f.valorTxt}
+                onChange={(e) => set("valorTxt", e.target.value)} onFocus={(e) => e.target.select()} />
+              <button type="button" className="mc-calc-bt" aria-label="Abrir calculadora" onClick={() => setCalc(true)}>
+                <Calculator size={19} />
+              </button>
+            </div>
+            {calc && <CalcValor inicial={f.valorTxt} onUsar={(t) => { set("valorTxt", t); setCalc(false); }} onFechar={() => setCalc(false)} />}
+          </label>
+          <div className="mc-campo">
+            <span className="mc-rot">{f.repetir === "parcela" ? "1ª parcela" : "Data"}</span>
+            <CampoData value={f.data} onChange={(v) => set("data", v)} rotulo={f.repetir === "parcela" ? "Data da 1ª parcela" : "Data"} />
+          </div>
+        </div>
 
-      {modo === "editar" && (
-        <label className={"mc-chave" + (f.foraSoma ? " mc-chave-fora" : "")}>
-          <span>Contar na soma<small>{f.foraSoma ? "Desligado: fica na lista, mas não entra nos totais" : "Entra nos totais do mês"}</small></span>
-          <input type="checkbox" checked={!f.foraSoma} onChange={(e) => set("foraSoma", !e.target.checked)} />
+        {podeRepetir && (
+          <div className={"mc-rep" + (repAberto ? " aberta" : "")}>
+            <button className={"mc-bt-op" + (repAberto ? " on" : "")} aria-pressed={repAberto} onClick={() => { setVerRepetir((x) => !x); if (!verRepetir && !f.repetir) set("repetir", "parcela"); if (verRepetir) set("repetir", null); }}>
+              <span><Repeat size={18} /> Repetir</span>
+              <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
+            </button>
+            {repAberto && (
+              <>
+                <div className="mc-opts">
+                  {[["fixo", "Todo mês (fixa)", "Remédios, DAS, plano de saúde…"], ["parcela", "Parcelado", "Aparece em cada mês como 1/10, 2/10…"]].map(([k, t, s]) => (
+                    <button key={k} className={"mc-opt" + (f.repetir === k ? " on" : "")} onClick={() => set("repetir", k)}>
+                      <span className="mc-dot" />
+                      <span><b>{t}</b><small>{s}</small></span>
+                    </button>
+                  ))}
+                </div>
+                {f.repetir === "parcela" && (
+                  <div className="mc-rep-linha">
+                    <div className="mc-campo">
+                      <span className="mc-rot">Parcelas</span>
+                      <div className="mc-passo">
+                        <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
+                        <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} aria-label="Número de parcelas" />
+                        <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
+                      </div>
+                    </div>
+                    <div className="mc-campo">
+                      <span className="mc-rot">O valor que digitei é</span>
+                      <div className="mc-seg">
+                        <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
+                        <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="mc-campo">
+          <span className="mc-rot">Categoria</span>
+          <button className="mc-inp mc-cat-bt" onClick={() => setEscolhendoCat(true)}>
+            {cat ? <><CatIcone cat={cat} size={30} /><span>{cat.nome}</span></> : <span className="mc-fraco">Escolher categoria</span>}
+            <ChevronDown size={17} strokeWidth={2.4} className="mc-fraco" />
+          </button>
+        </div>
+
+        <label className="mc-chave">
+          <span>{f.tipo === "receita" ? "Já recebi" : "Já está pago"}</span>
+          <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
           <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
         </label>
-      )}
 
-      <div className="mc-2bts">
-        {(modo === "novo" || !item?.serie) && (
-          <button className={"mc-bt-op" + (verRepetir || f.repetir ? " on" : "")} onClick={() => { setVerRepetir((x) => !x); if (!verRepetir && !f.repetir) set("repetir", "parcela"); if (verRepetir) set("repetir", null); }}>
-            <Repeat size={17} /> Repetir
-          </button>
+        {modo === "editar" && (
+          <label className={"mc-chave" + (f.foraSoma ? " mc-chave-fora" : "")}>
+            <span>Contar na soma<small>{f.foraSoma ? "Desligado: fica na lista, mas não entra nos totais" : "Entra nos totais do mês"}</small></span>
+            <input type="checkbox" checked={!f.foraSoma} onChange={(e) => set("foraSoma", !e.target.checked)} />
+            <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
+          </label>
         )}
-        <button className={"mc-bt-op" + (verObs ? " on" : "")} onClick={() => setVerObs((x) => !x)}>
-          <MessageSquare size={17} /> Observação
-        </button>
+
+        <div className={"mc-rep mc-rep-obs" + (verObs ? " aberta" : "")}>
+          <button className={"mc-bt-op" + (verObs ? " on" : "")} aria-pressed={verObs} onClick={() => setVerObs((x) => !x)}>
+            <span><MessageSquare size={18} /> Observação</span>
+            <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
+          </button>
+          {verObs && (
+            <label className="mc-campo">
+              <span className="mc-rot">Observação</span>
+              <textarea className="mc-inp mc-area" rows={2} value={f.obs} placeholder="Algo pra lembrar…" onChange={(e) => set("obs", e.target.value)} />
+            </label>
+          )}
+        </div>
+
+        {modo === "editar" && (
+          <div className="mc-acoes">
+            <button onClick={onPagar}><span><ThumbsUp size={19} /></span>{item.pago ? (item.tipo === "receita" ? "Desmarcar" : "Despagar") : (item.tipo === "receita" ? "Recebido" : "Pagar")}</button>
+            <button onClick={onCopiar}><span><Copy size={19} /></span>Copiar</button>
+            <button onClick={onProxMes}><span><ArrowRight size={19} /></span>Próx. mês</button>
+            <button onClick={onExcluir} className="mc-perigo"><span><Trash2 size={19} /></span>Excluir</button>
+          </div>
+        )}
       </div>
 
-      {verObs && (
-        <label className="mc-campo">
-          <span className="mc-rot">Observação</span>
-          <textarea className="mc-inp mc-area" rows={2} value={f.obs} placeholder="Algo pra lembrar…" onChange={(e) => set("obs", e.target.value)} />
-        </label>
-      )}
-
-      {(verRepetir || f.repetir) && (modo === "novo" || !item?.serie) && (
-        <div className="mc-rep">
-          {[["fixo", "Todo mês (fixa)", "Remédios, DAS, plano de saúde…"], ["parcela", "Parcelado", "Aparece em cada mês como 1/10, 2/10…"]].map(([k, t, s]) => (
-            <button key={k} className={"mc-opt" + (f.repetir === k ? " on" : "")} onClick={() => set("repetir", k)}>
-              <span className="mc-dot" />
-              <span><b>{t}</b><small>{s}</small></span>
-            </button>
-          ))}
-          {f.repetir === "parcela" && (
-            <>
-              <div className="mc-campo">
-                <span className="mc-rot">Parcelas</span>
-                <div className="mc-passo">
-                  <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
-                  <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} aria-label="Número de parcelas" />
-                  <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
-                </div>
-              </div>
-              <div className="mc-campo">
-                <span className="mc-rot">O valor que digitei é</span>
-                <div className="mc-seg">
-                  <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
-                  <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
-                </div>
-              </div>
-            </>
-          )}
-          {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
+      <div className="mc-form-pe">
+        {erro && <div className="mc-erro">{erro}</div>}
+        <div className="mc-form-bts">
+          {modo === "novo" && <button className="mc-btn-s" onClick={() => salvar(true)}>Salvar e lançar outra</button>}
+          <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={19} strokeWidth={2.6} /> Salvar</button>
         </div>
-      )}
-
-      {erro && <div className="mc-erro">{erro}</div>}
-
-      {modo === "editar" && (
-        <div className="mc-acoes">
-          <button onClick={onPagar}><span><ThumbsUp size={19} /></span>{item.pago ? (item.tipo === "receita" ? "Desmarcar" : "Despagar") : (item.tipo === "receita" ? "Recebido" : "Pagar")}</button>
-          <button onClick={onCopiar}><span><Copy size={19} /></span>Copiar</button>
-          <button onClick={onProxMes}><span><ArrowRight size={19} /></span>Próx. mês</button>
-          <button onClick={onExcluir} className="mc-perigo"><span><Trash2 size={19} /></span>Excluir</button>
-        </div>
-      )}
-
-      <div className="mc-form-bts">
-        {modo === "novo" && <button className="mc-btn-s" onClick={() => salvar(true)}>Salvar e lançar outra</button>}
-        <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={18} strokeWidth={2.6} /> Salvar</button>
       </div>
 
       {escolhendoCat && (
@@ -1310,7 +1379,7 @@ function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhid
     <button key={c.id} className={"mc-cat-item" + (multi && marcadas.has(c.id) ? " on" : "")}
       aria-pressed={multi ? marcadas.has(c.id) : undefined}
       onClick={() => (multi ? alternar(c.id) : onEscolher(c))}>
-      <CatIcone cat={c} size={34} /><span>{c.nome}</span>
+      <CatIcone cat={c} size={38} /><span>{c.nome}</span>
       {c.tipo === "receita" && <small className="mc-pos">receita</small>}
       {multi && <i className="mc-cat-marca">{marcadas.has(c.id) && <Check size={16} strokeWidth={3.2} />}</i>}
     </button>
@@ -1355,7 +1424,7 @@ function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhid
         <div className="mc-cat-lista">
           {lista.map((c) => (
             <button key={c.id} className="mc-cat-item" onClick={() => onEscolher(c)}>
-              <CatIcone cat={c} size={34} /><span>{c.nome}</span>
+              <CatIcone cat={c} size={38} /><span>{c.nome}</span>
               {c.tipo === "receita" && <small className="mc-pos">receita</small>}
             </button>
           ))}
@@ -1409,10 +1478,10 @@ function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onFechar }) {
           <button className={tipo === "despesa" ? "on" : ""} onClick={() => setTipo("despesa")}>Despesas · {cats.filter((c) => c.tipo === "despesa" && !c.arquivada).length}</button>
           <button className={tipo === "receita" ? "on" : ""} onClick={() => setTipo("receita")}>Receitas · {cats.filter((c) => c.tipo === "receita" && !c.arquivada).length}</button>
         </div>
-        <div>
+        <div className="mc-cat-card">
           {ativas.map((c) => (
             <button key={c.id} className="mc-cat-linha" onClick={() => setEditando(c)}>
-              <CatIcone cat={c} size={36} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
+              <CatIcone cat={c} size={38} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
             </button>
           ))}
         </div>
@@ -1421,11 +1490,15 @@ function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onFechar }) {
             <button className="mc-arq-bt" onClick={() => setVerArq((x) => !x)}>
               <Archive size={16} /> Arquivadas ({arq.length}) <ChevronDown size={16} style={{ transform: verArq ? "rotate(180deg)" : "" }} />
             </button>
-            {verArq && arq.map((c) => (
-              <button key={c.id} className="mc-cat-linha arq" onClick={() => setEditando(c)}>
-                <CatIcone cat={c} size={36} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
-              </button>
-            ))}
+            {verArq && (
+              <div className="mc-cat-card">
+                {arq.map((c) => (
+                  <button key={c.id} className="mc-cat-linha arq" onClick={() => setEditando(c)}>
+                    <CatIcone cat={c} size={38} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>
@@ -1471,7 +1544,7 @@ function EditarCategoria({ cat, tipo, usos, onSalvar, onExcluir, onFechar }) {
           <span className="mc-rot">Desenho</span>
           <div className="mc-grade-ic">
             {Object.keys(ICONES).map((k) => (
-              <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { background: cor, borderColor: cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
+              <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
                 <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
               </button>
             ))}
