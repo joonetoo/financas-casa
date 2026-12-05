@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import {
   ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Trash2, Check, Target, Info, Waves, Scale,
 } from "lucide-react";
 import { useDocNuvem, registrar } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
 import { CampoData } from "../pessoal/MinhasContas.jsx";
-import { Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { Carregando, SemInternet, usePilula, IconeOink } from "../tema.jsx";
+import { NumeroRola } from "../visual/NumeroRola.jsx";
 import Calculadora, { CVStyles } from "./Calculadora.jsx";
 import { IVStyles } from "./estilo.jsx";
 import {
@@ -26,13 +26,21 @@ const DESENHOS = {
   selic: <path d="M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8" />,
   ipca: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>,
 };
+// quadradinho de cor suave com o desenho em traço (a cor vem do tipo: iv-t-cdi / iv-t-selic / iv-t-ipca)
 function IcTipo({ tipo, size = 44 }) {
-  const s = Math.round(size * 0.46);
+  const s = Math.round(size * 0.5);
   return (
-    <span className="iv-ic" style={{ width: size, height: size, background: TIPOS[tipo].cor }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">{DESENHOS[tipo]}</svg>
+    <span className={"o-tile iv-ic iv-t-" + tipo} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{DESENHOS[tipo]}</svg>
     </span>
   );
+}
+
+// número grande dos cartões verdes: "R$" menor, a parte inteira rolando e os centavos menores
+function Grande({ valor, oculto }) {
+  if (oculto) return <><small>R$</small><NumeroRola texto="••••" /></>;
+  const [inteiro, centavos] = fmt(valor).split(",");
+  return <><small>R$</small><span><NumeroRola texto={inteiro} /><small><NumeroRola texto={"," + centavos} /></small></span></>;
 }
 
 /* ---------------- taxas do mercado ---------------- */
@@ -221,46 +229,48 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
     </div>
   );
 
-  const [inteiro, centavos] = fmt(carteira.bruto).split(",");
   const hero = (
-    <div className="mc-hero-card iv-hero vidro">
-      <div className="mc-hero-rot">Minha carteira</div>
-      <div className="mc-hero-num">{oculto ? "R$ ••••" : <><small>R$ </small>{inteiro}<small>,{centavos}</small></>}</div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+    <section className="o-heroi iv-hero">
+      <div className="iv-hero-rot">Minha carteira</div>
+      <div className="iv-hero-num"><Grande valor={carteira.bruto} oculto={oculto} /></div>
+      <div className="iv-pills">
         <span className="iv-pill">Guardei <b>{v(carteira.custo)}</b></span>
         <span className="iv-pill">Rendeu <b className={carteira.ganho < 0 ? "iv-neg" : "iv-pos"}>{oculto ? "••••" : fmtSinal(carteira.ganho)}{carteira.custo > 0 ? ` · ${fmtPct(carteira.pct)}` : ""}</b></span>
       </div>
-      <div className="iv-liq"><span>Se resgatar tudo hoje<br />(já sem Imposto de Renda)</span><b>R$ {v(carteira.liquido)}</b></div>
+      <div className="iv-liq"><span>Se resgatar tudo hoje<br /><small>(já sem Imposto de Renda)</small></span><b>R$ {v(carteira.liquido)}</b></div>
       {infoMercado}
-    </div>
+    </section>
   );
 
+  // três caixinhas de cor suave (a do "Este mês" fica avermelhada se o mês está negativo)
   const tres = (
     <div className="iv-tres">
-      <div><span>Este mês</span><b className={carteira.esteMes < 0 ? "iv-neg" : "iv-pos"}>{oculto ? "••••" : fmtSinal(carteira.esteMes)}</b></div>
-      <div><span>Por dia</span><b>{carteira.porDia > 0 ? "≈ " + v(carteira.porDia) : "—"}</b></div>
-      <div title="Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI"><span>Do CDI</span><b className={carteira.vsCDI >= 100 ? "iv-pos" : ""}>{carteira.vsCDI != null ? `${Math.round(carteira.vsCDI)}%` : "—"}</b></div>
+      <div className={carteira.esteMes < 0 ? "er" : "t1"}><span>Este mês</span><b>{oculto ? "••••" : fmtSinal(carteira.esteMes)}</b></div>
+      <div className="t2"><span>Por dia</span><b>{carteira.porDia > 0 ? "≈ " + v(carteira.porDia) : "—"}</b></div>
+      <div className="t3" title="Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI"><span>Do CDI</span><b>{carteira.vsCDI != null ? `${Math.round(carteira.vsCDI)}%` : "—"}</b></div>
     </div>
   );
 
+  const listaCab = (
+    <div className="iv-sec">
+      <h2>Meus investimentos</h2>
+      <span>{carteira.itens.length}</span>
+    </div>
+  );
   const lista = (
     <>
-      <div className="iv-sec" style={{ margin: "10px 0 0" }}>
-        <h2>Meus investimentos</h2>
-        <span>{carteira.itens.length}</span>
-      </div>
       {semNada ? (
         <div className="iv-vazio">
           <b>Nenhum investimento ainda</b>
           Cadastre a sua caixinha, CDB ou Tesouro e o Oink calcula o rendimento sozinho, com as taxas oficiais.
-          <button className="mc-btn-rosa" onClick={() => setForm({ tipo: "novo" })}><Plus size={18} strokeWidth={2.8} /> Cadastrar o primeiro</button>
+          <button className="o-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Cadastrar o primeiro</button>
         </div>
       ) : carteira.grupos.map((g) => {
         const fechado = fechados.includes(g.tipo);
         return (
           <div key={g.tipo} className={"iv-grp" + (fechado ? "" : " aberto")}>
             <button className="iv-gcab" aria-expanded={!fechado} onClick={() => setFechados((f) => (fechado ? f.filter((x) => x !== g.tipo) : [...f, g.tipo]))}>
-              <IcTipo tipo={g.tipo} size={38} />
+              <IcTipo tipo={g.tipo} size={42} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="iv-nome">{TIPOS[g.tipo].nome}</div>
                 <div className="iv-sub" style={{ whiteSpace: "normal" }}>{g.itens.length} {g.itens.length === 1 ? "investimento" : "investimentos"} · {Math.round(g.pct * 100)}% da carteira</div>
@@ -269,10 +279,11 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
                 <div className="iv-val">{v(g.bruto)}</div>
                 <div className={"iv-ganho" + (g.ganho < 0 ? " neg" : "")}>{oculto ? "••••" : fmtSinal(g.ganho)}</div>
               </div>
-              <span className="iv-chev"><ChevronDown size={20} /></span>
+              <span className="iv-chev"><ChevronDown size={18} strokeWidth={2.4} /></span>
             </button>
-            {!fechado && (
-              <div className="iv-subs">
+            {/* fica sempre montado: fechado, a altura vai a zero (e some pra leitor de tela e teclado) */}
+            <div className="iv-subs">
+              <div className="iv-subs-in">
                 {g.itens.map(({ inv, r }) => (
                   <button key={inv.id} className={"iv-it" + (larga && abertoId === inv.id ? " on" : "")} onClick={() => setAbertoId(inv.id)}>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -286,7 +297,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
                   </button>
                 ))}
               </div>
-            )}
+            </div>
           </div>
         );
       })}
@@ -294,14 +305,14 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
   );
 
   const cardMetas = !semNada && (
-    <div className="iv-card vidro">
+    <div className="iv-card">
       <div className="iv-sec"><h2>Metas</h2><button className="iv-link" onClick={() => setForm({ tipo: "metas" })}>{metas.length ? "editar" : "+ nova meta"}</button></div>
       {metas.length === 0 ? (
         <p className="iv-ajuda">Ex.: "Reserva de emergência: R$ 5.000". Ligue um ou mais investimentos a cada meta e acompanhe a barrinha enchendo.</p>
       ) : metas.map(({ meta, valor, alvo, pct, qtd }) => (
         <button key={meta.id} className="iv-meta" onClick={() => setForm({ tipo: "metas" })}>
           <div className="iv-meta-top"><span>{meta.nome}</span><small>{Math.round(pct * 100)}%</small></div>
-          <div className="iv-barra"><i style={{ width: `${pct * 100}%`, background: pct >= 1 ? "var(--o-moeda,#FFC94D)" : "var(--ac)" }} /></div>
+          <div className="iv-barra"><i className={pct >= 1 ? "ouro" : ""} style={{ "--p": pct }} /></div>
           <div className="iv-sub" style={{ whiteSpace: "normal" }}>
             R$ {v(valor)} de R$ {v(alvo)}
             {pct >= 1 ? " · meta batida!" : alvo > valor && !oculto ? ` · faltam R$ ${fmt(alvo - valor)}` : ""}
@@ -312,7 +323,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
     </div>
   );
 
-  const rosca = !semNada && <Rosca grupos={carteira.grupos} total={carteira.itens.length} tamanho={larga ? 110 : 120} />;
+  const rosca = !semNada && <OndeEsta grupos={carteira.grupos} total={carteira.itens.length} />;
   const grafico = !semNada && <Grafico pontos={pontos} oculto={oculto} larga={larga} />;
   const avisoTaxa = carteira.semTaxa && !mk.buscando && (
     <div className="iv-aviso-taxa"><Info size={18} />
@@ -332,11 +343,11 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
 
   const botoesTopo = (
     <div className="iv-topo-bts">
-      {larga && <button className="mc-btn-rosa" onClick={() => setForm({ tipo: "novo" })}><Plus size={18} strokeWidth={2.8} /> Novo investimento</button>}
-      <button className="mc-ib" title={oculto ? "Mostrar valores" : "Esconder valores"} aria-label="Esconder valores" onClick={() => setOculto((o) => !o)}>
-        {oculto ? <EyeOff size={19} /> : <Eye size={19} />}
+      <button className="o-red iv-red" title={oculto ? "Mostrar valores" : "Esconder valores"} aria-label="Esconder valores" onClick={() => setOculto((o) => !o)}>
+        {oculto ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
-      {!larga && <button className="mc-ib" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={19} /></button>}
+      {larga && <button className="o-cta iv-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Novo investimento</button>}
+      {!larga && <button className="o-red iv-red" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={20} /></button>}
     </div>
   );
 
@@ -346,6 +357,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
       <IVStyles />
       <CVStyles />
       <header className={"iv-topo" + (larga ? "" : " cv-topo-cel")}>
+        {larga ? <h1 className="iv-titulo">Investimentos</h1> : <IconeOink size={40} />}
         <div className="cv-abas" role="tablist" aria-label="Investimentos" ref={abasRef}>
           <span className="cv-pil" data-pilula style={pilulaAbas} />
           {[["inv", "Investimentos"], ["calc", larga ? "Calculadora de investimentos" : "Calculadora"]].map(([k, nome]) => (
@@ -363,21 +375,21 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
 
       {secao !== "inv" ? null : larga ? (
         <div className="iv-mac">
-          <div className="iv-col" style={{ gap: 18 }}>
+          <div className="iv-col">
             <div className="iv-mac-topo">
               {hero}
-              <div className="iv-card vidro" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className="iv-col">
                 {tres}
-                {rosca}
+                {rosca && <div className="iv-card iv-estica">{rosca}</div>}
               </div>
             </div>
             {avisoTaxa}
-            {grafico && <div className="iv-card vidro">{grafico}</div>}
+            {grafico && <div className="iv-card">{grafico}</div>}
           </div>
           <div className="iv-lado">
-            {detalhe ? <div className="iv-card vidro">{detalhe}</div> : (
+            {detalhe ? <div className="iv-card">{detalhe}</div> : (
               <>
-                <div className="iv-card vidro" style={{ padding: "4px 18px" }}><div className="iv-lista-rola">{lista}</div></div>
+                <div className="iv-card iv-card-lista">{listaCab}<div className="iv-lista-rola">{lista}</div></div>
                 {cardMetas}
               </>
             )}
@@ -389,15 +401,18 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
           {!semNada && tres}
           {avisoTaxa}
           {grafico && <div className="iv-card">{grafico}</div>}
-          <div className="iv-card" style={{ padding: "4px 16px" }}>{lista}</div>
+          <div>
+            <div className="iv-sec-fora">{listaCab}</div>
+            <div className="iv-card iv-card-lista">{lista}</div>
+          </div>
           {cardMetas}
           {rosca && <div className="iv-card">{rosca}</div>}
         </div>
       )}
 
       {!larga && detalhe && (
-        <div className="mc-tela" role="dialog" aria-label={aberto.inv.nome}>
-          <div className="mc-tela-in iv-col" style={{ gap: 14 }}>{detalhe}</div>
+        <div className="mc-tela iv-tela" role="dialog" aria-label={aberto.inv.nome}>
+          <div className="mc-tela-in iv-col">{detalhe}</div>
         </div>
       )}
 
@@ -469,80 +484,96 @@ function subtitulo(inv) {
 }
 const fmtNum = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-/* ---------------- gráfico e rosca ---------------- */
+/* ---------------- gráfico e "onde está o dinheiro" ---------------- */
+
+// Escala do desenho (só aparência): quando os meses são parecidos, o eixo não começa do
+// zero, pra diferença entre eles aparecer; os números do eixo mostram de onde ele começa.
+// Devolve [piso, teto] em valores "redondos" (10 mil, 15 mil, 20 mil…).
+function escalaDoEixo(valores) {
+  const maior = Math.max(0, ...valores);
+  if (!(maior > 0)) return [0, 1];
+  const menor = Math.min(...valores);
+  const pisoCru = Math.max(0, menor - Math.max((maior - menor) * 1.1, maior * 0.25));
+  const meio = (maior * 1.02 - pisoCru) / 2;
+  const p = Math.pow(10, Math.floor(Math.log10(meio)));
+  const m = meio / p;
+  const passo = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  const piso = Math.floor(pisoCru / passo) * passo;
+  return [piso, piso + Math.max(2, Math.ceil((maior - piso) / passo)) * passo];
+}
 
 function Grafico({ pontos, oculto, larga }) {
   const [per, setPer] = useState("6");
+  const [foco, setFoco] = useState(null); // barra com a dica aberta (mouse em cima, ou toque)
+  const [perRef, pilulaPer] = usePilula([per, larga, pontos.length]);
   const dados = per === "tudo" ? pontos : pontos.slice(-Number(per));
   const vistos = dados.map((p) => ({ ...p, rendPos: Math.max(0, p.rendimento), guardadoVisto: p.rendimento < 0 ? p.total : p.guardado }));
-  const eixo = (n) => (oculto ? "" : n >= 1000 ? `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : String(Math.round(n)));
-  const Tip = ({ active, payload }) => {
-    if (!active || !payload?.length) return null;
-    const p = payload[0].payload;
-    return (
-      <div className="iv-tip">
-        <b>{p.mes} {p.ano}</b>
-        <div><span>Guardado</span>{oculto ? "••••" : fmt(p.guardado)}</div>
-        <div><span>Rendimento</span>{oculto ? "••••" : fmtSinal(p.rendimento)}</div>
-        <div><span>Total</span>{oculto ? "••••" : fmt(p.total)}</div>
-      </div>
-    );
-  };
+  const eixo = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : String(Math.round(n)));
+  const n = vistos.length;
+  const [piso, teto] = escalaDoEixo(vistos.map((q) => q.guardadoVisto + q.rendPos));
+  const altura = (valor) => `${Math.max(0, Math.min(100, ((valor - piso) / (teto - piso)) * 100))}%`;
+  const cadaRot = Math.max(1, Math.ceil(n / (larga ? 12 : 6))); // com muitos meses, nem todo mês leva nome
+  const p = foco != null ? vistos[foco] : null;
+  const meio = p ? (foco + 0.5) / n : 0;
+  const lugarDica = meio < 0.3 ? { left: 0 } : meio > 0.7 ? { right: 0 } : { left: `${meio * 100}%`, transform: "translateX(-50%)" };
   return (
     <>
       <div className="iv-sec">
         <h2>Evolução</h2>
-        <div className="iv-per" role="group" aria-label="Período do gráfico">
+        <div className="iv-per" role="group" aria-label="Período do gráfico" ref={perRef}>
+          <span className="iv-per-pil" data-pilula style={pilulaPer} />
           {[["6", "6 meses"], ["12", "12 meses"], ["tudo", "Tudo"]].map(([k, t]) => (
-            <button key={k} className={per === k ? "on" : ""} aria-pressed={per === k} onClick={() => setPer(k)}>{t}</button>
+            <button key={k} className={per === k ? "on" : ""} data-on={per === k ? "1" : undefined} aria-pressed={per === k} onClick={() => { setPer(k); setFoco(null); }}>{t}</button>
           ))}
         </div>
       </div>
-      <div style={{ width: "100%", height: larga ? 230 : 180 }}>
-        <ResponsiveContainer>
-          <BarChart data={vistos} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap="28%">
-            <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
-            <XAxis dataKey="mes" tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11, fontWeight: 800, fontFamily: "Nunito" }} />
-            <YAxis tickFormatter={eixo} tickLine={false} axisLine={false} width={48} tick={{ fill: "var(--faint)", fontSize: 11, fontWeight: 800, fontFamily: "Nunito" }} />
-            <Tooltip content={<Tip />} cursor={{ fill: "color-mix(in srgb, var(--ink) 6%, transparent)" }} />
-            <Bar dataKey="guardadoVisto" stackId="a" fill="#1E8A5E" radius={[0, 0, 6, 6]} isAnimationActive={false} />
-            <Bar dataKey="rendPos" stackId="a" fill="#5FE3A1" radius={[6, 6, 0, 0]} minPointSize={0} isAnimationActive={false} />
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="iv-graf" style={{ "--alt": `${larga ? 180 : 112}px`, "--vao": `${n <= 6 ? 8 : n <= 12 ? 5 : n <= 24 ? 3 : 1}px` }}>
+        {!oculto && <div className="iv-eixo" aria-hidden="true"><span>{eixo(teto)}</span><span>{eixo((piso + teto) / 2)}</span><span>{eixo(piso)}</span></div>}
+        <div className="iv-barras" key={per} role="img" aria-label="Evolução da carteira mês a mês" onPointerLeave={() => setFoco(null)}>
+          {vistos.map((q, i) => {
+            const ult = i === n - 1;
+            const tot = q.guardadoVisto + q.rendPos;
+            return (
+              <div key={q.ym} className={"iv-bcol" + (ult ? " ult" : "") + (foco === i ? " foco" : "")}
+                onPointerEnter={(e) => { if (e.pointerType === "mouse") setFoco(i); }}
+                onClick={(e) => { if (e.nativeEvent.pointerType !== "mouse") setFoco((f) => (f === i ? null : i)); }}>
+                <div className="iv-barea">
+                  {ult && !oculto && foco == null && tot > 0 && <span className="iv-bolha" style={{ bottom: altura(tot) }}>{eixo(tot)}</span>}
+                  <div className="iv-b" style={{ height: altura(tot), "--i": i }}>
+                    {q.rendPos > 0 && tot > piso && <i style={{ height: `${Math.min(100, (q.rendPos / (tot - piso)) * 100)}%` }} />}
+                  </div>
+                </div>
+                <span className="iv-bmes">{(n - 1 - i) % cadaRot === 0 ? q.mes : ""}</span>
+              </div>
+            );
+          })}
+          {p && (
+            <div className="iv-tip" style={lugarDica}>
+              <b>{p.mes} {p.ano}</b>
+              <div><span>Guardado</span>{oculto ? "••••" : fmt(p.guardado)}</div>
+              <div><span>Rendimento</span>{oculto ? "••••" : fmtSinal(p.rendimento)}</div>
+              <div><span>Total</span>{oculto ? "••••" : fmt(p.total)}</div>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="iv-leg"><span><i style={{ background: "#1E8A5E" }} />Guardado</span><span><i style={{ background: "#5FE3A1" }} />Rendimento</span></div>
+      <div className="iv-leg"><span><i className="g" />Guardado</span><span><i className="r" />Rendimento</span></div>
     </>
   );
 }
 
-function Rosca({ grupos, total, tamanho }) {
-  const C = 2 * Math.PI * 40;
-  let ini = 0;
-  const arcos = grupos.map((g) => {
-    const tam = g.pct * C;
-    const a = { tipo: g.tipo, dash: Math.max(0, tam - (grupos.length > 1 ? 2 : 0)), off: -ini };
-    ini += tam;
-    return a;
-  });
+// barra empilhada arredondada com legenda: quanto da carteira está em cada tipo
+function OndeEsta({ grupos, total }) {
   return (
     <>
-      <div className="iv-sec"><h2>Onde está o dinheiro</h2></div>
-      <div className="iv-donut">
-        <svg viewBox="0 0 100 100" width={tamanho} height={tamanho} style={{ flexShrink: 0 }} role="img" aria-label="Divisão da carteira por tipo">
-          <circle cx="50" cy="50" r="40" fill="none" stroke="var(--sf2)" strokeWidth="14" />
-          <g transform="rotate(-90 50 50)">
-            {arcos.map((a) => (
-              <circle key={a.tipo} cx="50" cy="50" r="40" fill="none" stroke={TIPOS[a.tipo].cor} strokeWidth="14" strokeDasharray={`${a.dash} ${C}`} strokeDashoffset={a.off} />
-            ))}
-          </g>
-          <text x="50" y="48" textAnchor="middle" fontFamily="Nunito" fontWeight="900" fontSize="14" fill="var(--ink)">{total}</text>
-          <text x="50" y="61" textAnchor="middle" fontFamily="Nunito" fontWeight="800" fontSize="8" fill="var(--faint)">{total === 1 ? "investimento" : "investimentos"}</text>
-        </svg>
-        <div className="iv-dleg">
-          {grupos.map((g) => (
-            <div key={g.tipo}><i style={{ background: TIPOS[g.tipo].cor }} /><span>{TIPOS[g.tipo].nome}</span><b>{Math.round(g.pct * 100)}%</b></div>
-          ))}
-        </div>
+      <div className="iv-sec"><h2>Onde está o dinheiro</h2><span>{total} {total === 1 ? "investimento" : "investimentos"}</span></div>
+      <div className="iv-onde" role="img" aria-label="Divisão da carteira por tipo">
+        {grupos.map((g, i) => <i key={g.tipo} className={"iv-c-" + g.tipo} style={{ flexGrow: Math.max(g.pct, 0.02), "--i": i }} />)}
+      </div>
+      <div className="iv-dleg">
+        {grupos.map((g) => (
+          <div key={g.tipo}><i className={"iv-c-" + g.tipo} /><span>{TIPOS[g.tipo].nome}</span><b>{Math.round(g.pct * 100)}%</b></div>
+        ))}
       </div>
     </>
   );
@@ -552,7 +583,6 @@ function Rosca({ grupos, total, tamanho }) {
 
 function Detalhe({ x, doc, mercado, metas, v, oculto, larga, onVoltar, onMov, onEditar }) {
   const { inv, r } = x;
-  const [inteiro, centavos] = fmt(r.bruto).split(",");
   const meta = metas.find((m) => m.meta.id === inv.metaId);
   const eventos = [...r.eventos].reverse();
   const ultimo = r.eventos.length ? r.eventos[0].mov.data : null;
@@ -564,23 +594,23 @@ function Detalhe({ x, doc, mercado, metas, v, oculto, larga, onVoltar, onMov, on
     <div className="iv-det">
       <button className="iv-voltar" onClick={onVoltar}><ChevronLeft size={18} /> {larga ? "Meus investimentos" : "Investimentos"}</button>
       <div className="iv-det-cab">
-        <IcTipo tipo={inv.tipo} size={larga ? 44 : 52} />
+        <IcTipo tipo={inv.tipo} size={larga ? 46 : 52} />
         <div style={{ minWidth: 0 }}>
           <h1>{inv.nome}</h1>
           <div className="iv-sub" style={{ whiteSpace: "normal" }}>{subtitulo(inv)}</div>
         </div>
       </div>
-      <div className="mc-hero-card iv-hero vidro" style={{ padding: larga ? 16 : 20 }}>
-        <div className="mc-hero-rot">Valor hoje</div>
-        <div className="mc-hero-num" style={{ fontSize: larga ? 34 : 40 }}>{oculto ? "R$ ••••" : <><small>R$ </small>{inteiro}<small>,{centavos}</small></>}</div>
+      <section className="o-heroi iv-hero iv-hero-det">
+        <div className="iv-hero-rot">Valor hoje</div>
+        <div className="iv-hero-num"><Grande valor={r.bruto} oculto={oculto} /></div>
         <div className="iv-liq"><span>Sem IR {r.ganho > 0 && ultimo ? `(${faixaIR(dias)})` : ""}{r.iof > 0.004 ? " e IOF" : ""}</span><b>R$ {v(r.liquido)}</b></div>
         {porDia > 0.004 && <div className="iv-vivo"><i />Rendendo ≈ R$ {v(porDia)} por dia útil</div>}
         {preco && <div className="iv-vivo"><i />Preço do Tesouro em {brData(mercado.tesouro.data)}: R$ {fmt(preco.pu)} por título</div>}
-      </div>
+      </section>
       <div className="iv-tres">
-        <div><span>Guardei</span><b>{v(r.custo)}</b></div>
-        <div><span>Rendeu</span><b className={r.ganho < 0 ? "iv-neg" : "iv-pos"}>{oculto ? "••••" : fmtSinal(r.ganho)}</b></div>
-        <div><span>Imposto</span><b>{r.ir + r.iof > 0.004 ? "−" + v(r.ir + r.iof) : "0,00"}</b></div>
+        <div className="t2"><span>Guardei</span><b>{v(r.custo)}</b></div>
+        <div className={r.ganho < 0 ? "er" : "t1"}><span>Rendeu</span><b>{oculto ? "••••" : fmtSinal(r.ganho)}</b></div>
+        <div className="t3"><span>Imposto</span><b>{r.ir + r.iof > 0.004 ? "−" + v(r.ir + r.iof) : "0,00"}</b></div>
       </div>
       {inv.tipo === "ipca" && (
         <p className="iv-ajuda">
@@ -589,27 +619,27 @@ function Detalhe({ x, doc, mercado, metas, v, oculto, larga, onVoltar, onMov, on
         </p>
       )}
       {meta && (
-        <div className="iv-card" style={{ background: "var(--sf2)", border: "none" }}>
+        <div className="iv-meta-box">
           <div className="iv-sec" style={{ marginBottom: 8 }}><h2 style={{ fontSize: 15 }}><Target size={15} style={{ verticalAlign: -2 }} /> {meta.meta.nome}</h2><span>{Math.round(meta.pct * 100)}%</span></div>
-          <div className="iv-barra"><i style={{ width: `${meta.pct * 100}%`, background: TIPOS[inv.tipo].cor }} /></div>
+          <div className="iv-barra"><i className={meta.pct >= 1 ? "ouro" : ""} style={{ "--p": meta.pct }} /></div>
           <div className="iv-sub" style={{ marginTop: 8, whiteSpace: "normal" }}>
             {meta.pct >= 1 ? "Meta batida!" : oculto ? `Meta de R$ ••••` : `Faltam R$ ${fmt(meta.alvo - meta.valor)} para R$ ${fmt(meta.alvo)}`}
           </div>
         </div>
       )}
       <div className="iv-2bts">
-        <button className="mc-btn-rosa" onClick={() => onMov("aporte")}><Plus size={18} strokeWidth={2.8} /> Guardar mais</button>
-        <button className="mc-btn-s" onClick={() => onMov("resgate")}><Minus size={18} /> Resgatar</button>
+        <button className="iv-bt iv-bt-p" onClick={() => onMov("aporte")}><Plus size={19} strokeWidth={2.6} /> Guardar mais</button>
+        <button className="iv-bt iv-bt-s" onClick={() => onMov("resgate")}><Minus size={19} strokeWidth={2.4} /> Resgatar</button>
       </div>
-      <div className={larga ? "" : "iv-card"} style={larga ? {} : { padding: "8px 16px" }}>
-        <div className="iv-sec" style={{ margin: larga ? "4px 0 0" : "8px 0 0" }}><h2>Extrato</h2><span>toque pra corrigir</span></div>
+      <div className={larga ? "iv-extrato" : "iv-card iv-extrato"}>
+        <div className="iv-sec" style={{ marginBottom: 2 }}><h2>Extrato</h2><span>toque pra corrigir</span></div>
         {eventos.map(({ mov, irPago, diferenca }) => (
           <button key={mov.id} className="iv-ext" onClick={() => onMov(mov.tipo, mov)}>
             <span className={"iv-seta " + (mov.tipo === "aporte" ? "mais" : mov.tipo === "resgate" ? "menos" : "ajuste")}>
-              {mov.tipo === "aporte" ? <Plus size={16} /> : mov.tipo === "resgate" ? <Minus size={16} /> : <Scale size={16} />}
+              {mov.tipo === "aporte" ? <Plus size={18} strokeWidth={2.4} /> : mov.tipo === "resgate" ? <Minus size={18} strokeWidth={2.4} /> : <Scale size={17} />}
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="iv-nome" style={{ fontSize: 15 }}>{mov.tipo === "aporte" ? "Guardei" : mov.tipo === "resgate" ? "Resgatei" : "Ajustei com o banco"}</div>
+              <div className="iv-nome">{mov.tipo === "aporte" ? "Guardei" : mov.tipo === "resgate" ? "Resgatei" : "Ajustei com o banco"}</div>
               <div className="iv-sub">
                 {dataLonga(mov.data)}
                 {mov === r.eventos[0]?.mov ? " · primeiro" : ""}
@@ -639,8 +669,8 @@ function Modal({ children, onFechar, largo }) {
     return () => window.removeEventListener("keydown", esc);
   }, [onFechar]);
   return (
-    <div className="mc-modal-fundo" onClick={onFechar}>
-      <div className="mc-modal iv-modal" style={largo ? { maxWidth: 520 } : undefined} onClick={(e) => e.stopPropagation()} role="dialog">
+    <div className="mc-modal-fundo iv-fundo" onClick={onFechar}>
+      <div className={"mc-modal iv-modal" + (largo ? " largo" : "")} onClick={(e) => e.stopPropagation()} role="dialog">
         {children}
       </div>
     </div>
@@ -652,9 +682,9 @@ function Topo({ titulo, sub, onFechar }) {
     <div className="mc-form-topo">
       <div>
         {sub && <div className="mc-form-tipo mc-fraco">{sub}</div>}
-        <div className="mc-form-tit" style={{ fontFamily: "Nunito, sans-serif", fontWeight: 900 }}>{titulo}</div>
+        <div className="mc-form-tit">{titulo}</div>
       </div>
-      <button className="mc-ib mc-ib-plano" aria-label="Fechar" onClick={onFechar}><X size={18} /></button>
+      <button className="o-red iv-fechar" aria-label="Fechar" onClick={onFechar}><X size={19} /></button>
     </div>
   );
 }
@@ -793,14 +823,14 @@ function FormNovo({ doc, mercado, onFechar, onSalvar }) {
         <div className="iv-tipos">
           {["cdi", "selic", "ipca"].map((t) => (
             <button key={t} className={"iv-tipo" + (f.tipo === t ? " on" : "")} aria-pressed={f.tipo === t} onClick={() => set("tipo", t)}>
-              <IcTipo tipo={t} size={30} />{TIPOS[t].curto}
+              <IcTipo tipo={t} size={34} />{TIPOS[t].curto}
             </button>
           ))}
         </div>
       </div>
 
       {porTaxa && (
-        <label className="mc-chave" style={{ padding: "8px 12px", margin: "0 -12px", borderRadius: 14, background: f.jaTenho ? "color-mix(in srgb, var(--ac) 10%, transparent)" : "transparent" }}>
+        <label className={"mc-chave iv-chave" + (f.jaTenho ? " on" : "")}>
           <span>Já tenho esse investimento<small>Ligue se o dinheiro já está aplicado há um tempo</small></span>
           <input type="checkbox" checked={f.jaTenho} onChange={(e) => set("jaTenho", e.target.checked)} />
           <span className="mc-chave-trilho"><span /></span>
@@ -879,7 +909,7 @@ function FormNovo({ doc, mercado, onFechar, onSalvar }) {
                     onClick={() => set("linhas", f.linhas.filter((x) => x.id !== l.id))}><X size={16} /></button>
                 </div>
               ))}
-              <button className="mc-btn-s" style={{ height: 46 }} onClick={() => set("linhas", [...f.linhas, { id: uid(), sinal: "+", data: hoje, valor: "" }])}><Plus size={17} /> Outra data</button>
+              <button className="iv-bt iv-bt-s iv-bt-peq" onClick={() => set("linhas", [...f.linhas, { id: uid(), sinal: "+", data: hoje, valor: "" }])}><Plus size={17} /> Outra data</button>
             </div>
           ) : (
             <>
@@ -903,7 +933,7 @@ function FormNovo({ doc, mercado, onFechar, onSalvar }) {
 
       <EscolherMeta doc={doc} f={f} set={set} />
       {erro && <div className="mc-erro">{erro}</div>}
-      <button className="mc-btn-rosa" style={{ height: 54, justifyContent: "center", borderRadius: 18 }} onClick={salvar}><Check size={18} strokeWidth={2.8} /> Guardar investimento</button>
+      <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Guardar investimento</button>
     </div>
   );
 }
@@ -960,13 +990,13 @@ function FormMov({ x, tipo, mov, mercado, onFechar, onSalvar, onExcluir }) {
         <p className="iv-ajuda">Hoje vale R$ {fmt(r.bruto)} (R$ {fmt(r.liquido)} já sem imposto). O resgate sai do dinheiro mais antigo primeiro, igual ao banco.</p>
       )}
       {erro && <div className="mc-erro">{erro}</div>}
-      <div className="mc-form-bts">
+      <div className="iv-form-bts">
         {mov && (
-          <button className={armado ? "mc-btn-verm" : "mc-btn-s"} onClick={() => (armado ? onExcluir(mov.id) : setArmado(true))}>
+          <button className={"iv-bt " + (armado ? "iv-bt-verm" : "iv-bt-apagar")} onClick={() => (armado ? onExcluir(mov.id) : setArmado(true))}>
             <Trash2 size={17} /> {armado ? "Toque de novo pra apagar" : "Apagar"}
           </button>
         )}
-        <button className="mc-btn-p" onClick={salvar}><Check size={18} /> {mov ? "Salvar" : tipo === "resgate" ? "Registrar resgate" : tipo === "ajuste" ? "Ajustar" : "Guardar"}</button>
+        <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> {mov ? "Salvar" : tipo === "resgate" ? "Registrar resgate" : tipo === "ajuste" ? "Ajustar" : "Guardar"}</button>
       </div>
     </div>
   );
@@ -1026,9 +1056,9 @@ function FormEditar({ inv, doc, mercado, onFechar, onSalvar, onExcluir }) {
       )}
       <EscolherMeta doc={doc} f={f} set={set} />
       {erro && <div className="mc-erro">{erro}</div>}
-      <div className="mc-form-bts">
-        <button className={armado ? "mc-btn-verm" : "mc-btn-s"} onClick={excluir}><Trash2 size={17} /> {armado ? "Toque de novo pra apagar" : "Apagar"}</button>
-        <button className="mc-btn-p" onClick={salvar}><Check size={18} /> Salvar</button>
+      <div className="iv-form-bts">
+        <button className={"iv-bt " + (armado ? "iv-bt-verm" : "iv-bt-apagar")} onClick={excluir}><Trash2 size={17} /> {armado ? "Toque de novo pra apagar" : "Apagar"}</button>
+        <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Salvar</button>
       </div>
       {armado > 0 && <p className="iv-ajuda" style={{ textAlign: "center" }}>Apaga o investimento e o extrato dele. Uma cópia fica no registro de atividades.</p>}
     </div>
@@ -1072,7 +1102,7 @@ function FormMetas({ doc, onFechar, onSalvar }) {
       <Topo titulo="Metas" onFechar={onFechar} />
       {metas.length === 0 && <p className="iv-ajuda">Nenhuma meta ainda. Crie uma e escolha quais investimentos contam pra ela.</p>}
       {metas.map((m) => (
-        <div key={m.id} className="iv-card" style={{ background: "var(--sf2)", border: "none", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div key={m.id} className="iv-caixa">
           {editando === m.id || !m.nome ? (
             <>
               <div className="mc-2col">
@@ -1084,27 +1114,27 @@ function FormMetas({ doc, onFechar, onSalvar }) {
                 {ativos.map((i) => (
                   <button key={i.id} className={"iv-marcar" + (lig[i.id] === m.id ? " on" : "")} aria-pressed={lig[i.id] === m.id}
                     onClick={() => setLig((l) => ({ ...l, [i.id]: l[i.id] === m.id ? "" : m.id }))}>
-                    <IcTipo tipo={i.tipo} size={30} /> {i.nome}
-                    <span className="mc-cat-marca">{lig[i.id] === m.id && <Check size={15} strokeWidth={3} />}</span>
+                    <IcTipo tipo={i.tipo} size={34} /> {i.nome}
+                    <span className="iv-marca">{lig[i.id] === m.id && <Check size={15} strokeWidth={3} />}</span>
                   </button>
                 ))}
               </div>
-              <div className="mc-form-bts">
-                <button className="mc-btn-fraco mc-btn-peq mc-perigo" onClick={() => tirar(m.id)}><Trash2 size={15} /> Tirar meta</button>
-                <button className="mc-btn-s mc-btn-peq" onClick={() => setEditando(null)}>Pronto</button>
+              <div className="iv-form-bts">
+                <button className="iv-bt iv-bt-peq iv-bt-perigo" onClick={() => tirar(m.id)}><Trash2 size={15} /> Tirar meta</button>
+                <button className="iv-bt iv-bt-peq iv-bt-s" onClick={() => setEditando(null)}>Pronto</button>
               </div>
             </>
           ) : (
-            <button className="iv-marcar" style={{ borderBottom: "none", padding: 0 }} onClick={() => setEditando(m.id)}>
+            <button className="iv-marcar iv-marcar-so" onClick={() => setEditando(m.id)}>
               <Target size={18} /> <span style={{ flex: 1 }}>{m.nome}<span className="iv-sub" style={{ display: "block" }}>R$ {m.alvoTxt} · {ativos.filter((i) => lig[i.id] === m.id).length} investimento(s)</span></span>
               <Pencil size={16} />
             </button>
           )}
         </div>
       ))}
-      <button className="mc-btn-s" style={{ height: 46 }} onClick={nova}><Plus size={17} /> Nova meta</button>
+      <button className="iv-bt iv-bt-s iv-bt-peq" onClick={nova}><Plus size={17} /> Nova meta</button>
       {erro && <div className="mc-erro">{erro}</div>}
-      <button className="mc-btn-p" onClick={salvar}><Check size={18} /> Salvar metas</button>
+      <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Salvar metas</button>
     </div>
   );
 }
