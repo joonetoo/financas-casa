@@ -69,7 +69,7 @@ export function usePilula(deps) {
 }
 
 const PREFS_KEY = "oink-prefs";
-const PADRAO = { aparencia: "escuro", ordem: "crescente", periodo: "mes" };
+const PADRAO = { aparencia: "claro", ordem: "crescente", periodo: "mes" };
 
 export function lerPrefs() {
   try {
@@ -119,7 +119,7 @@ export function useTemaNoDocumento() {
     h.dataset.tema = tema;
     h.dataset.plat = plataforma();
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", tema === "claro" ? "#F3F8F1" : "#0A1511");
+    if (meta) meta.setAttribute("content", tema === "claro" ? "#F2EFE6" : "#0E1712");
   }, [tema]);
   return tema;
 }
@@ -132,20 +132,32 @@ export function TemaStyles() {
 /* ---------------- cores ---------------- */
 html[data-tema="escuro"]{
   color-scheme:dark;
-  --o-bg:#0A1511; --o-sf:#12211A; --o-sf2:#1A2E24; --o-sf3:#0F1C16; --o-ink:#F2FBF6; --o-soft:#BFD3C7;
-  --o-faint:#8FA89A; --o-line:#22382C; --o-line2:#1A2C22; --o-verde:#1E8A5E; --o-entrou:#5FE3A1;
-  --o-entrou-deep:#06301E; --o-saiu:#FF5A5F; --o-rosa:#FF7EA6; --o-rosa-deep:#3A0A1D; --o-rosa-sombra:#C94477;
-  --o-moeda:#FFC94D; --o-warn:#FFC94D; --o-sombra:rgba(0,0,0,.55);
-  --o-hero1:#0E3A28; --o-hero2:#1E8A5E;
+  --o-bg:#0E1712; --o-sf:#17231C; --o-sf2:#213128; --o-sf3:#17231C; --o-ink:#F1F5EA; --o-soft:#B7C2B4;
+  --o-faint:#8E9A8C; --o-line:#2A3B31; --o-line2:#22332A; --o-verde:#1E8A5E; --o-entrou:#6FDCA4;
+  --o-entrou-deep:#06301E; --o-saiu:#FF8076; --o-rosa:#FF8BA5; --o-rosa-deep:#3A0A1D; --o-rosa-sombra:#C94477;
+  --o-moeda:#FFC94D; --o-warn:#F2C14E; --o-sombra:rgba(0,0,0,.55);
+  --o-hero1:#1F5A41; --o-hero2:#1F5A41;
+  /* novos do Oink 2.0 */
+  --o-branco:#24362C; --o-trilho:#213128; --o-lima:#CFE35A; --o-lima-ink:#1D2A0E;
+  --o-heroi:#1F5A41; --o-heroi2:#2B6E51; --o-sobre:#F3F7EA;
+  --o-ok-f:#1D3A2A; --o-ok-t:#9FE0B6; --o-av-f:#3B3414; --o-av-t:#EBD877; --o-er-f:#432723; --o-er-t:#F5B0A6;
+  --o-sombra-flut:0 14px 34px -14px rgba(0,0,0,.7);
 }
 html[data-tema="claro"]{
   color-scheme:light;
-  --o-bg:#F3F8F1; --o-sf:#FFFFFF; --o-sf2:#EAF3EC; --o-sf3:#FFFFFF; --o-ink:#13261D; --o-soft:#3D5446;
-  --o-faint:#6B8275; --o-line:#D6E4DA; --o-line2:#E4EEE7; --o-verde:#1E8A5E; --o-entrou:#1FA36A;
-  --o-entrou-deep:#FFFFFF; --o-saiu:#E0463F; --o-rosa:#FF7EA6; --o-rosa-deep:#3A0A1D; --o-rosa-sombra:#D95C86;
-  --o-moeda:#F2B632; --o-warn:#B7791F; --o-sombra:rgba(19,38,29,.22);
-  --o-hero1:#1E8A5E; --o-hero2:#0C5237;
+  --o-bg:#F2EFE6; --o-sf:#FCFBF6; --o-sf2:#EFECE1; --o-sf3:#FCFBF6; --o-ink:#15231C; --o-soft:#4F5A50;
+  --o-faint:#636B5F; --o-line:#E4E0D2; --o-line2:#ECE9DD; --o-verde:#1E8A5E; --o-entrou:#1A7F55;
+  --o-entrou-deep:#FFFFFF; --o-saiu:#C8473E; --o-rosa:#FF8BA5; --o-rosa-deep:#3A0A1D; --o-rosa-sombra:#D95C86;
+  --o-moeda:#F2B632; --o-warn:#A66C0C; --o-sombra:rgba(40,50,30,.20);
+  --o-hero1:#17402F; --o-hero2:#17402F;
+  /* novos do Oink 2.0 */
+  --o-branco:#FFFFFF; --o-trilho:#E9E6DA; --o-lima:#CFE35A; --o-lima-ink:#1D2A0E;
+  --o-heroi:#17402F; --o-heroi2:#235541; --o-sobre:#F3F7EA;
+  --o-ok-f:#D7EDDC; --o-ok-t:#1D6B46; --o-av-f:#F5ECBF; --o-av-t:#735A0C; --o-er-f:#F8D9D3; --o-er-t:#9E3B2E;
+  --o-sombra-flut:0 14px 34px -14px rgba(40,50,30,.28);
 }
+/* curvas de movimento (uma família só): chegar, mudar de lugar, sair */
+html{--o-chega:cubic-bezier(.16,1,.3,1);--o-muda:cubic-bezier(.65,0,.35,1);--o-sai:cubic-bezier(.7,0,.84,0)}
 html,body{background:var(--o-bg)!important;color:var(--o-ink)}
 body{font-family:'Nunito',sans-serif}
 /* Android: tira o "vulto" escuro que o Chrome pinta por cima de tudo que é tocado */
@@ -184,12 +196,6 @@ html[data-tema] .fc-tab-active::after{display:none!important}
 html[data-tema] .fc-quadro{margin-bottom:18px;animation:oink-sobe .4s cubic-bezier(.22,.9,.32,1)}
 html[data-tema] .fc-data-zone > *:not(.fc-danger-link):not(.fc-confirm-inline){display:none!important}
 html[data-tema] .fc-data-zone{border:none!important;padding-top:4px!important;margin-top:0!important}
-html[data-tema="claro"][data-plat="mac"] body{background:
-    radial-gradient(60% 70% at 12% 15%, rgba(30,138,94,.28) 0%, transparent 60%),
-    radial-gradient(50% 60% at 90% 25%, rgba(255,126,166,.22) 0%, transparent 60%),
-    radial-gradient(60% 70% at 60% 105%, rgba(106,92,255,.16) 0%, transparent 60%),
-    var(--o-bg)!important;background-attachment:fixed!important}
-
 /* cartão "Ainda dá pra gastar" da casa = mesmo cartão do valor da Minhas contas (vidro verde + brilho) */
 html[data-tema] .fc-hero{background:linear-gradient(160deg, color-mix(in srgb, #1E8A5E 70%, var(--o-sf)), var(--o-sf))!important;
   border:1px solid var(--o-line);border-radius:26px!important;color:var(--o-ink)!important;box-shadow:none!important}
@@ -477,28 +483,6 @@ html:not([data-plat="celular"]) .cf-modal .cf-linha-bts button{height:38px;borde
 .oink-sn-sub{font-size:14px;color:var(--o-faint);line-height:1.5}
 @media (prefers-reduced-motion:reduce){.oink-moeda-cai,.oink-pulo,.oink-focinho span,.oink-sn-skel,.oink-sn-x{animation:none!important}}
 
-/* ---------------- Mac: vidro (Liquid Glass) ---------------- */
-html[data-plat="mac"] body{
-  background:
-    radial-gradient(60% 70% at 12% 15%, color-mix(in srgb, var(--o-verde) 70%, transparent) 0%, transparent 60%),
-    radial-gradient(50% 60% at 90% 25%, color-mix(in srgb, var(--o-rosa) 55%, transparent) 0%, transparent 60%),
-    radial-gradient(60% 70% at 60% 105%, color-mix(in srgb, #6A5CFF 45%, transparent) 0%, transparent 60%),
-    var(--o-bg)!important;
-  background-attachment:fixed!important;
-}
-html[data-plat="mac"] .vidro,
-html[data-plat="mac"] .fc-budget-panel, html[data-plat="mac"] .fc-lanc-main .fc-ledger, html[data-plat="mac"] .fc-fixas-card{
-  background:color-mix(in srgb, var(--o-sf) 80%, transparent)!important;
-  backdrop-filter:blur(40px) saturate(160%);-webkit-backdrop-filter:blur(40px) saturate(160%);
-  border:1px solid color-mix(in srgb, #FFFFFF 22%, transparent)!important;
-  box-shadow:inset 0 1px 0 color-mix(in srgb, #FFFFFF 35%, transparent),0 20px 50px -22px var(--o-sombra)!important;
-}
-html[data-plat="mac"][data-tema="claro"] .vidro,
-html[data-plat="mac"][data-tema="claro"] .fc-budget-panel, html[data-plat="mac"][data-tema="claro"] .fc-lanc-main .fc-ledger, html[data-plat="mac"][data-tema="claro"] .fc-fixas-card{background:color-mix(in srgb, #FFFFFF 80%, transparent)!important;border-color:rgba(255,255,255,.85)!important}
-/* menus e calendário por cima de conteúdo: quase sólidos, pra não misturar com o que está atrás */
-html[data-plat="mac"] .mc-cal.vidro, html[data-plat="mac"] .mc-menu.vidro{background:color-mix(in srgb, var(--o-sf2) 96%, transparent)!important}
-html[data-plat="mac"] .mc-hero-card.vidro{background:linear-gradient(160deg, color-mix(in srgb, #2FA876 75%, var(--o-sf)), color-mix(in srgb, var(--o-sf) 82%, transparent))!important}
-html[data-plat="mac"] .fc-wrap .fc-card, html[data-plat="mac"] .fc-wrap .fc-hero{backdrop-filter:blur(24px) saturate(160%)}
     `}</style>
   );
 }
