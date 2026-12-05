@@ -3,12 +3,13 @@ import { Info, Plus, X, Trash2, Save, Check } from "lucide-react";
 import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
 import { uid } from "../pessoal/logica.js";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { NumeroRola } from "../visual/NumeroRola.jsx";
 import {
   PRESETS, NOMES_PRESETS, vazioCalc, normalizarCalc, limparNumeros, contas, mesHoje, mesDoK, kDoMes, mesAno, dur,
   brl, big, curto, tira, p0, degraus, aporteEm, mediasMinhasContas, mediaAportes, presetOink,
 } from "./calc.js";
 
-// Calculadora de investimentos (mockup aprovado em 06/11/2026).
+// Calculadora de investimentos (mockup aprovado em 06/11/2026; visual Oink 2.0 "Creme" em 05/12/2026).
 // SIMULAÇÃO: não mexe em nenhum dado do Oink. Tem a linha dela na nuvem
 // (`chave`), com a mesma proteção das outras abas (useDocNuvem): os números
 // que o Joel mexe e os cenários salvos aparecem no Mac e no celular.
@@ -68,7 +69,7 @@ function Din({ id, rotulo, valor, onMuda, dica, ariaLabel }) {
 
 function Faixa({ id, rotulo, saida, valor, min, max, step, onMuda, dica }) {
   return (
-    <div className="cv-campo">
+    <div className="cv-campo cv-campo-faixa">
       <label htmlFor={id}>{rotulo}<output htmlFor={id}>{saida}</output></label>
       <input type="range" id={id} min={min} max={max} step={step} value={valor} onChange={(e) => onMuda(+e.target.value)} />
       {dica && <small>{dica}</small>}
@@ -137,25 +138,26 @@ function Grafico({ s, c, modo, base, larga }) {
           const v = (ymax / 1.08) * q, y = Y(v);
           return (
             <g key={q}>
-              <line x1={pl} x2={w - pr} y1={y} y2={y} stroke="var(--line)" strokeWidth="1" />
+              <line x1={pl} x2={w - pr} y1={y} y2={y} stroke="var(--o-trilho)" strokeWidth="1" />
               <text x={w - pr} y={y - 6} textAnchor="end">{curto(v)}</text>
             </g>
           );
         })}
-        <path d={`${dp}L${X(H)} ${y0}L${X(0)} ${y0}Z`} fill="color-mix(in srgb, var(--ac) 20%, transparent)" />
-        <path d={`${db}L${X(H)} ${y0}L${X(0)} ${y0}Z`} fill="color-mix(in srgb, var(--cv-rosa) 26%, transparent)" />
-        <path d={db} fill="none" stroke="var(--cv-rosa)" strokeWidth="2" strokeLinejoin="round" />
-        <path d={dp} fill="none" stroke="var(--ac)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <path className="cv-area" d={`${dp}L${X(H)} ${y0}L${X(0)} ${y0}Z`} fill="color-mix(in srgb, var(--o-entrou) 18%, transparent)" />
+        <path className="cv-area" d={`${db}L${X(H)} ${y0}L${X(0)} ${y0}Z`} fill="color-mix(in srgb, var(--o-rosa) 30%, transparent)" />
+        <path d={db} fill="none" stroke="var(--o-rosa)" strokeWidth="2" strokeLinejoin="round" />
+        {/* a linha se desenha ao aparecer e a cada troca de pergunta */}
+        <path key={modo} className="cv-traco" pathLength="1" d={dp} fill="none" stroke="var(--o-entrou)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {alvo ? (
           <g>
-            <line x1={pl} x2={w - pr} y1={Y(alvo)} y2={Y(alvo)} stroke="var(--cv-moeda)" strokeWidth="2" strokeDasharray="6 5" />
-            <text x={pl} y={Y(alvo) - 7} style={{ fill: "var(--cv-moeda)" }}>{(modo === "parar" ? "meta " : "quero ") + big(alvo)}</text>
+            <line x1={pl} x2={w - pr} y1={Y(alvo)} y2={Y(alvo)} stroke="var(--o-moeda)" strokeWidth="2" strokeDasharray="6 5" />
+            <text x={pl} y={Y(alvo) - 7} style={{ fill: "var(--o-warn)" }}>{(modo === "parar" ? "meta " : "quero ") + big(alvo)}</text>
           </g>
         ) : null}
         {mudancas.map((d) => (
           <g key={d.k}>
-            <line x1={X(d.k)} x2={X(d.k)} y1={pt} y2={y0} stroke="var(--cv-rosa)" strokeWidth="1.5" strokeDasharray="2 4" />
-            <circle cx={X(d.k)} cy={y0} r="4.5" fill="var(--cv-rosa)" />
+            <line x1={X(d.k)} x2={X(d.k)} y1={pt} y2={y0} stroke="var(--o-rosa)" strokeWidth="1.5" strokeDasharray="2 4" />
+            <circle cx={X(d.k)} cy={y0} r="4.5" fill="var(--o-rosa)" />
           </g>
         ))}
         {marcas.map((a) => (
@@ -165,7 +167,7 @@ function Grafico({ s, c, modo, base, larga }) {
         ))}
         {ponto && (
           <g>
-            <circle cx={ponto.x} cy={ponto.y} r="7" fill="var(--bg)" stroke="var(--ink)" strokeWidth="3" />
+            <circle cx={ponto.x} cy={ponto.y} r="7" fill="var(--o-sf)" stroke="var(--o-ink)" strokeWidth="3" />
             <text className="tx-forte" x={ponto.tx} y={ponto.ty} textAnchor={ponto.lado}>{ponto.txt}</text>
           </g>
         )}
@@ -337,15 +339,15 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
     if (c.stop === null) {
       ruim = true;
       rot = "Do jeito que está, não chega antes dos 75";
-      numero = "75+";
+      numero = <NumeroRola texto="75+" />;
       sub = "Guarde um pouco mais por mês, gaste menos no começo ou baixe o custo de vida pra trazer a data pra perto.";
     } else if (c.stop === 0) {
       rot = "Você já pode parar hoje";
-      numero = <>{S.idade}<small> anos</small></>;
+      numero = <><NumeroRola texto={String(S.idade)} /><small> anos</small></>;
       sub = `O que você tem já paga ${brl(vida)} por mês sem acabar.`;
     } else {
       rot = "Você pode parar de trabalhar com";
-      numero = <>{Math.floor(S.idade + c.stop / 12)}<small> anos</small></>;
+      numero = <><NumeroRola texto={String(Math.floor(S.idade + c.stop / 12))} /><small> anos</small></>;
       sub = <>Daqui a <b>{dur(c.stop)}</b>, em {ma(c.stop)}. Daí em diante o dinheiro paga <b>{brl(vida)} por mês</b> sem acabar.</>;
     }
     const dif = c.need != null ? c.need - hojeGuardo : 0;
@@ -357,11 +359,11 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
           <div className="cv-sub">{sub}</div>
           <div className="cv-faixa">
             <div className="cv-faixa-top"><span>Meta pra parar</span><b>{big(c.M)}</b></div>
-            <div className="cv-barra"><i className="b2" style={{ width: pct + "%" }} /></div>
+            <div className="cv-barra"><i className="b2" style={{ "--p": pct / 100 }} /></div>
             <div className="cv-barra-leg"><span>Hoje você tem {Math.round(pct)}% dela. A meta paga {brl(vida)} por mês sem acabar.</span></div>
           </div>
         </div>
-        <div className={"cv-card" + (larga ? " vidro" : "")}>
+        <div className="cv-card">
           <div className="cv-card-cab"><h2>E se eu quiser parar antes?</h2></div>
           <Faixa id="cv-alvo" rotulo="Quero parar com" saida={`${S.alvo} anos`} valor={S.alvo} min={Math.min(75, S.idade + 1)} max={75} step={1} onMuda={campo("alvo")} />
           {!c.n ? <p className="cv-linha">Escolha uma idade maior que a sua pra ver quanto guardar.</p> : (
@@ -384,25 +386,25 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
       <>
         <div className="cv-hero">
           <div className="cv-rot">Guardando como você planejou, em {ma(c.n)} você tem</div>
-          <div className="cv-num">{big(fim.p)}</div>
+          <div className="cv-num cv-num-txt"><NumeroRola texto={big(fim.p)} /></div>
           <div className="cv-sub">
             {liquido < 0 && !S.aps.some((a) => a.v > tira(S))
               ? <>As contas da casa saem do guardado: todo mês sai <b>{brl(-liquido)}</b> a mais do que entra.</>
               : `Você estará com ${S.idade + S.anosVer} anos.`}
           </div>
-          <div style={{ marginTop: 14 }}>
+          <div className="cv-faixa">
             <Faixa id="cv-anosver" rotulo="Daqui a" saida={`${S.anosVer} ${S.anosVer === 1 ? "ano" : "anos"} (${ma(S.anosVer * 12)})`} valor={S.anosVer} min={1} max={40} step={1} onMuda={campo("anosVer")} />
           </div>
           <div className="cv-faixa">
             <div className="cv-faixa-top"><span>De onde vem esse dinheiro</span></div>
-            <div className="cv-barra"><i className="b1" style={{ width: (fim.b / tot) * 100 + "%" }} /><i className="b2" style={{ width: (ganho / tot) * 100 + "%" }} /></div>
+            <div className="cv-barra dupla"><i className="b1" style={{ flexGrow: fim.b / tot }} /><i className="b2" style={{ flexGrow: ganho / tot }} /></div>
             <div className="cv-barra-leg">
               <span><i style={{ background: "var(--cv-rosa)" }} />Do seu bolso <b>{big(fim.b)}</b></span>
               <span><i style={{ background: "var(--cv-verde)" }} />Rendimento <b>{big(ganho)}</b></span>
             </div>
           </div>
         </div>
-        <div className={"cv-card" + (larga ? " vidro" : "")}>
+        <div className="cv-card">
           <div className="cv-card-cab"><h2>Quando chego em…</h2></div>
           <Din id="cv-metab" rotulo="Um valor que eu quero ter" valor={S.metaB} onMuda={campo("metaB")} />
           <p className="cv-linha">
@@ -417,7 +419,7 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
     const dif = c.need - hojeGuardo;
     hero = (
       <>
-        <div className={"cv-card" + (larga ? " vidro" : "")}>
+        <div className="cv-card">
           <div className="cv-card-cab"><h2>Aonde você quer chegar</h2></div>
           <div className="cv-2">
             <Din id="cv-metac" rotulo="Quero ter" valor={S.metaC} onMuda={campo("metaC")} />
@@ -427,11 +429,11 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
         </div>
         <div className={"cv-hero" + (dif > 0 ? " ruim" : "")}>
           <div className="cv-rot">Pra ter {big(S.metaC)} em {ma(c.n)}, guarde</div>
-          <div className="cv-num cv-num-mes">{c.need < 1 ? "R$ 0" : <>{brl(c.need)}<small> por mês</small></>}</div>
+          <div className="cv-num cv-num-mes">{c.need < 1 ? <NumeroRola texto="R$ 0" /> : <><NumeroRola texto={brl(c.need)} /><small> por mês</small></>}</div>
           <div className="cv-sub">{c.need < 1 ? "O que você já tem chega lá sozinho, só rendendo." : "Todo mês, a partir de agora, sempre o mesmo valor (em dinheiro de hoje)."}</div>
-          <div className="cv-dupla" style={{ marginTop: 14 }}>
-            <div className="cv-escuro"><span>Você guarda hoje</span><b>{brl(hojeGuardo)}</b></div>
-            <div className="cv-escuro"><span>{dif > 0 ? "Falta por mês" : "Sobra por mês"}</span><b>{dif > 0 ? "+ " + brl(dif) : brl(-dif)}</b></div>
+          <div className="cv-dupla">
+            <div><span>Você guarda hoje</span><b>{brl(hojeGuardo)}</b></div>
+            <div><span>{dif > 0 ? "Falta por mês" : "Sobra por mês"}</span><b>{dif > 0 ? "+ " + brl(dif) : brl(-dif)}</b></div>
           </div>
         </div>
       </>
@@ -441,11 +443,11 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
   const dicaGraf = modo === "parar" ? `até os ${S.idade + Math.round((c.r.length - 1) / 12)} anos`
     : modo === "ter" ? `nos próximos ${dur(c.n)}` : `guardando ${brl(c.need)} por mês`;
   const grafico = (
-    <div className={"cv-card cv-graf" + (larga ? " vidro" : "")}>
+    <div className="cv-card cv-graf">
       <div className="cv-card-cab"><h2>Seu dinheiro guardado</h2><span>{dicaGraf}</span></div>
       <Grafico s={S} c={c} modo={modo} base={base} larga={larga} />
       <div className="cv-leg">
-        <span><i style={{ background: "var(--ac)" }} />Guardado com rendimento</span>
+        <span><i style={{ background: "var(--cv-verde)" }} />Guardado com rendimento</span>
         <span><i style={{ background: "var(--cv-rosa)" }} />Saiu do seu bolso</span>
         {c.meta ? <span><i className="tr" />{modo === "parar" ? "Meta pra parar" : "Aonde quero chegar"}</span> : null}
         {modo !== "guardar" && S.aps.length > 1 && <span><i style={{ background: "var(--cv-rosa)", borderRadius: "50%" }} />Muda o quanto guardo</span>}
@@ -545,7 +547,7 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
   });
 
   const numeros = (
-    <div className={"cv-card" + (larga ? " vidro" : "")}>
+    <div className="cv-card cv-numeros">
       <div className="cv-card-cab"><h2>Seus números</h2><span>em dinheiro de hoje</span></div>
       <div className="cv-grupo">
         <h3>Hoje</h3>
@@ -642,180 +644,182 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
 
 /* ---------------- estilos ---------------- */
 
+// Visual Oink 2.0 "Creme". As abas de cima, a pergunta, os chips e os botões de salvar
+// também recebem regras em src/visual/invest.js (carregado por último), porque o tema
+// antigo ainda força os tamanhos deles no Mac.
 export function CVStyles() {
   return (
     <style>{`
-.iv{--cv-rosa:var(--o-rosa,#FF7EA6);--cv-moeda:var(--o-moeda,#FFC94D);--cv-verde:var(--ac);--cv-pil:cubic-bezier(.66,.01,.24,1.02)}
-/* abas de cima: Investimentos | Calculadora */
-.cv-abas{position:relative;display:grid;grid-template-columns:auto auto;gap:2px;background:var(--sf2);border-radius:999px;padding:5px;min-width:0}
-.cv-abas button{position:relative;z-index:1;height:44px;padding:0 20px;border:none;border-radius:999px;background:transparent;color:var(--soft);
-  font:800 15.5px 'Nunito',sans-serif;white-space:nowrap;cursor:pointer;transition:color .3s}
-.mc-larga .cv-abas button{height:48px;padding:0 24px;font-size:17px}
-.cv-abas button.on{color:var(--bg);font-weight:900}
-.cv-pil{position:absolute;top:0;left:0;z-index:0;border-radius:999px;background:var(--ink);pointer-events:none;will-change:transform,width}
-.iv-topo.cv-topo-cel{margin-top:4px}
-.cv-topo-cel .cv-abas{flex:1;grid-template-columns:1fr 1fr}
-.cv-topo-cel .cv-abas button{padding:0 8px;font-size:14.5px}
+.iv{--cv-rosa:var(--o-rosa);--cv-moeda:var(--o-moeda);--cv-verde:var(--o-entrou)}
+/* abas de cima (Investimentos | Calculadora) e a pergunta: trilho claro + pílula escura que desliza */
+.cv-abas,.cv-perg{position:relative;display:grid;gap:2px;min-width:0;background:var(--o-branco)}
+.cv-abas{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cv-perg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cv-abas button,.cv-perg button{position:relative;z-index:1;border:none;background:transparent;color:var(--o-soft);white-space:nowrap;cursor:pointer;transition:color .3s ease}
+.cv-abas button::after,.cv-perg button::after{content:"";position:absolute;inset:-4px 0}
+.cv-abas button.on,.cv-perg button.on{color:var(--o-bg);font-weight:900}
+.cv-pil{position:absolute;top:0;left:0;z-index:0;background:var(--o-ink);pointer-events:none;will-change:transform,width}
+.cv-topo-cel .cv-abas{flex:1;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+.mc-larga .cv-abas{flex:0 1 480px}
+.mc-larga .cv-perg{max-width:560px}
 
-.cv-col{display:flex;flex-direction:column;gap:14px;min-width:0}
-.cv-mac{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
-.cv-mac .cv-col{gap:16px}
-.cv-lado{position:sticky;top:14px;min-width:0}
-.cv-mac-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-/* janela do Mac menor: o cartão verde e o "E se…" ficam um embaixo do outro */
+.cv-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cv-mac{display:grid;grid-template-columns:minmax(0,1fr) 420px;align-items:start}
+.cv-mac .cv-col{gap:14px}
+.cv-lado{position:sticky;top:24px;min-width:0}
+.cv-mac-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+/* janela do Mac menor: o cartão da resposta e o "E se…" ficam um embaixo do outro */
 @media (max-width:1380px){.cv-mac-2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.cv-mac{grid-template-columns:minmax(0,1fr) 360px}}
 
 /* cenários */
 .cv-cen-bloco{display:flex;flex-direction:column;gap:10px;min-width:0}
 .cv-cen{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
 .cv-cen::-webkit-scrollbar{display:none}
 .mc-larga .cv-cen{margin:0;padding:0;flex-wrap:wrap;overflow:visible}
-.cv-chip{height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);font:800 13.5px 'Nunito',sans-serif;
-  white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
-.cv-chip:hover{border-color:var(--faint);color:var(--ink)}
-.cv-chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cv-chip{border:none;background:var(--o-branco);color:var(--o-ink);white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+  transition:background-color .2s ease,color .2s ease}
+.cv-chip.on{background:var(--o-ink);color:var(--o-bg)}
 .cv-chip:disabled{opacity:.7;cursor:progress}
-.cv-chip-meu{padding:0}
-.cv-chip-meu button{border:none;background:transparent;color:inherit;font:inherit;height:100%;display:inline-flex;align-items:center;gap:7px;cursor:pointer}
-.cv-chip-nome{padding:0 15px}
-.cv-chip-meu.on .cv-chip-nome{padding-right:6px}
-.cv-chip-x{padding:0 12px 0 6px;opacity:.75}
-.cv-chip-x:hover{opacity:1;color:var(--neg)}
-.cv-chip-salvar{border-style:dashed;color:var(--cv-rosa)}
-.cv-chip-salvar:hover{border-color:var(--cv-rosa);color:var(--cv-rosa)}
-.cv-origem{margin:0;font-size:13px;font-weight:700;line-height:1.5;color:var(--soft)}
-.cv-origem b{color:var(--ink);font-weight:900}
-.cv-salvar{display:flex;flex-direction:column;gap:8px;background:var(--sf);border:1px solid var(--line);border-radius:20px;padding:14px}
-.cv-salvar label{font-size:14px;font-weight:800}
-.cv-salvar input{min-height:48px;background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:0 14px;color:var(--ink);font:800 16px 'Nunito',sans-serif;outline:none}
-.cv-salvar input:focus{border-color:var(--ac)}
-.cv-salvar small{font-size:12.5px;font-weight:700;color:var(--faint);line-height:1.4}
+.cv-chip-meu button{border:none;background:transparent;color:inherit;font:inherit;height:100%;display:inline-flex;align-items:center;gap:7px;cursor:pointer;border-radius:999px}
+.cv-chip-x{padding:0 14px 0 8px;opacity:.75}
+.cv-chip-x:hover{opacity:1}
+.cv-chip-salvar{border:1.5px dashed var(--o-faint);background:transparent;color:var(--o-soft)}
+.cv-chip-salvar:hover{color:var(--o-ink)}
+.cv-origem{margin:0;padding:0 4px;font-size:12.5px;font-weight:700;line-height:1.5;color:var(--o-soft)}
+.cv-origem b{color:var(--o-ink);font-weight:900}
+.cv-salvar{display:flex;flex-direction:column;gap:10px;background:var(--o-sf);border-radius:24px;padding:16px}
+.cv-salvar label{font-size:12.5px;font-weight:800;color:var(--o-faint);padding-left:4px}
+.cv-salvar input{border:none;background:var(--o-bg);color:var(--o-ink);outline:none;transition:box-shadow .15s ease}
+.cv-salvar input::placeholder{color:var(--o-faint);font-weight:700}
+.cv-salvar input:focus-visible{box-shadow:0 0 0 2px var(--o-ink)}
+.cv-salvar small{font-size:12px;font-weight:700;color:var(--o-faint);line-height:1.4;padding-left:4px}
 .cv-salvar-bts{display:flex;flex-wrap:wrap;gap:8px}
-.cv-bt{height:42px;padding:0 16px;border-radius:999px;border:none;background:var(--ac);color:var(--ac-deep);font:900 14px 'Nunito',sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.cv-bt-2{background:var(--ink);color:var(--bg)}
-.cv-bt-3{background:transparent;color:var(--soft);border:1px solid var(--line)}
+.cv-bt{border:none;background:var(--o-lima);color:var(--o-lima-ink);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:transform .14s ease-out}
+.cv-bt:active{transform:scale(.97)}
+.cv-bt-2{background:var(--o-ink);color:var(--o-bg)}
+.cv-bt-3{background:transparent;color:var(--o-soft)}
 
-/* a pergunta */
-.cv-perg{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--sf2);border-radius:999px;padding:4px}
-.cv-perg button{position:relative;z-index:1;height:40px;border:none;border-radius:999px;background:transparent;color:var(--soft);font:800 13px 'Nunito',sans-serif;
-  white-space:nowrap;padding:0 2px;letter-spacing:-.01em;cursor:pointer;transition:color .3s}
-.mc-larga .cv-perg button{font-size:14.5px}
-.cv-perg button.on{color:var(--bg);font-weight:900}
+/* cartão da resposta: lilás (ou avermelhado suave quando a conta não fecha) */
+.cv-hero{position:relative;overflow:hidden;padding:20px;background:var(--iv-lilas-f);color:var(--iv-lilas-t);transition:background-color .35s ease,color .35s ease}
+.cv-hero::before{content:"";position:absolute;right:-60px;top:-80px;width:220px;height:220px;border-radius:50%;background:var(--iv-lilas-bola);pointer-events:none}
+.cv-hero > *{position:relative}
+.cv-hero.ruim{background:var(--o-er-f);color:var(--o-er-t)}
+.mc-larga .cv-hero{padding:24px}
+.cv-rot{font-size:14px;font-weight:800;line-height:1.3}
+.cv-num{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;font-size:64px;font-weight:900;letter-spacing:-.03em;line-height:1;margin-top:6px}
+.cv-num small{font-size:22px;font-weight:800;letter-spacing:0;white-space:nowrap}
+.cv-num-txt{font-size:clamp(36px,12vw,48px);letter-spacing:-.025em}
+.cv-num-mes{font-size:clamp(34px,10.5vw,48px);letter-spacing:-.025em}
+.mc-larga .cv-num-txt,.mc-larga .cv-num-mes{font-size:54px}
+.cv-sub{margin-top:10px;font-size:13.5px;font-weight:700;line-height:1.45;max-width:52ch}
+.cv-sub b{font-weight:900}
+/* caixas brancas dentro do cartão */
+.cv-faixa{margin-top:14px;padding:12px 14px;border-radius:18px;background:var(--o-sf);color:var(--o-ink)}
+.cv-faixa + .cv-faixa{margin-top:8px}
+.cv-faixa-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;font-weight:800;color:var(--o-faint)}
+.cv-faixa-top b{font-size:17px;font-weight:900;color:var(--o-ink);white-space:nowrap}
+.cv-barra{height:8px;border-radius:8px;overflow:hidden;margin-top:10px;background:var(--o-trilho)}
+.cv-barra > i{display:block;width:100%;height:100%;border-radius:8px;transform-origin:left center;transform:scaleX(var(--p,1));transition:transform .6s var(--o-chega);
+  animation:cv-enche .9s var(--o-chega) .1s both}
+.cv-barra.dupla{display:flex;gap:3px;background:transparent}
+.cv-barra.dupla > i{flex:1 1 0;width:auto;min-width:0;transform:none}
+.cv-barra.dupla > i + i{animation-delay:.2s}
+.cv-barra .b1{background:var(--o-rosa)} .cv-barra .b2{background:var(--o-entrou)}
+@keyframes cv-enche{from{transform:scaleX(0)}}
+.cv-barra-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12px;font-weight:700;line-height:1.4;color:var(--o-faint)}
+.cv-barra-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.cv-barra-leg b{color:var(--o-ink);font-weight:900}
+.cv-dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.cv-dupla > div{border-radius:18px;padding:11px 14px;min-width:0;background:var(--o-sf);color:var(--o-ink)}
+.cv-dupla span{display:block;font-size:12.5px;font-weight:800;color:var(--o-faint);line-height:1.3}
+.cv-dupla b{display:block;font-size:18px;font-weight:900;margin-top:3px;white-space:nowrap}
 
-/* cartão-resposta (o verde do Oink) */
-.cv-hero{position:relative;overflow:hidden;border-radius:26px;padding:20px 20px 18px;border:1px solid var(--line);color:var(--ink);
-  background:linear-gradient(160deg, color-mix(in srgb, #1E8A5E 70%, var(--sf)), var(--sf))}
-html[data-tema="claro"] .cv-hero{background:linear-gradient(160deg,#1E8A5E,#0C5237);border-color:transparent;--ink:#F2FBF6;--soft:#CFE9DA;--faint:#A9CDB9;color:#F2FBF6}
-.cv-hero.ruim{background:linear-gradient(160deg, color-mix(in srgb, #C0454A 58%, var(--sf)), var(--sf))}
-html[data-tema="claro"] .cv-hero.ruim{background:linear-gradient(160deg,#C0454A,#7E2226)}
-.cv-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.16) 50%,transparent 62%);
-  transform:translateX(-100%);animation:mc-brilho 6s ease-in-out infinite}
-.cv-rot{font-size:15px;font-weight:800;color:color-mix(in srgb, var(--ink) 78%, transparent);line-height:1.3}
-.cv-num{font-size:52px;font-weight:900;letter-spacing:-.025em;line-height:1.02;margin-top:4px}
-.mc-larga .cv-num{font-size:64px}
-.cv-num small{font-size:.48em;font-weight:800;opacity:.8;letter-spacing:0;white-space:nowrap}
-.cv-num-mes{font-size:clamp(34px,10.5vw,52px)}
-.mc-larga .cv-num-mes{font-size:56px}
-.cv-sub{font-size:14.5px;font-weight:700;line-height:1.5;color:color-mix(in srgb, var(--ink) 84%, transparent);margin-top:8px;max-width:52ch}
-.cv-sub b{font-weight:900;color:var(--ink)}
-.mc-larga .cv-hero{padding:26px 28px 24px}
-.cv-faixa{margin-top:16px;padding:14px;border-radius:18px;background:color-mix(in srgb, #000 22%, transparent)}
-html[data-tema="claro"] .cv-faixa{background:color-mix(in srgb, #000 16%, transparent)}
-.cv-faixa-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;font-weight:800}
-.cv-faixa-top b{font-size:17px;font-weight:900}
-.cv-barra{display:flex;height:12px;border-radius:999px;overflow:hidden;margin-top:12px;background:color-mix(in srgb, var(--ink) 14%, transparent)}
-.cv-barra i{display:block;height:100%;transition:width .6s var(--ease)}
-.cv-barra .b1{background:var(--cv-rosa)} .cv-barra .b2{background:var(--cv-verde)}
-html[data-tema="claro"] .cv-hero{--cv-verde:#7CF0B5}
-.cv-barra-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;font-weight:800;color:color-mix(in srgb, var(--ink) 80%, transparent)}
-.cv-barra-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
-.cv-barra-leg b{color:var(--ink);font-weight:900}
-.cv-escuro{background:color-mix(in srgb, #000 22%, transparent)!important}
-
-/* cartões */
-.cv-card{background:var(--sf);border:1px solid var(--line);border-radius:24px;padding:16px;min-width:0}
-.mc-larga .cv-card{padding:20px 22px}
-.cv-card h2{margin:0;font-size:17px;font-weight:900;line-height:1.25}
-.cv-card-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.cv-card-cab span{font-size:12.5px;font-weight:800;color:var(--faint);text-align:right}
-.cv-linha{font-size:15px;line-height:1.5;color:var(--soft);margin:10px 0 0}
-.cv-linha b{color:var(--ink);font-weight:900}
-.cv-ok{color:var(--ac)} .cv-alerta{color:var(--cv-rosa)}
-.cv-dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.cv-dupla > div{border-radius:16px;padding:11px 13px;min-width:0}
-.cv-dupla span{display:block;font-size:12.5px;font-weight:800;color:var(--faint);line-height:1.3}
-.cv-dupla b{display:block;font-size:19px;font-weight:900;margin-top:3px;white-space:nowrap}
+/* cards */
+.cv-card{background:var(--o-sf);border-radius:26px;padding:16px;min-width:0}
+.mc-larga .cv-card{border-radius:28px;padding:18px 20px}
+.cv-card h2{margin:0;font-size:17px;font-weight:900;line-height:1.25;letter-spacing:-.01em}
+.cv-card-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.cv-card-cab span{font-size:12px;font-weight:700;color:var(--o-faint);text-align:right}
+.cv-linha{font-size:14.5px;font-weight:700;line-height:1.5;color:var(--o-soft);margin:10px 0 0}
+.cv-linha b{color:var(--o-ink);font-weight:900}
+.cv-ok{color:var(--o-entrou);font-weight:800} .cv-alerta{color:var(--o-er-t);font-weight:900}
 
 /* gráfico */
 .cv-graf svg{display:block;overflow:visible}
-.cv-graf text{font:800 11.5px 'Nunito',sans-serif;fill:var(--faint)}
-.cv-graf .tx-forte{fill:var(--ink);font-weight:900;font-size:12.5px}
-.cv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;font-weight:800;color:var(--soft);margin-top:10px}
-.cv-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.cv-leg i.tr{height:0;border-top:2px dashed var(--cv-moeda);border-radius:0;width:14px;vertical-align:3px}
+.cv-graf text{font:800 11.5px 'Nunito',sans-serif;fill:var(--o-faint)}
+.cv-graf .tx-forte{fill:var(--o-ink);font-weight:900;font-size:12.5px}
+.cv-traco{stroke-dasharray:1;animation:cv-desenha 1s var(--o-chega) both}
+@keyframes cv-desenha{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.cv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;font-weight:700;color:var(--o-soft);margin-top:10px}
+.cv-leg i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:-1px}
+.cv-leg i.tr{height:0;border-top:2px dashed var(--o-moeda);border-radius:0;width:14px;vertical-align:3px}
 
-/* campos */
-.cv-grupo{display:flex;flex-direction:column;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
-.cv-grupo:first-of-type{padding-top:4px}
-.cv-grupo:last-child{border-bottom:none;padding-bottom:2px}
-.cv-grupo h3{margin:0;font-size:12px;font-weight:900;color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
-.cv-campo{display:flex;flex-direction:column;gap:6px;min-width:0}
-.cv-campo label,.cv-campo .cv-lab{font-size:14.5px;font-weight:800;color:var(--ink);display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+/* seus números: uma linha por número, o campo (claramente editável) à direita */
+.cv-grupo{display:flex;flex-direction:column}
+.cv-grupo + .cv-grupo{margin-top:14px}
+.cv-campo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;min-height:56px;padding:6px 0;min-width:0}
+.cv-campo + .cv-campo,.cv-2 + .cv-chave{border-top:1px solid var(--o-trilho)}
+.cv-campo label,.cv-campo .cv-lab{font-size:14.5px;font-weight:700;color:var(--o-ink);line-height:1.3}
+.cv-campo small{grid-column:1 / -1;font-size:12px;font-weight:700;color:var(--o-faint);line-height:1.4;padding-bottom:4px}
+.cv-peq{font-size:12px;font-weight:700;color:var(--o-faint);line-height:1.4;margin-top:8px}
+.cv-campo-faixa{grid-template-columns:minmax(0,1fr);padding:10px 0 6px}
+.cv-campo-faixa label{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .cv-campo output{font-weight:900;white-space:nowrap}
-.cv-campo small,.cv-peq{font-size:12.5px;font-weight:700;color:var(--faint);line-height:1.4}
-.cv-hero .cv-campo small{color:var(--soft)}
-.cv-din{display:flex;align-items:center;gap:6px;min-height:50px;background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:0 14px;transition:border-color .2s;min-width:0}
-.cv-din:focus-within{border-color:var(--ac)}
-.cv-din span{color:var(--faint);font-weight:800;font-size:15px}
-.cv-din input{border:0;background:transparent;color:var(--ink);font:800 17px 'Nunito',sans-serif;width:100%;min-width:0;outline:none;padding:12px 0;font-variant-numeric:tabular-nums}
-.cv-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.cv-anos{display:flex;align-items:center;min-height:50px;background:var(--sf2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.cv-anos button{width:44px;height:48px;border:none;background:transparent;color:var(--ink);font:900 20px 'Nunito',sans-serif;flex-shrink:0;cursor:pointer}
-.cv-anos button:hover{background:color-mix(in srgb, var(--ink) 8%, transparent)}
-.cv-anos b{flex:1;text-align:center;font-size:16px;font-weight:900;white-space:nowrap}
-.cv input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
-.cv input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:color-mix(in srgb, var(--ink) 14%, transparent)}
-.cv input[type=range]::-moz-range-track{height:8px;border-radius:999px;background:color-mix(in srgb, var(--ink) 14%, transparent)}
-.cv input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;margin-top:-8px;background:var(--ink);border:4px solid var(--ac);box-shadow:0 3px 8px rgba(0,0,0,.3)}
-.cv input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:4px solid var(--ac)}
-.cv-hero input[type=range]::-webkit-slider-runnable-track{background:color-mix(in srgb, #fff 22%, transparent)}
-.cv-hero input[type=range]::-webkit-slider-thumb{background:#F2FBF6;border-color:#FF7EA6}
-.cv :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.cv-chave{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14.5px;font-weight:800;line-height:1.35;cursor:pointer;min-height:40px;position:relative}
+.cv-2{display:flex;flex-direction:column}
+.cv-din{display:flex;align-items:center;gap:6px;width:158px;height:44px;padding:0 16px;border-radius:22px;background:var(--o-bg);min-width:0;transition:box-shadow .15s ease}
+.cv-din:focus-within{box-shadow:0 0 0 2px var(--o-ink)}
+.cv-din span{color:var(--o-faint);font-weight:800;font-size:14px}
+.cv-din input{border:0;background:transparent;color:var(--o-ink);font:900 16px 'Nunito',sans-serif;width:100%;min-width:0;height:100%;outline:none;padding:0;text-align:right;font-variant-numeric:tabular-nums}
+.mc-larga .cv-din{height:42px}
+.cv-anos{display:flex;align-items:center;gap:6px}
+.cv-anos b{min-width:70px;text-align:center;font-size:15px;font-weight:900;white-space:nowrap}
+.cv-anos button{position:relative;width:36px;height:36px;border-radius:50%;border:none;background:var(--o-bg);color:var(--o-ink);font:900 20px/1 'Nunito',sans-serif;
+  display:flex;align-items:center;justify-content:center;padding:0 0 2px;flex-shrink:0;cursor:pointer;transition:transform .14s ease-out}
+.cv-anos button::after{content:"";position:absolute;inset:-4px}
+.cv-anos button:active{transform:scale(.92)}
+.cv input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0;cursor:pointer}
+.cv input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:var(--o-trilho)}
+.cv input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--o-trilho)}
+.cv input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;margin-top:-9px;background:var(--o-ink);border:4px solid var(--o-sf)}
+.cv input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--o-ink);border:4px solid var(--o-sf)}
+.cv :focus-visible{outline:2px solid var(--o-ink);outline-offset:2px}
+.cv-din input:focus-visible,.cv-salvar input:focus-visible,.cv-mes:focus-visible{outline:none}
+.cv-chave{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14.5px;font-weight:700;line-height:1.35;cursor:pointer;min-height:56px;padding:6px 0;position:relative}
 .cv-chave input{position:absolute;opacity:0;width:1px;height:1px}
-.cv-sw{width:48px;height:28px;border-radius:999px;background:color-mix(in srgb, var(--ink) 18%, transparent);position:relative;flex-shrink:0;transition:background .25s}
-.cv-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:transform .3s var(--ease)}
-.cv-chave input:checked + .cv-sw{background:var(--ac)}
-.cv-chave input:checked + .cv-sw::after{transform:translateX(20px);background:var(--ac-deep)}
-html[data-tema="claro"] .cv-chave input:checked + .cv-sw::after{background:#fff}
-.cv-chave input:focus-visible + .cv-sw{outline:2px solid var(--ac);outline-offset:2px}
+.cv-sw{width:48px;height:28px;border-radius:14px;background:var(--o-trilho);position:relative;flex-shrink:0;transition:background-color .25s ease}
+.cv-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--o-branco);transition:transform .3s var(--o-muda),background-color .25s ease}
+html[data-tema="escuro"] .cv-sw::after{background:var(--o-faint)}
+.cv-chave input:checked + .cv-sw{background:var(--o-lima)}
+html[data-tema] .cv-chave input:checked + .cv-sw::after{transform:translateX(20px);background:var(--o-lima-ink)}
+.cv-chave input:focus-visible + .cv-sw{outline:2px solid var(--o-ink);outline-offset:2px}
 
 /* quanto guardo (pode mudar) */
-.cv-aps{display:flex;flex-direction:column;gap:8px}
-.cv-ap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 36px;gap:8px;align-items:center}
-.cv-ap-q{font-size:14px;font-weight:800;color:var(--soft);display:flex;align-items:center;gap:8px;min-height:50px;padding-left:2px}
-.cv-ap-q i{width:10px;height:10px;border-radius:50%;background:var(--cv-rosa);flex-shrink:0}
-.cv-ap-q.agora i{background:var(--ac)}
-.cv-mes{min-height:50px;background:var(--sf2);border:1px solid var(--line);border-radius:14px;padding:0 8px;color:var(--ink);font:800 13.5px 'Nunito',sans-serif;width:100%;min-width:0;color-scheme:inherit}
+.cv-aps{display:flex;flex-direction:column;gap:8px;padding:6px 0 2px}
+.cv-ap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 36px;gap:8px;align-items:center}
+.cv-ap .cv-din{width:auto}
+.cv-ap-q{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;min-height:44px;padding-left:2px}
+.cv-ap-q i{width:10px;height:10px;border-radius:50%;background:var(--o-rosa);flex-shrink:0}
+.cv-ap-q.agora i{background:var(--o-entrou)}
+.cv-mes{height:44px;border:none;border-radius:22px;background:var(--o-bg);padding:0 12px;color:var(--o-ink);font:800 13.5px 'Nunito',sans-serif;width:100%;min-width:0;color-scheme:inherit;outline:none;
+  transition:box-shadow .15s ease}
+.cv-mes:focus-visible{box-shadow:0 0 0 2px var(--o-ink)}
 .cv-mes::-webkit-calendar-picker-indicator{margin-left:2px;opacity:.6}
-.cv-tirar{width:36px;height:36px;border-radius:12px;border:none;background:transparent;color:var(--faint);display:flex;align-items:center;justify-content:center;cursor:pointer}
-.cv-tirar:hover{background:var(--sf2);color:var(--neg)}
-.cv-mais{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--cv-rosa);font:900 13.5px 'Nunito',sans-serif;cursor:pointer}
-.cv-mais:hover{border-color:var(--cv-rosa)}
+.mc-larga .cv-mes{height:42px}
+.cv-tirar{width:36px;height:36px;border-radius:50%;border:none;background:transparent;color:var(--o-faint);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cv-tirar:hover{background:var(--o-bg);color:var(--o-saiu)}
+.cv-mais{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;margin-top:6px;border-radius:22px;border:1.5px dashed var(--o-faint);background:transparent;
+  color:var(--o-soft);font:800 13.5px 'Nunito',sans-serif;cursor:pointer}
+.cv-mais:hover{color:var(--o-ink)}
+.mc-larga .cv-mais{height:40px}
 
-.cv-aviso{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:18px;background:color-mix(in srgb, var(--cv-moeda) 12%, transparent);color:var(--soft);font-size:13px;font-weight:700;line-height:1.5}
-.cv-aviso svg{flex-shrink:0;color:var(--cv-moeda);margin-top:2px}
-html[data-tema="claro"] .cv-aviso svg{color:#B7791F}
-.cv-aviso b{color:var(--ink);font-weight:900}
-.cv-erro{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:16px;margin-bottom:12px;font-size:13.5px;font-weight:800;line-height:1.4;
-  background:color-mix(in srgb, var(--neg) 16%, transparent);color:var(--ink)}
-.cv-erro button{border:none;background:var(--ink);color:var(--bg);border-radius:999px;height:34px;padding:0 14px;font:900 13px 'Nunito',sans-serif;cursor:pointer;flex-shrink:0}
-.cv-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:14px;
-  background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 16px;font-size:14px;font-weight:800;box-shadow:0 12px 30px var(--o-sombra,rgba(0,0,0,.4));max-width:calc(100vw - 32px)}
-.mc-larga .cv-toast{bottom:28px;left:calc(50% + 138px)}
-.cv-toast button{border:none;background:transparent;color:var(--cv-rosa);font:900 14px 'Nunito',sans-serif;cursor:pointer;padding:4px 2px}
-html[data-tema="claro"] .cv-toast button{color:#FFB3CB}
-@media (prefers-reduced-motion:reduce){.cv-hero::after{animation:none}}
+/* aviso final (discreto), erros e o aviso que sobe de baixo */
+.cv-aviso{display:flex;gap:10px;align-items:flex-start;padding:4px 8px;color:var(--o-faint);font-size:12.5px;font-weight:700;line-height:1.5}
+.cv-aviso svg{flex-shrink:0;margin-top:1px}
+.cv-aviso b{color:var(--o-soft);font-weight:800}
+.cv-erro{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:20px;margin-bottom:10px;font-size:13.5px;font-weight:800;line-height:1.4;
+  background:var(--o-er-f);color:var(--o-er-t)}
+.cv-erro button{border:none;background:var(--o-ink);color:var(--o-bg);border-radius:999px;height:36px;padding:0 16px;font:900 13px 'Nunito',sans-serif;cursor:pointer;flex-shrink:0}
 `}</style>
   );
 }

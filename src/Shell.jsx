@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Home, PiggyBank, TrendingUp, Settings, Plus } from "lucide-react";
 import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
 import Investimentos from "./invest/Investimentos.jsx";
 import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
 import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula } from "./tema.jsx";
+import { CremeStyles } from "./visual/Creme.jsx";
 
 // Qual linha de dados cada aba usa:
 //  - servidor de teste (npm run dev): SEMPRE uma cópia de teste;
@@ -84,6 +85,15 @@ export default function Shell() {
 
   const novo = () => window.dispatchEvent(new Event("oink-novo"));
   const [ladoRef, pilulaLado] = usePilula([aba, config, larga]);
+  const [baixoRef, pilulaBaixo] = usePilula([aba, larga]);
+  // de que lado a tela nova chega: da direita se a aba fica depois da anterior, da esquerda se fica antes
+  const ordem = ABAS.map(([k]) => k);
+  const abaAntes = useRef(aba);
+  const dir = useRef("");
+  if (abaAntes.current !== aba) {
+    dir.current = ordem.indexOf(aba) > ordem.indexOf(abaAntes.current) ? "dir" : "esq";
+    abaAntes.current = aba;
+  }
 
   // As abas ficam TODAS montadas (só escondidas): cada uma continua com suas
   // proteções de salvamento rodando, e trocar de aba nunca recarrega nem
@@ -95,32 +105,31 @@ export default function Shell() {
         .sh-beta{margin:8px auto 0;max-width:640px;text-align:center;font:900 11px 'Nunito',sans-serif;letter-spacing:.08em;color:#2A1C06;background:#F0C987;border-radius:8px;padding:3px 8px}
         .sh-conteudo{min-height:100vh}
         .sh-larga .sh-conteudo{margin-left:242px}
-        .sh-lado{position:fixed;left:14px;top:14px;bottom:14px;width:212px;z-index:30;border-radius:20px;padding:16px 10px;
-          display:flex;flex-direction:column;gap:3px;background:var(--o-sf);border:1px solid var(--o-line)}
-        .sh-lado-marca{display:flex;align-items:center;gap:9px;padding:2px 8px 16px}
-        .sh-lado-marca .oink-logo{font-size:24px;color:var(--o-ink)}
-        .sh-lado button{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border:none;border-radius:12px;background:transparent;
-          color:var(--o-soft);font:700 13.5px 'Nunito',sans-serif;cursor:pointer;text-align:left;transition:background .2s,color .2s}
-        .sh-lado button:hover{background:color-mix(in srgb, var(--o-ink) 8%, transparent)}
-        .sh-lado button{position:relative;z-index:1}
+        /* Mac: barra lateral num card flutuante, sólido */
+        .sh-lado{position:fixed;left:14px;top:14px;bottom:14px;width:212px;z-index:30;border-radius:30px;padding:20px 12px 14px;
+          display:flex;flex-direction:column;gap:6px;background:var(--o-sf)}
+        .sh-lado-marca{display:flex;align-items:center;gap:10px;padding:0 8px 22px}
+        .sh-lado-marca .oink-logo{font-size:28px;color:var(--o-ink)}
+        .sh-lado button{position:relative;z-index:1;display:flex;align-items:center;gap:11px;height:44px;padding:0 14px;border:none;border-radius:22px;background:transparent;
+          color:var(--o-soft);font:800 14px 'Nunito',sans-serif;cursor:pointer;text-align:left;transition:background .2s ease,color .3s ease}
+        .sh-lado button:hover{background:color-mix(in srgb, var(--o-ink) 6%, transparent)}
         .sh-lado button.on{color:var(--o-bg);font-weight:900}
         .sh-lado button.on:hover{background:transparent}
-        .sh-pilula{position:absolute;top:0;left:0;z-index:0;border-radius:12px;background:var(--o-ink);pointer-events:none;will-change:transform,width}
+        .sh-pilula{position:absolute;top:0;left:0;z-index:0;border-radius:999px;background:var(--o-ink);pointer-events:none;will-change:transform,width}
         .sh-lado-fim{margin-top:auto}
-        .sh-baixo{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:10px;align-items:center;
+        /* celular: três abas numa pílula flutuante e o botão redondo ao lado */
+        .sh-baixo{position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:10px;align-items:center;
           max-width:640px;margin:0 auto}
-        .sh-baixo-abas{flex-grow:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--o-sf2);border-radius:20px;padding:6px;
-          box-shadow:0 -6px 30px var(--o-sombra);border:1px solid var(--o-line)}
-        .sh-baixo-abas button{height:44px;border:none;border-radius:14px;background:transparent;color:var(--o-faint);font:800 13px 'Nunito',sans-serif;
-          display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:background .25s cubic-bezier(.22,.9,.32,1),color .25s}
-        .sh-baixo-abas button.on{background:var(--o-ink);color:var(--o-bg);font-weight:900}
-        /* botão rosa de lançar: chapado, sem brilho nem sombra colorida em volta */
-        .sh-mais{width:56px;height:56px;border-radius:20px;border:none;flex-shrink:0;cursor:pointer;
-          background:var(--o-rosa);color:var(--o-rosa-deep);box-shadow:0 -6px 30px var(--o-sombra);
-          display:flex;align-items:center;justify-content:center;transition:transform .12s cubic-bezier(.22,.9,.32,1)}
-        .sh-mais:active{transform:scale(.94)}
-        .sh-cfg{width:56px;height:56px;border-radius:20px;border:1px solid var(--o-line);background:var(--o-sf2);color:var(--o-ink);flex-shrink:0;cursor:pointer;
-          display:flex;align-items:center;justify-content:center;box-shadow:0 -6px 30px var(--o-sombra)}
+        .sh-baixo-abas{position:relative;flex-grow:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--o-branco);border-radius:31px;padding:6px;
+          box-shadow:var(--o-sombra-flut)}
+        .sh-baixo-abas button{position:relative;z-index:1;height:50px;border:none;border-radius:25px;background:transparent;color:var(--o-soft);font:800 13.5px 'Nunito',sans-serif;
+          display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;padding:0;transition:color .3s ease}
+        .sh-baixo-abas button.on{color:var(--o-bg);font-weight:900}
+        .sh-mais,.sh-cfg{width:62px;height:62px;border-radius:50%;border:none;flex-shrink:0;cursor:pointer;box-shadow:var(--o-sombra-flut);
+          display:flex;align-items:center;justify-content:center;transition:transform .14s ease-out}
+        .sh-mais{background:var(--o-lima);color:var(--o-lima-ink)}
+        .sh-cfg{background:var(--o-branco);color:var(--o-ink)}
+        .sh-mais:active,.sh-cfg:active{transform:scale(.94)}
         .sh-vazio{max-width:520px;margin:60px auto;padding:28px 22px;text-align:center;color:var(--o-soft);font-family:'Nunito',sans-serif;
           border:1px dashed var(--o-line);border-radius:24px;line-height:1.6}
         .sh-vazio b{display:block;font-size:22px;color:var(--o-ink);margin-bottom:6px}
@@ -128,9 +137,9 @@ export default function Shell() {
 
       <div className={larga ? "sh-larga" : ""}>
         {larga && (
-          <nav className="sh-lado vidro" aria-label="Abas" ref={ladoRef}>
+          <nav className="sh-lado" aria-label="Abas" ref={ladoRef}>
             <div className="sh-pilula" data-pilula style={pilulaLado} />
-            <div className="sh-lado-marca"><IconeOink size={32} /><span className="oink-logo">oink<i>.</i></span></div>
+            <div className="sh-lado-marca"><IconeOink size={40} /><span className="oink-logo">oink<i>.</i></span></div>
             {ABAS.map(([k, nome, , Icone]) => (
               <button key={k} className={aba === k && !config ? "on" : ""} data-on={aba === k && !config ? "1" : undefined} onClick={() => { setConfig(false); setAba(k); }}>
                 <Icone size={17} /> {nome}
@@ -142,32 +151,38 @@ export default function Shell() {
 
         <div className="sh-conteudo">
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
-          <div style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} /></div>
-          <div style={{ display: aba === "pessoal" ? "block" : "none" }}>
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} /></div>
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
             <MinhasContas chave={CHAVE_PESSOAL} ativo={aba === "pessoal"} larga={larga} />
           </div>
-          <div style={{ display: aba === "invest" ? "block" : "none" }}>
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
             <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
           </div>
-          {!larga && <div style={{ height: 96 }} />}
+          {!larga && <div style={{ height: 104 }} />}
         </div>
 
         {!larga && (
           <div className="sh-baixo">
-            <nav className="sh-baixo-abas" aria-label="Abas">
-              {ABAS.map(([k, , curto]) => (
-                <button key={k} className={aba === k ? "on" : ""} aria-current={aba === k ? "page" : undefined} onClick={() => setAba(k)}>{curto}</button>
+            <nav className="sh-baixo-abas" aria-label="Abas" ref={baixoRef}>
+              <div className="sh-pilula" data-pilula style={pilulaBaixo} />
+              {ABAS.map(([k, , curto, Icone]) => (
+                <button key={k} className={aba === k ? "on" : ""} data-on={aba === k ? "1" : undefined} aria-current={aba === k ? "page" : undefined} onClick={() => setAba(k)}>
+                  <Icone size={18} strokeWidth={2.1} /> {curto}
+                </button>
               ))}
             </nav>
-            {aba === "pessoal" || (aba === "invest" && secaoInvest !== "calc") ? (
-              <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : "Novo lançamento"} onClick={novo}><Plus size={26} strokeWidth={2.8} /></button>
+            {/* o botão redondo é sempre "+" (na casa abre Lançar, como no Mac); só na calculadora, que não tem o que lançar, ele vira Configurações */}
+            {aba === "invest" && secaoInvest === "calc" ? (
+              <button className="sh-cfg" aria-label="Configurações" onClick={() => setConfig(true)}><Settings size={24} /></button>
             ) : (
-              <button className="sh-cfg" aria-label="Configurações" onClick={() => setConfig(true)}><Settings size={22} /></button>
+              <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : aba === "casa" ? "Lançar na casa" : "Novo lançamento"} onClick={novo}><Plus size={28} strokeWidth={2.6} /></button>
             )}
           </div>
         )}
       </div>
 
+      {/* por último na página: o visual novo vale por cima dos estilos de cada aba */}
+      <CremeStyles />
       <AvisoDesfazerGeral />
       {config && <Configuracoes chaveCasa={CHAVE_CASA} chavePessoal={CHAVE_PESSOAL} chaveInvest={CHAVE_INVEST} larga={larga} onFechar={() => setConfig(false)} />}
     </>
