@@ -10,7 +10,7 @@ import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
-  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras,
+  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
@@ -571,6 +571,34 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   });
   const sairSelecao = () => { setSelecionando(false); setSel(new Set()); };
 
+  // soma do que está marcado: só pra ver, não grava nada (mesmos itens que as ações em vários usam)
+  // (conta simples, sem hook: estamos depois do return antecipado do carregamento)
+  const somaSel = selecionando && sel.size ? somaMarcados(lancs.filter((l) => sel.has(l.id))) : null;
+  const blocoSomaSel = (() => {
+    if (!somaSel || !somaSel.n) return <div className="mc-sel-vazio">Toque nas contas pra somar</div>;
+    const r = somaSel.resultado;
+    const [sInt, sCent] = fmtValor(Math.abs(r)).split(",");
+    const sub = [];
+    if (somaSel.entradas && somaSel.saidas) sub.push(`saídas −${v(somaSel.saidas)} · entradas +${v(somaSel.entradas)}`);
+    else if (!somaSel.entradas && somaSel.apagar === somaSel.n) sub.push(somaSel.n === 1 ? "a pagar" : "todas a pagar");
+    if (somaSel.fora) sub.push(`inclui ${somaSel.fora} fora da soma`);
+    return (
+      <div className="mc-sel-soma">
+        <span className="mc-sel-soma-txt">
+          <span className="mc-sel-soma-rot">{somaSel.n === 1 ? "Soma do marcado" : `Soma dos ${somaSel.n} marcados`}</span>
+          {sub.length > 0 && <span className="mc-sel-soma-sub">{sub.join(" · ")}</span>}
+        </span>
+        <span className="mc-sel-soma-num mc-vl" key={oculto ? "o" : "v"}>
+          <span className="mc-sel-soma-rs">{oculto ? "" : r < 0 ? "−" : r > 0 ? "+" : ""}R$</span>
+          <span className="mc-sel-soma-val">
+            <NumeroRola texto={oculto ? "••••" : sInt} />
+            {!oculto && <NumeroRola texto={"," + sCent} className="mc-sel-soma-cent" />}
+          </span>
+        </span>
+      </div>
+    );
+  })();
+
   // ações em vários de uma vez: só nos marcados, sem mexer nos outros meses
   const acaoSel = (tipo, catId) => {
     const alvo = lancs.filter((l) => sel.has(l.id));
@@ -656,7 +684,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const nomeOpcaoPeriodo = (tipo) => nomePeriodo(periodoCom(tipo));
 
   return (
-    <div className={"mc-wrap" + (larga ? " mc-larga" : "")}>
+    <div className={"mc-wrap" + (larga ? " mc-larga" : "") + (selecionando ? " mc-selecionando" : "")}>
       <MCStyles />
 
       {/* topo numa linha só. Celular: porquinho, mês, busca e Configurações. Mac: título, quantos, mês, busca e Lançar */}
@@ -847,10 +875,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
           {selecionando && (
             <div className={"mc-sel-barra" + (larga ? "" : " fixa")}>
-              <button disabled={!sel.size} onClick={() => acaoSel("pagar")}><Selo pago size={22} /> Pagar</button>
-              <button disabled={!sel.size} onClick={() => setEscolhendoCatSel(true)}><Tags size={18} /> Categoria</button>
-              <button disabled={!sel.size} onClick={() => acaoSel("prox")}><ArrowRight size={18} /> Próx. mês</button>
-              <button disabled={!sel.size} className="mc-perigo" onClick={() => acaoSel("excluir")}><Trash2 size={18} /> Excluir</button>
+              {blocoSomaSel}
+              <div className="mc-sel-bts">
+                <button disabled={!sel.size} onClick={() => acaoSel("pagar")}><Selo pago size={22} /> Pagar</button>
+                <button disabled={!sel.size} onClick={() => setEscolhendoCatSel(true)}><Tags size={18} /> Categoria</button>
+                <button disabled={!sel.size} onClick={() => acaoSel("prox")}><ArrowRight size={18} /> Próx. mês</button>
+                <button disabled={!sel.size} className="mc-perigo" onClick={() => acaoSel("excluir")}><Trash2 size={18} /> Excluir</button>
+              </div>
             </div>
           )}
         </section>

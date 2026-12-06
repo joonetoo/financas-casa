@@ -114,6 +114,22 @@ export function totais(itens) {
   return { entradas: reais(e), saidas: reais(s), resultado: reais(e - s) };
 }
 
+// Soma do que está marcado no modo "Selecionar" (só pra ver; não grava nada).
+// Diferente de `totais`: conta também os "fora da soma", porque foi o Joel que
+// escolheu cada um na mão (decidido em 2026-12-06). Paga ou a pagar soma igual.
+// Devolve quantos são, entradas, saídas, resultado (entradas − saídas), quantos
+// estão fora da soma e quantos ainda estão a pagar/receber.
+export function somaMarcados(itens) {
+  let e = 0, s = 0, fora = 0, apagar = 0;
+  for (const l of itens) {
+    if (l.tipo === "receita") e += cent(l.valor);
+    else s += cent(l.valor);
+    if (l.foraSoma) fora++;
+    if (!l.pago) apagar++;
+  }
+  return { n: itens.length, entradas: reais(e), saidas: reais(s), resultado: reais(e - s), fora, apagar };
+}
+
 // "Para onde foi": as SAÍDAS somadas por categoria, da maior pra menor.
 // Mesma regra de `totais` (pula "fora da soma", conta em centavos); receitas
 // não entram. Devolve [{ catId, total }] — catId null = sem categoria.

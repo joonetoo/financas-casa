@@ -4,7 +4,7 @@ import {
   lerValor, totais, criarLancamentos, somaMeses, somaYm, diasNoMes, hojeISO, cent, reais, FIXO_MESES,
   daquiPraFrente, aplicarNasProximas, foraSomaNasProximas, proximasDaSerie, proxMes, normalizar,
   periodoCom, andarPeriodo, somaDias, dentroDo, doPeriodo, doMes, nomeDia, nomeMes, nomePeriodo,
-  fmtValor, fmtReais, semAcento, saidasPorCategoria, maioresEOutras,
+  fmtValor, fmtReais, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
 } from "../src/pessoal/logica.js";
 
 afterEach(() => vi.useRealTimers());
@@ -28,6 +28,36 @@ describe("lerValor (dinheiro digitado)", () => {
   });
   it("aceita número já pronto", () => expect(lerValor(12.5)).toBe(12.5));
   it("nunca devolve infinito", () => expect(Number.isNaN(lerValor("1e999"))).toBe(true));
+});
+
+describe("somaMarcados (soma do modo Selecionar)", () => {
+  it("o resultado é entradas − saídas e conta também os 'fora da soma'", () => {
+    const itens = [
+      { tipo: "receita", valor: 230, pago: true },
+      { tipo: "despesa", valor: 210 },
+      { tipo: "despesa", valor: 350, foraSoma: true },
+      { tipo: "despesa", valor: 280 },
+      { tipo: "despesa", valor: 134.7 },
+    ];
+    expect(somaMarcados(itens)).toEqual({ n: 5, entradas: 230, saidas: 974.7, resultado: -744.7, fora: 1, apagar: 4 });
+  });
+  it("paga ou a pagar soma igual", () => {
+    const a = somaMarcados([{ tipo: "despesa", valor: 10, pago: true }, { tipo: "despesa", valor: 5 }]);
+    expect(a.saidas).toBe(15);
+    expect(a.apagar).toBe(1);
+  });
+  it("nada marcado → tudo zero", () => {
+    expect(somaMarcados([])).toEqual({ n: 0, entradas: 0, saidas: 0, resultado: 0, fora: 0, apagar: 0 });
+  });
+  it("não acumula erro de centavos e valor estragado conta como zero", () => {
+    expect(somaMarcados([{ tipo: "despesa", valor: 0.1 }, { tipo: "despesa", valor: 0.2 }, { tipo: "despesa", valor: "abc" }]).saidas).toBe(0.3);
+  });
+  it("não mexe nos lançamentos", () => {
+    const itens = [{ id: 1, tipo: "despesa", valor: 10, pago: false }];
+    const antes = JSON.stringify(itens);
+    somaMarcados(itens);
+    expect(JSON.stringify(itens)).toBe(antes);
+  });
 });
 
 describe("totais", () => {

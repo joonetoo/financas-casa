@@ -230,12 +230,25 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
   color:var(--o-lima-ink);padding:0;margin:0 2px}
 .mc-caixa::after{content:"";position:absolute;inset:-10px}
 .mc-caixa.on{background:var(--o-lima);border-color:var(--o-lima)}
-.mc-sel-barra{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;border-radius:31px;background:var(--o-branco);box-shadow:var(--o-sombra-flut);
+.mc-sel-barra{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:31px;background:var(--o-branco);box-shadow:var(--o-sombra-flut);
   position:sticky;bottom:16px;margin-top:14px;animation:mc-toast-sobe .45s var(--o-chega)}
 .mc-sel-barra.fixa{position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:35;max-width:640px;margin:0 auto}
 .mc-sel-barra button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;border:none;border-radius:25px;background:transparent;
   color:var(--o-ink);font-size:12px;font-weight:800;padding:0}
 .mc-sel-barra button:disabled{opacity:.35}
+/* no celular a barra com a soma é mais alta: a lista ganha espaço pra última conta não ficar escondida atrás dela */
+.mc-selecionando:not(.mc-larga) .mc-lista-card{padding-bottom:40px}
+.mc-sel-bts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+/* soma dos marcados: só pra ver; o número rola a cada toque */
+.mc-sel-soma{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 16px;border-radius:24px;background:var(--o-heroi);color:var(--o-sobre);animation:mc-entra .3s var(--o-chega)}
+.mc-sel-soma-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mc-sel-soma-rot{font-size:13px;font-weight:800;opacity:.9;white-space:nowrap}
+.mc-sel-soma-sub{font-size:12px;font-weight:700;opacity:.8;overflow-wrap:anywhere}
+.mc-sel-soma-num{display:flex;align-items:flex-end;gap:5px;flex-shrink:0;font-size:30px;font-weight:900;line-height:1;letter-spacing:-.025em;white-space:nowrap}
+.mc-sel-soma-rs{font-size:13px;font-weight:800;letter-spacing:0;opacity:.75;margin-bottom:4px}
+.mc-sel-soma-val{display:inline-flex;align-items:flex-end}
+.mc-sel-soma-cent{font-size:15px;opacity:.7;margin-bottom:2px}
+.mc-sel-vazio{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 16px;border-radius:24px;background:var(--o-bg);color:var(--o-soft);font-size:13.5px;font-weight:800;text-align:center}
 
 /* ---------------- folha de lançar / editar ---------------- */
 .mc-folha-fundo{position:fixed;inset:0;z-index:40;background:var(--veu);display:flex;align-items:flex-end;justify-content:center;padding-bottom:var(--teclado,0px);animation:mc-fade .4s ease}
