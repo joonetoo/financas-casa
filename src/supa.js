@@ -31,5 +31,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   },
 });
 
-// Só este e-mail entra (o banco confere de novo quando as regras novas forem ligadas).
+// Só estes e-mails entram (o banco confere de novo: supabase-login-regras.sql e
+// supabase-regras-antonio.sql). O Antonio vê só a Minhas contas dele (src/perfil.js).
 export const EMAIL_DO_DONO = "joel.netomga@gmail.com";
+export const EMAIL_DO_ANTONIO = "av.cardoso123@gmail.com";

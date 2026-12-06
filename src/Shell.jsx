@@ -6,6 +6,7 @@ import Investimentos from "./invest/Investimentos.jsx";
 import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
 import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula } from "./tema.jsx";
 import { CremeStyles } from "./visual/Creme.jsx";
+import { chavePessoalDoAntonio } from "./perfil.js";
 
 // Qual linha de dados cada aba usa:
 //  - servidor de teste (npm run dev): SEMPRE uma cópia de teste;
@@ -23,6 +24,8 @@ export const CHAVE_CALC = import.meta.env.DEV
   ? import.meta.env.VITE_CALC_KEY || "financas-calc-teste"
   : BETA ? "financas-beta-calc" : "financas-calc-v1";
 export { CHAVE_CASA };
+// A Minhas contas do Antonio: linha só dele (o banco só deixa ele mexer nas "financas-pessoal-antonio*")
+export const CHAVE_PESSOAL_ANTONIO = chavePessoalDoAntonio({ dev: import.meta.env.DEV, beta: BETA });
 
 const ABAS = [
   ["casa", "Contas da casa", "Casa", Home],
@@ -43,8 +46,14 @@ function useLarga() {
   return larga;
 }
 
-export default function Shell() {
+// perfil: "joel" (tudo, como sempre) ou "antonio" (só a Minhas contas dele).
+// Vem do Porteiro (src/Entrar.jsx), a partir do e-mail de quem entrou.
+export default function Shell({ perfil }) {
   useTemaNoDocumento();
+  const ehAntonio = perfil === "antonio";
+  // o Antonio nem MONTA as abas do Joel: nada da Casa nem dos Investimentos é lido
+  const abas = ehAntonio ? ABAS.filter(([k]) => k === "pessoal") : ABAS;
+  const chavePessoal = ehAntonio ? CHAVE_PESSOAL_ANTONIO : CHAVE_PESSOAL;
   const larga = useLarga();
   const [config, setConfig] = useState(false);
   // a aba Investimentos avisa qual das duas abas de cima está aberta (e lembra no aparelho)
@@ -59,7 +68,7 @@ export default function Shell() {
   const [aba, setAba] = useState(() => {
     try {
       const a = localStorage.getItem(ABA_KEY);
-      return ABAS.some(([k]) => k === a) ? a : "pessoal";
+      return abas.some(([k]) => k === a) ? a : "pessoal";
     } catch (e) {
       return "pessoal";
     }
@@ -73,7 +82,7 @@ export default function Shell() {
   }, [aba]);
   // outras partes do app pedem pra trocar de aba / abrir configurações
   useEffect(() => {
-    const irPara = (e) => setAba(e.detail);
+    const irPara = (e) => { if (abas.some(([k]) => k === e.detail)) setAba(e.detail); };
     const abrirConfig = () => setConfig(true);
     window.addEventListener("oink-aba", irPara);
     window.addEventListener("oink-config", abrirConfig);
@@ -87,13 +96,16 @@ export default function Shell() {
   const [ladoRef, pilulaLado] = usePilula([aba, config, larga]);
   const [baixoRef, pilulaBaixo] = usePilula([aba, larga]);
   // de que lado a tela nova chega: da direita se a aba fica depois da anterior, da esquerda se fica antes
-  const ordem = ABAS.map(([k]) => k);
+  const ordem = abas.map(([k]) => k);
   const abaAntes = useRef(aba);
   const dir = useRef("");
   if (abaAntes.current !== aba) {
     dir.current = ordem.indexOf(aba) > ordem.indexOf(abaAntes.current) ? "dir" : "esq";
     abaAntes.current = aba;
   }
+
+  // só estes dois perfis existem; qualquer outra coisa não abre nada
+  if (perfil !== "joel" && !ehAntonio) return null;
 
   // As abas ficam TODAS montadas (só escondidas): cada uma continua com suas
   // proteções de salvamento rodando, e trocar de aba nunca recarrega nem
@@ -140,7 +152,7 @@ export default function Shell() {
           <nav className="sh-lado" aria-label="Abas" ref={ladoRef}>
             <div className="sh-pilula" data-pilula style={pilulaLado} />
             <div className="sh-lado-marca"><IconeOink size={40} /><span className="oink-logo">oink<i>.</i></span></div>
-            {ABAS.map(([k, nome, , Icone]) => (
+            {abas.map(([k, nome, , Icone]) => (
               <button key={k} className={aba === k && !config ? "on" : ""} data-on={aba === k && !config ? "1" : undefined} onClick={() => { setConfig(false); setAba(k); }}>
                 <Icone size={17} /> {nome}
               </button>
@@ -151,23 +163,26 @@ export default function Shell() {
 
         <div className="sh-conteudo">
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
-          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} /></div>
+          {!ehAntonio && <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} /></div>}
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
-            <MinhasContas chave={CHAVE_PESSOAL} ativo={aba === "pessoal"} larga={larga} />
+            <MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} />
           </div>
-          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
-            <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
-          </div>
+          {!ehAntonio && (
+            <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
+              <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
+            </div>
+          )}
           {!larga && <div style={{ height: 104 }} />}
         </div>
 
         {!larga && (
           <div className="sh-baixo">
-            <nav className="sh-baixo-abas" aria-label="Abas" ref={baixoRef}>
+            <nav className="sh-baixo-abas" aria-label="Abas" ref={baixoRef} style={{ gridTemplateColumns: `repeat(${abas.length},minmax(0,1fr))` }}>
               <div className="sh-pilula" data-pilula style={pilulaBaixo} />
-              {ABAS.map(([k, , curto, Icone]) => (
+              {abas.map(([k, nome, curto, Icone]) => (
                 <button key={k} className={aba === k ? "on" : ""} data-on={aba === k ? "1" : undefined} aria-current={aba === k ? "page" : undefined} onClick={() => setAba(k)}>
-                  <Icone size={18} strokeWidth={2.1} /> {curto}
+                  {/* com uma aba só (conta do Antonio) cabe o nome inteiro */}
+                  <Icone size={18} strokeWidth={2.1} /> {abas.length === 1 ? nome : curto}
                 </button>
               ))}
             </nav>
@@ -184,7 +199,10 @@ export default function Shell() {
       {/* por último na página: o visual novo vale por cima dos estilos de cada aba */}
       <CremeStyles />
       <AvisoDesfazerGeral />
-      {config && <Configuracoes chaveCasa={CHAVE_CASA} chavePessoal={CHAVE_PESSOAL} chaveInvest={CHAVE_INVEST} larga={larga} onFechar={() => setConfig(false)} />}
+      {config && (
+        <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
+          larga={larga} onFechar={() => setConfig(false)} />
+      )}
     </>
   );
 }
