@@ -58,6 +58,7 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 /* o botão principal de cada tela (o nome da classe é antigo: hoje é a pílula lima) */
 .mc-btn-rosa{height:48px;padding:0 22px;border:none;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   background:var(--o-lima);color:var(--o-lima-ink);font-size:15.5px;font-weight:900;white-space:nowrap;flex-shrink:0;transition:transform .14s ease-out}
+.mc-wrap .mc-btn-rosa,.mc-wrap .o-cta,.mc-wrap .iv-bt-p,.mc-wrap .cv-bt{color:var(--o-lima-ink)}
 .mc-link{border:none;background:none;color:var(--o-ink);font-size:15px;font-weight:900;padding:10px 4px}
 
 /* ---------------- topo: porquinho · mês · busca · configurações ---------------- */
