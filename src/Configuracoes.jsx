@@ -31,8 +31,10 @@ function baixar(nome, conteudo, tipo = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// chaveCasa/chaveInvest vazias (conta do Antonio): essas abas nem são lidas
 async function lerAbas(chaveCasa, chavePessoal, chaveInvest) {
-  const [casa, pessoal, invest] = await Promise.all([nuvem.get(chaveCasa), nuvem.get(chavePessoal), chaveInvest ? nuvem.get(chaveInvest) : { value: null }]);
+  const nada = { value: null };
+  const [casa, pessoal, invest] = await Promise.all([chaveCasa ? nuvem.get(chaveCasa) : nada, nuvem.get(chavePessoal), chaveInvest ? nuvem.get(chaveInvest) : nada]);
   if (casa.failed || pessoal.failed || invest.failed) throw new Error("sem conexão");
   return { casa: casa.value, pessoal: pessoal.value, invest: invest.value };
 }
@@ -209,6 +211,8 @@ function Seg({ opcoes, valor, onChange, rotulo }) {
 }
 
 export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, larga, onFechar }) {
+  // conta só com a Minhas contas (a do Antonio): sem Casa e sem Investimentos em lugar nenhum desta tela
+  const soPessoal = !chaveCasa && !chaveInvest;
   // sair deste aparelho: toca 2x pra confirmar (o primeiro toque só "arma" por 4s)
   const [sairArmado, setSairArmado] = useState(false);
   const [emailEntrada, setEmailEntrada] = useState("");
@@ -243,7 +247,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
   const ultimoBackup = (() => {
     try {
       const a = localStorage.getItem(`fc-backup:${chavePessoal}`);
-      const b = localStorage.getItem(`fc-last-backup-date:${chaveCasa}`);
+      const b = chaveCasa ? localStorage.getItem(`fc-last-backup-date:${chaveCasa}`) : null;
       const d = [a, b].filter(Boolean).sort().pop();
       if (!d) return "ainda não feito neste aparelho";
       return d === hojeTxt() ? "hoje" : d.split("-").reverse().join("/");
@@ -280,7 +284,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
     try {
       const abas = await lerAbas(chaveCasa, chavePessoal, chaveInvest);
       const arquivo = { app: "oink", versao: 1, criadoEm: new Date().toISOString(), abas: {
-        casa: { chave: chaveCasa, dados: abas.casa }, pessoal: { chave: chavePessoal, dados: abas.pessoal },
+        ...(chaveCasa ? { casa: { chave: chaveCasa, dados: abas.casa } } : {}), pessoal: { chave: chavePessoal, dados: abas.pessoal },
         ...(abas.invest ? { invest: { chave: chaveInvest, dados: abas.invest } } : {}) } };
       baixar(`oink-backup-${hojeTxt()}.json`, JSON.stringify(arquivo, null, 2));
       setMsg("Backup baixado. Guarde o arquivo num lugar seguro (Drive, e-mail…).");
@@ -315,6 +319,10 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
         setMsg("Esse arquivo não é um backup do Oink (use o arquivo de “Baixar backup de tudo”).");
         return;
       }
+      if (soPessoal && !j.abas.pessoal?.dados) {
+        setMsg("Esse backup não tem a Minhas contas, então não tem nada pra restaurar aqui.");
+        return;
+      }
       setRestaurar({ nome: f.name, dados: j });
     } catch (err) {
       setMsg("Não consegui ler esse arquivo.");
@@ -326,7 +334,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
     try {
       const a = restaurar.dados.abas;
       const trocas = [];
-      if (a.casa?.dados) trocas.push({ chave: chaveCasa, novo: a.casa.dados, nome: "Contas da casa" });
+      if (a.casa?.dados && chaveCasa) trocas.push({ chave: chaveCasa, novo: a.casa.dados, nome: "Contas da casa" });
       if (a.pessoal?.dados) trocas.push({ chave: chavePessoal, novo: a.pessoal.dados, nome: "Minhas contas" });
       // backups antigos não têm investimentos: aí a aba Investimentos fica como está
       if (a.invest?.dados && chaveInvest) trocas.push({ chave: chaveInvest, novo: a.invest.dados, nome: "Investimentos" });
@@ -379,7 +387,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
           <div>
             <div className="cf-sec">Seus dados</div>
             <div className="cf-caixa">
-              <Item icone={Download} tinta="ceu" titulo="Baixar backup de tudo" sub="Contas da casa, Minhas contas e Investimentos num arquivo só">
+              <Item icone={Download} tinta="ceu" titulo="Baixar backup de tudo" sub={soPessoal ? "Suas Minhas contas num arquivo só" : "Contas da casa, Minhas contas e Investimentos num arquivo só"}>
                 <button className="cf-bt-verde" disabled={ocupado} onClick={backupTudo}>Baixar</button>
               </Item>
               <Item icone={Table2} tinta="lilas" titulo="Exportar uma aba" sub="Escolha a aba e o formato (pra levar pra outro app ou planilha)" onClick={() => setExportando(true)} />
@@ -413,7 +421,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
 
             <div className="cf-sec">Começar do zero</div>
             <div className="cf-caixa">
-              <Item icone={Trash2} tinta="coral" titulo="Apagar os lançamentos de Minhas contas" sub="As categorias ficam. Guarda uma cópia antes e dá pra desfazer. (Pra aba da casa, use o botão no fim dela.)">
+              <Item icone={Trash2} tinta="coral" titulo="Apagar os lançamentos de Minhas contas" sub={soPessoal ? "As categorias ficam. Guarda uma cópia antes e dá pra desfazer." : "As categorias ficam. Guarda uma cópia antes e dá pra desfazer. (Pra aba da casa, use o botão no fim dela.)"}>
                 <button className={"cf-bt-perigo" + (zeroArmado ? " armado" : "")} disabled={ocupado} onClick={tocarZero}>{zeroTxt}</button>
               </Item>
             </div>
@@ -432,8 +440,8 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
             <div className="cf-opcoes">
               <button disabled={ocupado} onClick={() => exportar("pessoal", "csv")}>Minhas contas · planilha (Excel) <Download size={16} /></button>
               <button disabled={ocupado} onClick={() => exportar("pessoal", "json")}>Minhas contas · arquivo de dados <Download size={16} /></button>
-              <button disabled={ocupado} onClick={() => exportar("casa", "json")}>Contas da casa · arquivo de dados <Download size={16} /></button>
-              <button disabled={ocupado} onClick={() => exportar("invest", "json")}>Investimentos · arquivo de dados <Download size={16} /></button>
+              {chaveCasa && <button disabled={ocupado} onClick={() => exportar("casa", "json")}>Contas da casa · arquivo de dados <Download size={16} /></button>}
+              {chaveInvest && <button disabled={ocupado} onClick={() => exportar("invest", "json")}>Investimentos · arquivo de dados <Download size={16} /></button>}
             </div>
             <div className="cf-linha-bts"><button className="cf-b-sec" onClick={() => setExportando(false)}>Fechar</button></div>
           </div>
@@ -445,7 +453,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
           <div className="cf-modal" onClick={(e) => e.stopPropagation()} role="alertdialog" aria-label="Restaurar backup">
             <h2>Restaurar este backup?</h2>
             <p>O arquivo <b>{restaurar.nome}</b> foi feito em <b>{new Date(restaurar.dados.criadoEm).toLocaleString("pt-BR")}</b>.
-              Ele vai <b>trocar</b> {[restaurar.dados.abas.casa?.dados && "Contas da casa", restaurar.dados.abas.pessoal?.dados && "Minhas contas", restaurar.dados.abas.invest?.dados && "Investimentos"].filter(Boolean).join(" e ")} pelo que está no arquivo.</p>
+              Ele vai <b>trocar</b> {[chaveCasa && restaurar.dados.abas.casa?.dados && "Contas da casa", restaurar.dados.abas.pessoal?.dados && "Minhas contas", chaveInvest && restaurar.dados.abas.invest?.dados && "Investimentos"].filter(Boolean).join(" e ")} pelo que está no arquivo.</p>
             <p>O que existe hoje fica guardado numa cópia, e aparece um botão “Desfazer” logo depois.</p>
             <div className="cf-linha-bts">
               <button className="cf-b-sec" disabled={ocupado} onClick={() => setRestaurar(null)}>Cancelar</button>

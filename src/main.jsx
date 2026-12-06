@@ -7,7 +7,8 @@ import "./index.css";
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <Porteiro>
-      <Shell />
+      {/* key: trocar de conta no aparelho monta o app do zero, sem sobrar nada da conta anterior */}
+      {(perfil) => <Shell key={perfil} perfil={perfil} />}
     </Porteiro>
   </React.StrictMode>
 );

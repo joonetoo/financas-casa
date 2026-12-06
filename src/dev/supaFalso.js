@@ -16,6 +16,9 @@ import { montarSementes } from "./sementes.js";
 export const MARCA_NUVEM_FALSA = "NUVEM-FALSA-OINK-PREVIA";
 
 export const EMAIL_DO_DONO = "previa@oink.test";
+export const EMAIL_DO_ANTONIO = "antonio@oink.test";
+// pré-visualizar como o Antonio: VITE_PREVIA_PERFIL=antonio
+const EMAIL_DA_PREVIA = import.meta.env?.VITE_PREVIA_PERFIL === "antonio" ? EMAIL_DO_ANTONIO : EMAIL_DO_DONO;
 export const erroDoLinkNaChegada = null;
 
 const copia = (v) => JSON.parse(JSON.stringify(v));
@@ -124,7 +127,7 @@ function tabelaHistorico() {
   };
 }
 
-const sessao = { user: { id: "previa", email: EMAIL_DO_DONO } };
+const sessao = { user: { id: "previa", email: EMAIL_DA_PREVIA } };
 
 export const supabase = {
   auth: {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Mail, Lock, Hourglass, Ban } from "lucide-react";
-import { supabase, EMAIL_DO_DONO, erroDoLinkNaChegada } from "./supa.js";
+import { supabase, erroDoLinkNaChegada } from "./supa.js";
+import { perfilDoEmail, emailPodeEntrar } from "./perfil.js";
 import { TemaStyles, useTemaNoDocumento, lerPrefs, IconeOink } from "./tema.jsx";
 
 // Tela de entrada (login) — mockup aprovado em 2026-10-06.
@@ -51,8 +52,11 @@ export function Porteiro({ children }) {
 
   if (sessao === undefined) return <TelaEntrada estadoFixo="conferindo" />;
   if (!sessao) return <TelaEntrada />;
+  // quem entrou decide o que o app mostra; e-mail desconhecido não abre nada
+  const perfil = perfilDoEmail(sessao.user?.email);
+  if (!perfil) return <TelaEntrada estadoFixo="outro" />;
   if (boasVindas) return <TelaEntrada estadoFixo="pronto" />;
-  return children;
+  return typeof children === "function" ? children(perfil) : children;
 }
 
 export default function TelaEntrada({ estadoFixo }) {
@@ -88,7 +92,7 @@ export default function TelaEntrada({ estadoFixo }) {
     const e = norm(email);
     setAviso("");
     if (!e || !e.includes("@")) { setAviso("Digite seu e-mail."); return; }
-    if (e !== EMAIL_DO_DONO) { setEstado("outro"); return; }
+    if (!emailPodeEntrar(e)) { setEstado("outro"); return; }
     setOcupado(true);
     try {
       const volta = window.location.origin + window.location.pathname;
@@ -196,8 +200,11 @@ export default function TelaEntrada({ estadoFixo }) {
     corpo = (<>
       <div className="oe-erro" aria-hidden="true"><Ban size={32} strokeWidth={1.9} /></div>
       <div className="oe-t">E-mail não autorizado</div>
-      <div className="oe-d">O Oink é pessoal: só o e-mail cadastrado consegue entrar. Confira se digitou certo.</div>
-      <button className="oe-bt oe-p" onClick={() => setEstado("entrar")}>Tentar de novo</button>
+      <div className="oe-d">O Oink é pessoal: só os e-mails cadastrados conseguem entrar. Confira se digitou certo.</div>
+      {estadoFixo === "outro"
+        // já entrou com um e-mail que não é daqui: o único caminho é sair e entrar com o certo
+        ? <button className="oe-bt oe-p" onClick={() => supabase.auth.signOut({ scope: "local" })}>Sair e usar outro e-mail</button>
+        : <button className="oe-bt oe-p" onClick={() => setEstado("entrar")}>Tentar de novo</button>}
     </>);
   } else {
     corpo = (<>
