@@ -115,7 +115,10 @@ export default function Shell({ perfil }) {
       <TemaStyles />
       <style>{`
         .sh-beta{margin:8px auto 0;max-width:640px;text-align:center;font:900 11px 'Nunito',sans-serif;letter-spacing:.08em;color:#2A1C06;background:#F0C987;border-radius:8px;padding:3px 8px}
-        .sh-conteudo{min-height:100vh}
+        /* a tela que chega da direita (troca de aba) passa 26px da borda por meio segundo:
+           sem cortar, o celular afastava o zoom e a barra de baixo descia e voltava.
+           "clip" (e não "hidden") pra não virar caixa de rolagem nem estragar o que gruda no topo */
+        .sh-conteudo{min-height:100vh;overflow-x:clip}
         .sh-larga .sh-conteudo{margin-left:242px}
         /* Mac: barra lateral num card flutuante, sólido */
         .sh-lado{position:fixed;left:14px;top:14px;bottom:14px;width:212px;z-index:30;border-radius:30px;padding:20px 12px 14px;
