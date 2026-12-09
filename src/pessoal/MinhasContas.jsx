@@ -380,6 +380,36 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       : `mudou a categoria ${nova.nome}`;
     registrar(chave, { acao: "cat:mudou", resumo: `Você ${txt}`, antes: antiga ? [antiga] : [], depois: [nova] });
   };
+  // Arquivar (ou desarquivar) várias de uma vez: muda só o campo "arquivada" delas.
+  // Lançamentos não mudam. Vai pro cofre (dá pra "voltar como estava" no registro) e tem Desfazer de 10 s.
+  const arquivarVarias = (ids, arquivar) => {
+    const alvo = new Set(ids);
+    const antes = cats.filter((c) => alvo.has(c.id) && !!c.arquivada !== arquivar);
+    if (!antes.length) return;
+    const depois = antes.map((c) => ({ ...c, arquivada: arquivar }));
+    const porId = Object.fromEntries(depois.map((c) => [c.id, c]));
+    editar((d) => ({ ...d, categorias: d.categorias.map((c) => porId[c.id] || c) }));
+    const verbo = arquivar ? "arquivou" : "desarquivou";
+    const nomes = antes.map((c) => c.nome).join(", ");
+    const resumo = antes.length === 1 ? `Você ${verbo} a categoria ${nomes}` : `Você ${verbo} ${antes.length} categorias: ${nomes}`;
+    registrar(chave, { acao: "cat:mudou", resumo, antes, depois });
+    const n = antes.length;
+    mostrarToast(n === 1 ? `Categoria ${verbo.replace("ou", "ada")}` : `${n} categorias ${verbo.replace("ou", "adas")}`, () => {
+      const voltar = Object.fromEntries(antes.map((c) => [c.id, c]));
+      // volta só o campo "arquivada", sem desfazer outra mudança feita nesses 10 s
+      editar((d) => ({ ...d, categorias: d.categorias.map((c) => (voltar[c.id] ? { ...c, arquivada: voltar[c.id].arquivada } : c)) }));
+      registrar(chave, { acao: "cat:desfez", resumo: `Você desfez: ${resumo.replace(/^Você /, "")}`, antes: depois, depois: antes });
+    });
+  };
+  // Criar categoria na hora de lançar (2026-12-09): se já existe uma ativa do mesmo tipo com o mesmo nome
+  // (sem ligar pra acento/maiúscula), usa ela em vez de criar outra igual. Fica salva mesmo se o lançamento for cancelado.
+  const criarCategoriaNaHora = ({ nome, icone, cor, tipo }) => {
+    const igual = cats.find((c) => c.tipo === tipo && !c.arquivada && semAcento(c.nome) === semAcento(nome));
+    if (igual) return igual;
+    const nova = { id: uid(), tipo, nome: nome.trim(), icone, cor, arquivada: false };
+    salvarCategoria(null, nova);
+    return nova;
+  };
   const excluirCategoria = (cat) => {
     editar((d) => ({ ...d, categorias: d.categorias.filter((c) => c.id !== cat.id) }));
     registrar(chave, { acao: "cat:apagou", resumo: `Você apagou a categoria ${cat.nome}`, antes: [cat], depois: [] });
@@ -470,6 +500,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         setPainel(null);
       }}
       onNavegar={(outro) => setPainel({ modo: "editar", id: outro.id })}
+      onCriarCategoria={criarCategoriaNaHora}
       onPagar={() => alternarPago(editando)}
       onCopiar={() => copiar(editando)}
       onProxMes={() => moverProxMes(editando)}
@@ -970,7 +1001,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       )}
 
       {tela === "categorias" && (
-        <TelaCategorias cats={cats} lancs={lancs} onSalvar={salvarCategoria} onExcluir={excluirCategoria} onFechar={() => setTela(null)} />
+        <TelaCategorias cats={cats} lancs={lancs} onSalvar={salvarCategoria} onExcluir={excluirCategoria} onArquivarVarias={arquivarVarias} onFechar={() => setTela(null)} />
       )}
       {tela === "atividades" && (
         <TelaAtividades chave={chave} catPorId={catPorId} oculto={oculto} onVoltar={voltarComoEstava} onFechar={() => setTela(null)} />
@@ -1187,7 +1218,7 @@ function CalcValor({ inicial, onUsar, onFechar }) {
 
 function FormLancamento({
   modo, item, ymPadrao, cats, catPorId, lancs, larga, onFechar, onSalvarNovo, onSalvarEdicao,
-  onNavegar, onPagar, onCopiar, onProxMes, onExcluir,
+  onNavegar, onPagar, onCopiar, onProxMes, onExcluir, onCriarCategoria,
 }) {
   const dataPadrao = ymPadrao === ymHoje() ? hojeISO() : `${ymPadrao}-01`;
   const [f, setF] = useState(() => item ? {
@@ -1386,6 +1417,11 @@ function FormLancamento({
           cats={catsDoTipo}
           titulo={f.tipo === "receita" ? "Categoria da receita" : "Categoria da despesa"}
           onEscolher={(c) => { set("catId", c.id); setEscolhendoCat(false); }}
+          onCriar={onCriarCategoria ? (dados) => {
+            const c = onCriarCategoria({ ...dados, tipo: f.tipo });
+            set("catId", c.id);
+            setEscolhendoCat(false);
+          } : undefined}
           onFechar={() => setEscolhendoCat(false)}
         />
       )}
@@ -1396,8 +1432,9 @@ function FormLancamento({
 /* ------------------------------------------------------------------ */
 
 // `multi`: dá pra marcar várias (filtro); sem ele, um toque escolhe e fecha.
-function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhidas, onAplicar }) {
+function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhidas, onAplicar, onCriar }) {
   const [busca, setBusca] = useState("");
+  const [criando, setCriando] = useState(null); // null | { nome }
   const [marcadas, setMarcadas] = useState(() => new Set(escolhidas || []));
   // as que já estavam no filtro ficam no topo; o grupo não muda enquanto marca, pra lista não pular
   const [noTopo] = useState(() => new Set(escolhidas || []));
@@ -1444,6 +1481,17 @@ function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhid
       </div>
     );
   }
+  if (criando) {
+    return (
+      <div className="mc-modal-fundo" onClick={onFechar}>
+        <div className="mc-modal mc-modal-lista" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Nova categoria">
+          <NovaCategoriaRapida nomeInicial={criando.nome} onVoltar={() => setCriando(null)} onFechar={onFechar} onCriar={onCriar} />
+        </div>
+      </div>
+    );
+  }
+  const texto = busca.trim();
+  const temIgual = texto && cats.some((c) => tiraAcento(c.nome).trim() === tiraAcento(texto));
   return (
     <div className="mc-modal-fundo" onClick={onFechar}>
       <div className="mc-modal mc-modal-lista" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={titulo}>
@@ -1453,6 +1501,13 @@ function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhid
         </div>
         <label className="mc-busca"><Search size={16} /><input value={busca} placeholder="Buscar…" onChange={(e) => setBusca(e.target.value)} /></label>
         <div className="mc-cat-lista">
+          {onCriar && (!texto || !temIgual) && (
+            <button className="mc-cat-item mc-cat-nova" onClick={() => setCriando({ nome: texto })}>
+              <i className="mc-cat-mais" aria-hidden="true"><Plus size={20} strokeWidth={2.6} /></i>
+              <span>{texto ? <>Criar “{texto}”<small className="mc-fraco">nova categoria</small></> : "Nova categoria"}</span>
+              <ChevronRight size={16} strokeWidth={2.4} className="mc-fraco" />
+            </button>
+          )}
           {lista.map((c) => (
             <button key={c.id} className="mc-cat-item" onClick={() => onEscolher(c)}>
               <CatIcone cat={c} size={38} /><span>{c.nome}</span>
@@ -1463,6 +1518,59 @@ function EscolherCategoria({ cats, titulo, onEscolher, onFechar, multi, escolhid
         </div>
       </div>
     </div>
+  );
+}
+
+// Criar uma categoria sem sair do lançamento: mesmos campos da tela de Categorias.
+function NovaCategoriaRapida({ nomeInicial, onVoltar, onFechar, onCriar }) {
+  const [nome, setNome] = useState(nomeInicial || "");
+  const [icone, setIcone] = useState("etiqueta");
+  const [cor, setCor] = useState(CORES[3]);
+  const [indo, setIndo] = useState(false);
+  const foi = useRef(false); // trava na hora (o estado só muda no próximo desenho): dois toques rápidos criam uma só
+  const criar = () => {
+    if (!nome.trim() || foi.current) return;
+    foi.current = true;
+    setIndo(true);
+    onCriar({ nome: nome.trim(), icone, cor });
+  };
+  return (
+    <>
+      <div className="mc-form-topo">
+        <button className="mc-ib mc-ib-plano" aria-label="Voltar pra lista" onClick={onVoltar}><ChevronLeft size={18} /></button>
+        <div className="mc-form-tit" style={{ flexGrow: 1 }}>Nova categoria</div>
+        <button className="mc-ib mc-ib-plano" aria-label="Fechar" onClick={onFechar}><X size={18} /></button>
+      </div>
+      <div className="mc-cat-lista mc-cat-criar">
+        <div className="mc-cat-prev">
+          <CatIcone cat={{ icone, cor }} size={52} />
+          <label className="mc-campo" style={{ flexGrow: 1 }}>
+            <span className="mc-rot">Nome</span>
+            <input className="mc-inp" value={nome} autoFocus={!nomeInicial} placeholder="Ex.: Farmácia" onChange={(e) => setNome(e.target.value)} />
+          </label>
+        </div>
+        <div className="mc-campo">
+          <span className="mc-rot">Desenho</span>
+          <div className="mc-grade-ic">
+            {Object.keys(ICONES).map((k) => (
+              <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
+                <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mc-campo">
+          <span className="mc-rot">Cor</span>
+          <div className="mc-grade-cor">
+            {CORES.map((c) => (
+              <button key={c} className={cor === c ? "on" : ""} style={{ background: c }} aria-label={`Cor ${c}`} onClick={() => setCor(c)} />
+            ))}
+          </div>
+        </div>
+        <p className="mc-cat-criar-nota">Fica nas suas categorias. Depois dá pra mudar ou arquivar em Categorias.</p>
+      </div>
+      <button className="mc-btn-p" disabled={!nome.trim() || indo} onClick={criar}><Check size={18} /> Criar e usar</button>
+    </>
   );
 }
 
@@ -1485,10 +1593,13 @@ function Dialogo({ icone, titulo, texto, botoes, onFechar, perigo }) {
 /* Categorias                                                          */
 /* ------------------------------------------------------------------ */
 
-function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onFechar }) {
+function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onArquivarVarias, onFechar }) {
   const [tipo, setTipo] = useState("despesa");
   const [editando, setEditando] = useState(null); // categoria | {nova:true}
   const [verArq, setVerArq] = useState(false);
+  // Selecionar (pedido de 2026-12-09): marca várias e arquiva (ou desarquiva) de uma vez.
+  // Só um grupo por vez: marcar uma arquivada limpa as ativas marcadas, e vice-versa.
+  const [sel, setSel] = useState(null); // null = fora do modo | { grupo: "ativas"|"arq", ids: Set }
   const usos = useMemo(() => {
     const u = {};
     for (const l of lancs) u[l.catId] = (u[l.catId] || 0) + 1;
@@ -1497,40 +1608,85 @@ function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onFechar }) {
   const doTipo = cats.filter((c) => c.tipo === tipo).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const ativas = doTipo.filter((c) => !c.arquivada);
   const arq = doTipo.filter((c) => c.arquivada);
+  const marcar = (c) => setSel((o) => {
+    const grupo = c.arquivada ? "arq" : "ativas";
+    const ids = new Set(o && o.grupo === grupo ? o.ids : []);
+    if (ids.has(c.id)) ids.delete(c.id); else ids.add(c.id);
+    return { grupo, ids };
+  });
+  const trocarTipo = (t) => { setTipo(t); if (sel) setSel({ grupo: "ativas", ids: new Set() }); };
+  const n = sel ? sel.ids.size : 0;
+  const doGrupo = sel?.grupo === "arq" ? arq : ativas;
+  const todasMarcadas = n > 0 && doGrupo.every((c) => sel.ids.has(c.id));
+  const aplicar = () => {
+    if (!n) return;
+    onArquivarVarias([...sel.ids], sel.grupo === "ativas");
+    setSel(null);
+  };
+  const usosTxt = (c) => { const u = usos[c.id] || 0; return u === 0 ? "sem uso" : `${u} lanç.`; };
+  const linha = (c) => {
+    if (!sel) {
+      return (
+        <button key={c.id} className={"mc-cat-linha" + (c.arquivada ? " arq" : "")} onClick={() => setEditando(c)}>
+          <CatIcone cat={c} size={38} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
+        </button>
+      );
+    }
+    const on = sel.ids.has(c.id);
+    return (
+      <button key={c.id} className={"mc-cat-linha mc-cat-sel" + (on ? " on" : "") + (c.arquivada ? " arq" : "")} aria-pressed={on} onClick={() => marcar(c)}>
+        <i className="mc-cat-marca" aria-hidden="true">{on && <Check size={16} strokeWidth={3.2} />}</i>
+        <CatIcone cat={c} size={38} /><span>{c.nome}</span><small className="mc-fraco">{usosTxt(c)}</small>
+      </button>
+    );
+  };
   return (
     <div className="mc-tela">
       <div className="mc-tela-in">
         <div className="mc-tela-topo">
           <button className="mc-ib" aria-label="Voltar" onClick={onFechar}><ChevronLeft size={20} /></button>
-          <div className="mc-form-tit">Categorias</div>
-          <button className="mc-btn-p mc-btn-peq" onClick={() => setEditando({ nova: true })}><Plus size={16} /> Nova</button>
+          <div className="mc-form-tit">{sel ? "Selecionar" : "Categorias"}</div>
+          {sel ? (
+            <button className="mc-btn-tinta mc-btn-peq" onClick={() => setSel(null)}><X size={16} /> Cancelar</button>
+          ) : (
+            <>
+              <button className="mc-btn-s mc-btn-peq mc-btn-branco" onClick={() => setSel({ grupo: "ativas", ids: new Set() })}><CheckSquare size={16} /> Selecionar</button>
+              <button className="mc-ib mc-ib-lima" aria-label="Nova categoria" onClick={() => setEditando({ nova: true })}><Plus size={20} strokeWidth={2.6} /></button>
+            </>
+          )}
         </div>
         <div className="mc-seg">
-          <button className={tipo === "despesa" ? "on" : ""} onClick={() => setTipo("despesa")}>Despesas · {cats.filter((c) => c.tipo === "despesa" && !c.arquivada).length}</button>
-          <button className={tipo === "receita" ? "on" : ""} onClick={() => setTipo("receita")}>Receitas · {cats.filter((c) => c.tipo === "receita" && !c.arquivada).length}</button>
+          <button className={tipo === "despesa" ? "on" : ""} onClick={() => trocarTipo("despesa")}>Despesas · {cats.filter((c) => c.tipo === "despesa" && !c.arquivada).length}</button>
+          <button className={tipo === "receita" ? "on" : ""} onClick={() => trocarTipo("receita")}>Receitas · {cats.filter((c) => c.tipo === "receita" && !c.arquivada).length}</button>
         </div>
-        <div className="mc-cat-card">
-          {ativas.map((c) => (
-            <button key={c.id} className="mc-cat-linha" onClick={() => setEditando(c)}>
-              <CatIcone cat={c} size={38} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
-            </button>
-          ))}
-        </div>
+        <div className="mc-cat-card">{ativas.map(linha)}</div>
         {arq.length > 0 && (
           <>
             <button className="mc-arq-bt" onClick={() => setVerArq((x) => !x)}>
               <Archive size={16} /> Arquivadas ({arq.length}) <ChevronDown size={16} style={{ transform: verArq ? "rotate(180deg)" : "" }} />
             </button>
-            {verArq && (
-              <div className="mc-cat-card">
-                {arq.map((c) => (
-                  <button key={c.id} className="mc-cat-linha arq" onClick={() => setEditando(c)}>
-                    <CatIcone cat={c} size={38} /><span>{c.nome}</span><Pencil size={16} className="mc-fraco" />
-                  </button>
-                ))}
-              </div>
-            )}
+            {verArq && <div className="mc-cat-card">{arq.map(linha)}</div>}
           </>
+        )}
+        {sel && (
+          <div className="mc-cat-selbar">
+            <p className="mc-fraco mc-peq">
+              {sel.grupo === "arq"
+                ? "Voltam pras opções ao lançar."
+                : "Somem das opções ao lançar. Os lançamentos antigos continuam com elas, e dá pra desarquivar."}
+            </p>
+            <div className="mc-cat-selbar-linha">
+              <div className="mc-cat-selbar-conta">
+                <span>{n === 1 ? "1 marcada" : `${n} marcadas`}</span>
+                <button onClick={() => setSel((o) => ({ grupo: o.grupo, ids: todasMarcadas ? new Set() : new Set(doGrupo.map((c) => c.id)) }))}>
+                  {todasMarcadas ? "Nenhuma" : "Todas"}
+                </button>
+              </div>
+              <button className="mc-btn-tinta" disabled={!n} onClick={aplicar}>
+                {sel.grupo === "arq" ? <><ArchiveRestore size={18} /> Desarquivar{n ? ` ${n}` : ""}</> : <><Archive size={18} /> Arquivar{n ? ` ${n}` : ""}</>}
+              </button>
+            </div>
+          </div>
         )}
       </div>
       {editando && (

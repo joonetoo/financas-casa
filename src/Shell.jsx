@@ -7,6 +7,7 @@ import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
 import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula } from "./tema.jsx";
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
+import Novidades, { novidadesPendentes } from "./Novidades.jsx";
 
 // Qual linha de dados cada aba usa:
 //  - servidor de teste (npm run dev): SEMPRE uma cópia de teste;
@@ -90,6 +91,14 @@ export default function Shell({ perfil }) {
       window.removeEventListener("oink-aba", irPara);
       window.removeEventListener("oink-config", abrirConfig);
     };
+  }, []);
+
+  // novidades da versão: aparece uma vez por aparelho; Configurações → Novidades abre de novo
+  const [verNovidades, setVerNovidades] = useState(() => (perfil === "joel" || ehAntonio) && novidadesPendentes());
+  useEffect(() => {
+    const abrir = () => setVerNovidades(true);
+    window.addEventListener("oink-novidades", abrir);
+    return () => window.removeEventListener("oink-novidades", abrir);
   }, []);
 
   const novo = () => window.dispatchEvent(new Event("oink-novo"));
@@ -206,6 +215,7 @@ export default function Shell({ perfil }) {
         <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
           larga={larga} onFechar={() => setConfig(false)} />
       )}
+      {verNovidades && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
     </>
   );
 }

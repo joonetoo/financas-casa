@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2, Sparkles } from "lucide-react";
 import { nuvem, registrar } from "./pessoal/nuvem.js";
 import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
 import { supabase } from "./supa.js";
@@ -414,6 +414,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
 
             <div className="cf-sec">Este aparelho</div>
             <div className="cf-caixa">
+              <Item icone={Sparkles} tinta="manteiga" titulo="Novidades" sub="O que mudou na última versão" onClick={() => window.dispatchEvent(new Event("oink-novidades"))} />
               <Item icone={LogOut} tinta="menta" titulo="Sair deste aparelho" sub={emailEntrada ? `Entrou como ${emailEntrada} · pra voltar, é só pedir o link de novo` : "Pra voltar, é só pedir o link de novo"}>
                 <button className={"cf-bt-perigo" + (sairArmado ? " armado" : "")} onClick={tocarSair}>{sairArmado ? "Toque de novo pra sair" : "Sair"}</button>
               </Item>

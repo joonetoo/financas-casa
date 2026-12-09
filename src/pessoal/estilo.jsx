@@ -413,6 +413,36 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-cat-linha{width:100%;display:flex;align-items:center;gap:12px;background:none;border:none;border-radius:16px;padding:0;min-height:56px;font-size:15px;font-weight:800;text-align:left}
 .mc-cat-linha span:not(.mc-ic){flex-grow:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mc-cat-linha.arq{opacity:.6}
+/* criar categoria na hora de lançar (2026-12-09) */
+.mc-cat-nova span{display:flex;flex-direction:column;gap:1px;font-weight:900}
+.mc-cat-nova small{font-size:12.5px;font-weight:700}
+.mc-cat-mais{width:38px;height:38px;border-radius:14px;background:var(--o-lima);color:var(--o-lima-ink);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.mc-cat-criar{gap:14px;padding-top:2px;padding-bottom:4px}
+.mc-cat-criar-nota{margin:0;padding:10px 14px;border-radius:18px;background:var(--o-bg);color:var(--o-soft);font-size:12.5px;font-weight:700;line-height:1.4}
+.mc-modal-lista > .mc-btn-p{flex-shrink:0;width:100%}
+/* Categorias · Selecionar (2026-12-09): marcar várias e arquivar/desarquivar de uma vez */
+.mc-tela-topo:has(.mc-ib-lima){gap:8px}
+.mc-tela-topo .mc-form-tit{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-ib-lima{background:var(--o-lima);color:var(--o-lima-ink)}
+.mc-btn-branco{background:var(--o-branco)}
+.mc-btn-tinta{height:48px;padding:0 18px;border:none;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--o-ink);color:var(--o-bg)!important;font-size:15px;font-weight:900;white-space:nowrap;flex-shrink:0;transition:transform .14s ease-out}
+.mc-btn-tinta:active{transform:scale(.97)}
+.mc-btn-tinta:disabled{opacity:.4}
+.mc-btn-tinta.mc-btn-peq{height:44px;font-size:14px;padding:0 16px}
+.mc-cat-sel{width:calc(100% + 12px);margin:0 -6px;padding:0 6px;transition:background .2s ease}
+.mc-cat-sel .mc-cat-marca{margin-left:0}
+.mc-cat-sel.on{background:color-mix(in srgb, var(--o-lima) 30%, transparent)}
+.mc-cat-sel.on .mc-cat-marca{background:var(--o-lima);box-shadow:none;color:var(--o-lima-ink)}
+.mc-cat-sel.arq{opacity:1}
+.mc-cat-sel small{font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.mc-cat-selbar{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom));margin-top:4px;padding:8px;border-radius:30px;background:var(--o-branco);
+  box-shadow:var(--o-sombra-flut);display:flex;flex-direction:column;gap:4px}
+.mc-cat-selbar p{margin:0;padding:2px 12px 4px;line-height:1.35}
+.mc-cat-selbar-linha{display:flex;align-items:center;gap:8px}
+.mc-cat-selbar-conta{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px;border-radius:24px;background:var(--o-bg)}
+.mc-cat-selbar-conta span{padding:0 10px;font-size:14px;font-weight:900;white-space:nowrap}
+.mc-cat-selbar-conta button{height:40px;padding:0 14px;border:none;border-radius:20px;background:var(--o-sf);color:var(--o-ink);font-size:13px;font-weight:800}
 .mc-arq-bt{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;border-radius:24px;border:none;background:var(--o-branco);color:var(--o-soft);font-size:14px;font-weight:800}
 .mc-arq-bt svg:last-child{transition:transform .3s var(--o-chega)}
 .mc-cat-prev{display:flex;align-items:flex-end;gap:12px}
