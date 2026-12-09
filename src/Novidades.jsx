@@ -54,9 +54,9 @@ export default function Novidades({ perfil, onFechar }) {
         .nv-topo h2{margin:2px 0 0;font-size:23px;font-weight:900;letter-spacing:-.02em;line-height:1.1}
         .nv-lista{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
         .nv-lista li{display:flex;gap:12px;align-items:flex-start}
-        .nv-ic{width:40px;height:40px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+        .nv-lista .nv-ic{width:40px;height:40px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
           background:color-mix(in srgb, var(--c) 20%, var(--o-sf));color:color-mix(in srgb, var(--c) 70%, var(--o-ink))}
-        html[data-tema="escuro"] .nv-ic{background:color-mix(in srgb, var(--c) 26%, var(--o-sf));color:color-mix(in srgb, var(--c) 55%, #fff)}
+        html[data-tema="escuro"] .nv-lista .nv-ic{background:color-mix(in srgb, var(--c) 26%, var(--o-sf));color:color-mix(in srgb, var(--c) 55%, #fff)}
         .nv-lista b{display:block;font-size:15px;font-weight:900;margin:2px 0 2px}
         .nv-lista span{display:block;font-size:13px;font-weight:700;color:var(--o-soft);line-height:1.35}
         .nv-ok{height:54px;border:none;border-radius:999px;background:var(--o-lima);color:var(--o-lima-ink);font:900 16px 'Nunito',sans-serif;cursor:pointer;
