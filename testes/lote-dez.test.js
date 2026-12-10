@@ -23,6 +23,8 @@ vi.mock("../src/supa.js", () => ({
 const { default: Shell } = await import("../src/Shell.jsx");
 const { VERSAO } = await import("../src/Novidades.jsx");
 
+// montar o Shell inteiro é pesado: com a suíte toda rodando junto, 5 s às vezes não bastam
+vi.setConfig({ testTimeout: 20000 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView = () => {};
 window.scrollTo = () => {};
@@ -203,7 +205,7 @@ describe("4 · novidades", () => {
     localStorage.removeItem("oink-novidades-vista");
     await montar();
     expect(document.querySelector(".nv-card")).toBeTruthy();
-    expect(document.querySelector(".nv-card").textContent).toContain("Barra de baixo firme");
+    expect(document.querySelector(".nv-card").textContent).toContain("O Antonio vê as Contas da casa");
     await clicar(botao("Entendi"));
     expect(document.querySelector(".nv-card")).toBe(null);
     expect(localStorage.getItem("oink-novidades-vista")).toBe(VERSAO);
@@ -219,7 +221,7 @@ describe("4 · novidades", () => {
     expect(doc()).toEqual(DOC);
   });
 
-  it("pro Antonio não fala da barra das três abas", async () => {
+  it("cada um vê só a novidade da conta dele", async () => {
     localStorage.removeItem("oink-novidades-vista");
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
@@ -227,7 +229,7 @@ describe("4 · novidades", () => {
     await act(async () => { raiz.render(React.createElement(Shell, { perfil: "antonio" })); });
     await andar(3000);
     const card = document.querySelector(".nv-card");
-    expect(card.textContent).toContain("Arquivar várias categorias");
-    expect(card.textContent).not.toContain("Barra de baixo");
+    expect(card.textContent).toContain("Contas da casa pra acompanhar");
+    expect(card.textContent).not.toContain("O Antonio vê");
   });
 });

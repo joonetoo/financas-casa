@@ -47,13 +47,14 @@ function useLarga() {
   return larga;
 }
 
-// perfil: "joel" (tudo, como sempre) ou "antonio" (só a Minhas contas dele).
+// perfil: "joel" (tudo, como sempre) ou "antonio" (a Minhas contas dele + a Casa só pra ver).
 // Vem do Porteiro (src/Entrar.jsx), a partir do e-mail de quem entrou.
 export default function Shell({ perfil }) {
   useTemaNoDocumento();
   const ehAntonio = perfil === "antonio";
-  // o Antonio nem MONTA as abas do Joel: nada da Casa nem dos Investimentos é lido
-  const abas = ehAntonio ? ABAS.filter(([k]) => k === "pessoal") : ABAS;
+  // o Antonio vê a Casa só pra acompanhar (desde 2026-12-10) e a Minhas contas dele;
+  // os Investimentos do Joel nem são montados pra ele
+  const abas = ehAntonio ? ABAS.filter(([k]) => k !== "invest") : ABAS;
   const chavePessoal = ehAntonio ? CHAVE_PESSOAL_ANTONIO : CHAVE_PESSOAL;
   const larga = useLarga();
   const [config, setConfig] = useState(false);
@@ -175,7 +176,7 @@ export default function Shell({ perfil }) {
 
         <div className="sh-conteudo">
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
-          {!ehAntonio && <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} /></div>}
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} /></div>
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
             <MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} />
           </div>
@@ -198,8 +199,8 @@ export default function Shell({ perfil }) {
                 </button>
               ))}
             </nav>
-            {/* o botão redondo é sempre "+" (na casa abre Lançar, como no Mac); só na calculadora, que não tem o que lançar, ele vira Configurações */}
-            {aba === "invest" && secaoInvest === "calc" ? (
+            {/* o botão redondo é sempre "+" (na casa abre Lançar, como no Mac); onde não há o que lançar (calculadora, Casa do Antonio) ele vira Configurações */}
+            {(aba === "invest" && secaoInvest === "calc") || (aba === "casa" && ehAntonio) ? (
               <button className="sh-cfg" aria-label="Configurações" onClick={() => setConfig(true)}><Settings size={24} /></button>
             ) : (
               <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : aba === "casa" ? "Lançar na casa" : "Novo lançamento"} onClick={novo}><Plus size={28} strokeWidth={2.6} /></button>

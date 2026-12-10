@@ -31,6 +31,7 @@ import {
   CalendarPlus,
   Pencil,
   Settings,
+  Lock,
 } from "lucide-react";
 import { supabase } from "./supa.js";
 
@@ -750,7 +751,24 @@ function AnoSwitcher({
 /* App principal                                                       */
 /* ------------------------------------------------------------------ */
 
-export default function FinancasCasa({ ativo = true }) {
+// Só pra ver (conta do Antonio, pedido de 2026-12-10): mostra a Casa sem nada que
+// mude dado. Quem tranca de verdade é o banco (supabase-casa-leitura-antonio.sql:
+// ele só consegue LER "financas-casa-data-v3"); aqui, além de esconder os botões,
+// o app nunca grava, nunca faz backup/foto no cofre e nunca cria semente.
+function LinhaVer({ nome, valor, mask, icone }) {
+  return (
+    <div className="fc-row fc-ledger-row fc-row-ver">
+      <span className="fc-ver-nome">{icone}{nome}</span>
+      <span className="fc-row-right">
+        <span className="fc-ver-valor fc-tabular">{mask ? "••••••" : fmt(valor)}</span>
+      </span>
+    </div>
+  );
+}
+
+export default function FinancasCasa({ ativo = true, soLeitura = false }) {
+  const soLeituraRef = useRef(soLeitura);
+  soLeituraRef.current = soLeitura;
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -958,7 +976,12 @@ export default function FinancasCasa({ ativo = true }) {
         finalData = lido;
         lastSyncedRef.current = res.updatedAt || null;
         fromServerRef.current = true; // carregar não é editar: não grava nada
-        backupIfNeeded(finalData);
+        if (!soLeituraRef.current) backupIfNeeded(finalData); // só pra ver: nada de backup nem foto
+      } else if (soLeituraRef.current) {
+        // só pra ver e a linha não veio (o banco ainda não liberou, ou não existe):
+        // mostra o aviso e NUNCA cria semente nem lê a linha antiga
+        setLoadError("fechada");
+        return;
       } else {
         const legacy = await storage.get(STORAGE_KEY_LEGACY);
         if (!alive) return;
@@ -1017,6 +1040,7 @@ export default function FinancasCasa({ ativo = true }) {
     }
     clearTimeout(retryTimerRef.current);
     retryTimerRef.current = null;
+    if (soLeituraRef.current) { dirtyRef.current = false; return; } // só pra ver: nunca grava
     if (!dirtyRef.current) return; // nada editado aqui: não grava nada
     savingRef.current = true;
     dirtyRef.current = false; // edições durante a gravação marcam de novo
@@ -1170,6 +1194,7 @@ export default function FinancasCasa({ ativo = true }) {
     // só salva depois de uma leitura bem-sucedida (loaded) — nunca a partir
     // de um estado carregado após falha, pra não sobrescrever dados reais.
     if (!loaded || !data) return;
+    if (soLeituraRef.current) { fromServerRef.current = false; return; } // só pra ver: nada vira edição
     if (fromServerRef.current) {
       // veio da nuvem (carregar/atualizar): não é edição, não grava
       fromServerRef.current = false;
@@ -1292,7 +1317,7 @@ export default function FinancasCasa({ ativo = true }) {
   // Descrição). Só escuta com a aba Casa na tela e um mês aberto; não grava nada.
   const irLancarRef = useRef(irLancar);
   irLancarRef.current = irLancar;
-  const podeLancar = ativo && loaded && !loadError && !!month;
+  const podeLancar = ativo && loaded && !loadError && !!month && !soLeitura;
   useEffect(() => {
     if (!podeLancar) return undefined;
     const aoPedirNovo = () => irLancarRef.current();
@@ -1304,7 +1329,12 @@ export default function FinancasCasa({ ativo = true }) {
     return (
       <div className="fc-wrap">
         <FcStyles />
-        {loadError === "formato" ? (
+        {loadError === "fechada" ? (
+          <SemInternet
+            titulo="As contas da casa ainda não abriram pra você"
+            sub="Nada foi mudado. Avise o Joel."
+          />
+        ) : loadError === "formato" ? (
           <SemInternet
             titulo="Os dados chegaram num formato que o app não reconhece"
             sub="Nada foi mudado. Fale com o Claude antes de mexer."
@@ -1321,6 +1351,15 @@ export default function FinancasCasa({ ativo = true }) {
       <div className="fc-wrap fc-loading">
         <FcStyles />
         <Carregando texto="Abrindo suas contas…" />
+      </div>
+    );
+  }
+
+  if (!month && soLeitura) {
+    return (
+      <div className="fc-wrap">
+        <FcStyles />
+        <div className="fc-empty-year"><p>O ano {activeAno.label} ainda não tem nenhum mês.</p></div>
       </div>
     );
   }
@@ -1762,9 +1801,11 @@ export default function FinancasCasa({ ativo = true }) {
             >
               <Settings size={18} />
             </button>
-            <button className="o-cta fc-lancar" onClick={irLancar}>
-              <Plus size={18} strokeWidth={2.6} /> Lançar
-            </button>
+            {!soLeitura && (
+              <button className="o-cta fc-lancar" onClick={irLancar}>
+                <Plus size={18} strokeWidth={2.6} /> Lançar
+              </button>
+            )}
           </div>
         </div>
 
@@ -1785,7 +1826,7 @@ export default function FinancasCasa({ ativo = true }) {
             onClick={() => setActiveTab("lancamentos")}
           >
             <span className="fc-tab-long">Lançamentos</span>
-            <span className="fc-tab-short">Lançar</span>
+            <span className="fc-tab-short">{soLeitura ? "Lançados" : "Lançar"}</span>
           </TabButton>
           <TabButton
             innerRef={tabSlider.registerItem("fixas")}
@@ -1830,7 +1871,7 @@ export default function FinancasCasa({ ativo = true }) {
             <ChevronRight size={19} />
           </button>
           </div>
-          {(() => {
+          {!soLeitura && (() => {
             const prox = proximoMes();
             const nome = prox ? prox.nome + (String(prox.anoLabel) !== String(activeAno.label) ? " " + prox.anoLabel : "") : "o próximo mês";
             return (
@@ -1887,13 +1928,13 @@ export default function FinancasCasa({ ativo = true }) {
                           <span>{m.label}</span>
                           <small>{ehHoje(m) ? "hoje · " : ""}{qtdLanc(m)} {qtdLanc(m) === 1 ? "lançamento" : "lançamentos"}</small>
                         </button>
-                        <button className="fc-mes-lixo" title={`Apagar ${m.label}`} aria-label={`Apagar ${m.label}`} onClick={() => setConfirmDeleteMonthId(m.id)}>
+                        {!soLeitura && <button className="fc-mes-lixo" title={`Apagar ${m.label}`} aria-label={`Apagar ${m.label}`} onClick={() => setConfirmDeleteMonthId(m.id)}>
                           <Trash2 size={16} />
-                        </button>
+                        </button>}
                       </div>
                     )
                   )}
-                  {addingMonth ? (
+                  {soLeitura ? null : addingMonth ? (
                     <span className="fc-add-month-form fc-mes-form">
                       <input
                         autoFocus
@@ -1925,9 +1966,15 @@ export default function FinancasCasa({ ativo = true }) {
 
       <div className="fc-quadro">
       <main className="fc-main">
+        {soLeitura && (
+          <div className="fc-so-ver" role="note">
+            <span className="fc-so-ver-ico"><Lock size={16} strokeWidth={2.2} /></span>
+            <span><b>Só pra acompanhar.</b> Quem lança e muda é o Joel.</span>
+          </div>
+        )}
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
-            <section className="fc-hero o-heroi">
+            {!soLeitura && <section className="fc-hero o-heroi">
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">
                   <span className="fc-hero-eyebrow">Total de {month.label}</span>
@@ -1973,7 +2020,7 @@ export default function FinancasCasa({ ativo = true }) {
                   <span className="fc-hero-chip-value fc-tabular">{money(joelCalculado)}</span>
                 </div>
               </div>
-            </section>
+            </section>}
             <section className="fc-orc" aria-label="Orçamentos do mês">
               <div className="fc-orc-topo">
                 <h2>Orçamentos do mês</h2>
@@ -2037,7 +2084,7 @@ export default function FinancasCasa({ ativo = true }) {
                     </button>
                   );
                 })}
-              {semOrcamento > 0 && (
+              {semOrcamento > 0 && !soLeitura && (
                 <button className="fc-env-empty" onClick={() => setActiveTab("fixas")}>
                   {semOrcamento === 1
                     ? "1 categoria sem orçamento definido"
@@ -2123,7 +2170,7 @@ export default function FinancasCasa({ ativo = true }) {
             </div>
             <div className="fc-lanc-main">
 
-            <div className="fc-add-row">
+            {!soLeitura && <div className="fc-add-row">
               <input
                 ref={lancDescRef}
                 className="fc-input fc-input-grow"
@@ -2141,9 +2188,9 @@ export default function FinancasCasa({ ativo = true }) {
               <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
                 <Plus size={22} strokeWidth={2.4} />
               </button>
-            </div>
+            </div>}
 
-            {(() => {
+            {!soLeitura && (() => {
               const catDef = CATS.find((c) => c.key === activeCat);
               if (!catDef?.catalog) return null;
               const jaLancados = new Set((month.lancamentos[activeCat] || []).map((l) => l.desc));
@@ -2188,7 +2235,7 @@ export default function FinancasCasa({ ativo = true }) {
               {(month.lancamentos[activeCat] || []).length === 0 && (
                 <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>
               )}
-              {(month.lancamentos[activeCat] || []).map((item) => (
+              {(month.lancamentos[activeCat] || []).map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.desc} valor={item.valor} mask={hideValues} /> : (
                 <div className="fc-row fc-ledger-row" key={item.id}>
                   <input
                     className="fc-input fc-input-plain"
@@ -2230,16 +2277,16 @@ export default function FinancasCasa({ ativo = true }) {
             <div className="fc-fixas-card">
               <div className="fc-section-title">
                 <h2>Contas da casa</h2>
-                <button className="fc-icon-btn fc-mais" aria-label="Nova conta" onClick={addContasCasaItem}>
+                {!soLeitura && <button className="fc-icon-btn fc-mais" aria-label="Nova conta" onClick={addContasCasaItem}>
                   <Plus size={18} strokeWidth={2.4} />
-                </button>
+                </button>}
               </div>
-              <p className="fc-hint">
+              {soLeitura ? <p className="fc-hint">As contas fixas da casa neste mês.</p> : <p className="fc-hint">
                 Esse é o catálogo das contas fixas. Para marcar o que já foi pago, use a aba
                 Lançamentos → Contas da casa.
-              </p>
+              </p>}
               <div className="fc-ledger">
-                {month.contasCasaItems.map((item) => (
+                {month.contasCasaItems.map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.name} valor={item.valor} mask={hideValues} /> : (
                   <div className="fc-row fc-ledger-row" key={item.id}>
                     <input
                       className="fc-input fc-input-plain"
@@ -2272,16 +2319,16 @@ export default function FinancasCasa({ ativo = true }) {
             <div className="fc-fixas-card">
               <div className="fc-section-title">
                 <h2>Serviços &amp; assinaturas</h2>
-                <button className="fc-icon-btn fc-mais" aria-label="Nova assinatura" onClick={addServicoItem}>
+                {!soLeitura && <button className="fc-icon-btn fc-mais" aria-label="Nova assinatura" onClick={addServicoItem}>
                   <Plus size={18} strokeWidth={2.4} />
-                </button>
+                </button>}
               </div>
-              <p className="fc-hint">
+              {soLeitura ? <p className="fc-hint">O que cai todo mês no cartão.</p> : <p className="fc-hint">
                 Esse é o catálogo de assinaturas. Para marcar o que já caiu no cartão, use a aba
                 Lançamentos → Serviços.
-              </p>
+              </p>}
               <div className="fc-ledger">
-                {month.servicosItems.map((item) => (
+                {month.servicosItems.map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.name} valor={item.valor} mask={hideValues} /> : (
                   <div className="fc-row fc-ledger-row" key={item.id}>
                     <input
                       className="fc-input fc-input-plain"
@@ -2317,12 +2364,15 @@ export default function FinancasCasa({ ativo = true }) {
               <h2>Orçamentos do mês <small>(Mercado, Feira, Combustível...)</small></h2>
             </div>
             <div className="fc-fixas-card">
-              <p className="fc-hint">
+              {soLeitura ? <p className="fc-hint">Quanto o Joel reservou pra cada categoria neste mês.</p> : <p className="fc-hint">
                 Reserve aqui quanto pretende gastar em cada categoria variável. Esse valor aparece
                 automaticamente em Lançamentos, junto com o que já foi gasto.
-              </p>
+              </p>}
               <div className="fc-ledger">
-                {VAR_CATS.filter((c) => !c.catalog && visivel(c)).map((c) => (
+                {VAR_CATS.filter((c) => !c.catalog && visivel(c)).map((c) => soLeitura ? (
+                  <LinhaVer key={c.key} nome={c.label} valor={getOrcamento(month, c.key)} mask={hideValues}
+                    icone={<span className="fc-env-icon o-tile" style={{ "--cat": c.color }}><CatIcon name={c.icon} size={18} /></span>} />
+                ) : (
                   <div className="fc-row fc-ledger-row" key={c.key}>
                     <span className="fc-cat-name">
                       <span className="fc-env-icon o-tile" style={{ "--cat": c.color }}>
@@ -2348,7 +2398,7 @@ export default function FinancasCasa({ ativo = true }) {
                   </div>
                 ))}
               </div>
-              {VAR_CATS.some((c) => !c.catalog && !visivel(c)) && (
+              {!soLeitura && VAR_CATS.some((c) => !c.catalog && !visivel(c)) && (
                 <div className="fc-ocultas">
                   <span>Escondidas (toque pra mostrar de novo):</span>
                   {VAR_CATS.filter((c) => !c.catalog && !visivel(c)).map((c) => (
@@ -2365,6 +2415,7 @@ export default function FinancasCasa({ ativo = true }) {
       </main>
       </div>
 
+      {!soLeitura && <>
       <div className="fc-data-zone">
         <div className="fc-data-buttons">
           <button
@@ -2464,6 +2515,7 @@ export default function FinancasCasa({ ativo = true }) {
           </button>
         )}
       </div>
+      </>}
 
       {conflito && (
         <div className="fc-conflito" role="alert">

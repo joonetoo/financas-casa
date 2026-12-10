@@ -223,6 +223,15 @@ export const CSS_CASA = `
 .fc-budget-label{font-size:12px;font-weight:800;color:var(--o-faint)}
 .fc-budget-panel .fc-progress-track{height:8px}
 
+/* só pra ver (conta do Antonio): faixa do cadeado e linhas sem campo nem lixeira */
+.fc-so-ver{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:20px;background:var(--o-sf);
+  color:var(--o-soft);font-size:13px;font-weight:700;line-height:1.35}
+.fc-so-ver b{color:var(--o-ink);font-weight:900}
+.fc-so-ver-ico{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--o-bg);color:var(--o-ink)}
+.fc-ver-nome{flex:1;min-width:0;display:flex;align-items:center;gap:11px;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-ver-nome .fc-env-icon{width:36px;height:36px;flex-shrink:0}
+.fc-ver-valor{font-size:15px;font-weight:900;padding-left:8px}
+
 /* ---------------- Fixas & assinaturas ---------------- */
 .fc-fixas-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .fc-fixas-card{padding:16px 16px 12px;border-radius:26px;background:var(--o-sf)}
