@@ -6,18 +6,17 @@
 // sem trocar VERSAO, o cartão não aparece de novo.
 // Só guarda neste aparelho qual versão já foi vista (localStorage). Não lê nem grava dados.
 import React, { useEffect } from "react";
-import { Archive, Plus, PanelBottom, Sparkles } from "lucide-react";
+import { Home, Eye, Sparkles } from "lucide-react";
 import { IconeOink } from "./tema.jsx";
 
-export const VERSAO = "2026-12-09";
-const DATA = "9 de dezembro";
+export const VERSAO = "2026-12-10";
+const DATA = "10 de dezembro";
 const CHAVE = "oink-novidades-vista";
 
-// soJoel: só faz sentido pra quem tem as três abas
+// soJoel / soAntonio: cada um vê só o que faz sentido pra conta dele
 export const ITENS = [
-  { icone: Archive, cor: "#6C7BE0", titulo: "Arquivar várias categorias", texto: "Em Categorias, toque em Selecionar, marque e arquive de uma vez." },
-  { icone: Plus, cor: "#3FA98C", titulo: "Criar categoria ao lançar", texto: "Na lista de categorias do lançamento, toque em “Nova categoria” ou digite um nome que ainda não existe." },
-  { icone: PanelBottom, cor: "#4A9BD6", titulo: "Barra de baixo firme", texto: "Trocar entre Casa e Minhas contas não faz mais a barra pular.", soJoel: true },
+  { icone: Home, cor: "#3F86D6", titulo: "Contas da casa pra acompanhar", texto: "Agora você vê os orçamentos, os lançamentos e as fixas da casa. É só pra ver: quem lança e muda é o Joel.", soAntonio: true },
+  { icone: Eye, cor: "#3F86D6", titulo: "O Antonio vê as Contas da casa", texto: "Ele acompanha os orçamentos, os lançamentos e as fixas, sem o total do mês e sem poder mexer em nada.", soJoel: true },
 ];
 
 export function novidadesPendentes() {
@@ -33,7 +32,7 @@ export function marcarNovidadesVistas() {
 }
 
 export default function Novidades({ perfil, onFechar }) {
-  const itens = ITENS.filter((it) => !it.soJoel || perfil === "joel");
+  const itens = ITENS.filter((it) => (!it.soJoel || perfil === "joel") && (!it.soAntonio || perfil === "antonio"));
   const fechar = () => { marcarNovidadesVistas(); onFechar(); };
   useEffect(() => {
     const esc = (e) => { if (e.key === "Escape") fechar(); };
