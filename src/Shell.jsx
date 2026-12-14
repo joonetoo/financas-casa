@@ -9,6 +9,8 @@ import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
 import AvisoFesta from "./festas/AvisoFesta.jsx";
+import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoPorco } from "./festas/Epoca.jsx";
+import AvisoVersao from "./AvisoVersao.jsx";
 import { avisoPendente, marcarAvisoVisto } from "./festas.js";
 
 // Qual linha de dados cada aba usa:
@@ -107,6 +109,8 @@ export default function Shell({ perfil }) {
     return () => document.removeEventListener("visibilitychange", conferir);
   }, []);
   const fecharFesta = () => { marcarAvisoVisto(festa); setFesta(null); };
+  // aparência de Natal / Ano novo (cores, pisca, balões): src/festas/Epoca.jsx
+  const epoca = useEpoca();
   useEffect(() => {
     const abrir = () => setVerNovidades(true);
     window.addEventListener("oink-novidades", abrir);
@@ -132,8 +136,9 @@ export default function Shell({ perfil }) {
   // proteções de salvamento rodando, e trocar de aba nunca recarrega nem
   // perde uma edição que ainda estava indo pra nuvem.
   return (
-    <>
+    <EpocaProvider epoca={epoca}>
       <TemaStyles />
+      <EpocaStyles />
       <style>{`
         .sh-beta{margin:8px auto 0;max-width:640px;text-align:center;font:900 11px 'Nunito',sans-serif;letter-spacing:.08em;color:#2A1C06;background:#F0C987;border-radius:8px;padding:3px 8px}
         /* a tela que chega da direita (troca de aba) passa 26px da borda por meio segundo:
@@ -171,11 +176,12 @@ export default function Shell({ perfil }) {
         .sh-vazio b{display:block;font-size:22px;color:var(--o-ink);margin-bottom:6px}
       `}</style>
 
-      <div className={larga ? "sh-larga" : ""}>
+      <div className={(larga ? "sh-larga" : "") + (epoca === "ano" ? " fx-com-fundo" : "")}>
+        {epoca === "ano" && <FundoAno larga={larga} />}
         {larga && (
           <nav className="sh-lado" aria-label="Abas" ref={ladoRef}>
             <div className="sh-pilula" data-pilula style={pilulaLado} />
-            <div className="sh-lado-marca"><IconeOink size={40} /><span className="oink-logo">oink<i>.</i></span></div>
+            <div className="sh-lado-marca"><LogoPorco size={40} /><span className="oink-logo">oink<i>.</i></span></div>
             {abas.map(([k, nome, , Icone]) => (
               <button key={k} className={aba === k && !config ? "on" : ""} data-on={aba === k && !config ? "1" : undefined} onClick={() => { setConfig(false); setAba(k); }}>
                 <Icone size={17} /> {nome}
@@ -229,6 +235,7 @@ export default function Shell({ perfil }) {
       )}
       {festa && <AvisoFesta aviso={festa} onFechar={fecharFesta} />}
       {verNovidades && !festa && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
-    </>
+      <AvisoVersao larga={larga} />
+    </EpocaProvider>
   );
 }

@@ -123,13 +123,13 @@ export const CSS_CASA = `
 .fc-hero-porco{display:flex;flex-shrink:0}
 .fc-hero-divide{display:flex;gap:4px;height:8px;margin:14px 0 10px}
 .fc-hero-divide i{display:block;height:100%;min-width:8px;border-radius:4px;transform-origin:left center;animation:fc-cresce .7s var(--o-chega) .1s backwards}
-.fc-div-a{background:var(--o-lima)}
+.fc-div-a{background:var(--o-lima-base)}
 .fc-div-j{flex:1;background:var(--o-rosa);animation-delay:.2s!important}
 .fc-pessoas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .fc-pes{display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto 22px;grid-template-areas:"av nome" "av valor";column-gap:8px;align-items:center;
   min-width:0;padding:8px 8px 8px 10px;border-radius:18px;background:rgba(255,255,255,.1)}
 .fc-hero-avatar{grid-area:av;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:#1D2A0E}
-.fc-av-antonio{background:var(--o-lima)}
+.fc-av-antonio{background:var(--o-lima-base)}
 .fc-av-joel{background:var(--o-rosa)}
 .fc-pes-nome{grid-area:nome;font-size:12px;font-weight:700;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-pes-nota{display:none}
@@ -139,7 +139,7 @@ export const CSS_CASA = `
 .fc-hero .fc-amount-btn:focus-visible{outline-color:var(--o-sobre);outline-offset:4px}
 .fc-lapis{flex-shrink:0;opacity:.85}
 .fc-hero .fc-input-amount{grid-area:valor;width:100%;height:28px;margin:-3px 0;padding:0 10px;border-radius:14px;background:rgba(255,255,255,.16);color:var(--o-sobre);font-size:15px}
-.fc-hero .fc-input-amount:focus-visible{box-shadow:0 0 0 2px var(--o-lima)}
+.fc-hero .fc-input-amount:focus-visible{box-shadow:0 0 0 2px var(--o-lima-base)}
 
 /* ---------------- Resumo: orçamentos do mês ---------------- */
 .fc-orc{min-width:0}

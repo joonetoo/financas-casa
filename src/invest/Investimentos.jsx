@@ -6,6 +6,7 @@ import { useDocNuvem, registrar } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
 import { CampoData } from "../pessoal/MinhasContas.jsx";
 import { Carregando, SemInternet, usePilula, IconeOink } from "../tema.jsx";
+import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import Calculadora, { CVStyles } from "./Calculadora.jsx";
 import { IVStyles } from "./estilo.jsx";
@@ -231,6 +232,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
 
   const hero = (
     <section className="o-heroi iv-hero">
+      <Pisca />
       <div className="iv-hero-rot">Minha carteira</div>
       <div className="iv-hero-num"><Grande valor={carteira.bruto} oculto={oculto} /></div>
       <div className="iv-pills">
@@ -357,7 +359,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
       <IVStyles />
       <CVStyles />
       <header className={"iv-topo" + (larga ? "" : " cv-topo-cel")}>
-        {larga ? <h1 className="iv-titulo">Investimentos</h1> : <IconeOink size={40} />}
+        {larga ? <h1 className="iv-titulo">Investimentos</h1> : <LogoPorco size={40} />}
         <div className="cv-abas" role="tablist" aria-label="Investimentos" ref={abasRef}>
           <span className="cv-pil" data-pilula style={pilulaAbas} />
           {[["inv", "Investimentos"], ["calc", larga ? "Calculadora de investimentos" : "Calculadora"]].map(([k, nome]) => (

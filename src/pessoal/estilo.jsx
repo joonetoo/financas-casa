@@ -109,7 +109,7 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-hero-num{font-weight:900;line-height:1.05;letter-spacing:-.025em;white-space:nowrap}
 .mc-hero-num small{font-size:.55em}
 .mc-hero .mc-hero-num{display:flex;align-items:flex-end;gap:6px;min-width:0;line-height:1;color:var(--o-sobre)}
-.mc-hero-sobra .mc-hero-num{color:var(--o-lima)}
+.mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
 .mc-hero-falta .mc-hero-num{color:var(--o-rosa)}
 .mc-hero-rs{font-size:18px;font-weight:800;letter-spacing:0;opacity:.75;margin-bottom:8px}
 .mc-hero-int{font-size:44px}
@@ -123,7 +123,7 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-hero-es.dois{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mc-mini{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.1);min-width:0}
 .mc-mini small{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;opacity:.85;white-space:nowrap}
-.mc-mini small i{width:7px;height:7px;border-radius:50%;background:var(--o-lima);flex-shrink:0}
+.mc-mini small i{width:7px;height:7px;border-radius:50%;background:var(--o-lima-base);flex-shrink:0}
 .mc-mini.s small i{background:var(--o-rosa)}
 .mc-mini.a small i{background:#FFD66B}
 .mc-mini b{font-size:14.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

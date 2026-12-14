@@ -38,7 +38,7 @@ html[data-tema="escuro"] .o-tile{background:color-mix(in srgb, var(--cat) 26%, v
 .o-aba[data-dir="esq"]{animation:o-vem-esq .45s var(--o-chega)}
 
 /* linha nova na lista: pisca em lima pra mostrar onde caiu */
-@keyframes o-pisca{0%,25%{background-color:color-mix(in srgb, var(--o-lima) 60%, transparent)}100%{background-color:transparent}}
+@keyframes o-pisca{0%,25%{background-color:color-mix(in srgb, var(--o-lima-base) 60%, transparent)}100%{background-color:transparent}}
 .o-nova{animation:o-pisca 1.8s ease-out}
 
 @media (prefers-reduced-motion:reduce){

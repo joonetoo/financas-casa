@@ -52,7 +52,7 @@ html[data-tema="escuro"] .iv{--iv-ceu-f:#1E3447;--iv-ceu-t:#A9D0F2;--iv-rosa-f:#
 .iv-lado .iv-hero-det .iv-hero-num{font-size:36px}
 .iv-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .iv-pill b{font-weight:900}
-.iv-hero .iv-pos{color:var(--o-lima)} .iv-hero .iv-neg{color:var(--o-rosa)}
+.iv-hero .iv-pos{color:var(--o-lima-base)} .iv-hero .iv-neg{color:var(--o-rosa)}
 .iv-liq{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.1)}
 .iv-liq span{font-size:12.5px;font-weight:700;line-height:1.35}
 .iv-liq span small{font-size:inherit;opacity:.75}
@@ -61,7 +61,7 @@ html[data-tema="escuro"] .iv{--iv-ceu-f:#1E3447;--iv-ceu-t:#A9D0F2;--iv-rosa-f:#
 .iv-hero-num + .iv-liq{margin-top:14px}
 /* linha "ao vivo": a bolinha pulsa só com opacidade e tamanho */
 .iv-vivo{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;font-weight:700;line-height:1.35;opacity:.85}
-.iv-vivo i{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--o-lima);animation:iv-pulsa 2.4s ease-in-out infinite}
+.iv-vivo i{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--o-lima-base);animation:iv-pulsa 2.4s ease-in-out infinite}
 .iv-vivo.off i{background:var(--o-moeda);animation:none}
 @keyframes iv-pulsa{50%{opacity:.35;transform:scale(.8)}}
 
@@ -97,7 +97,7 @@ html[data-tema="escuro"] .iv{--iv-ceu-f:#1E3447;--iv-ceu-t:#A9D0F2;--iv-rosa-f:#
   animation:iv-cresce .8s var(--o-chega) both;animation-delay:calc(min(var(--i), 14) * 45ms)}
 .iv-b i{position:absolute;left:0;right:0;top:0;min-height:4px;max-height:100%;border-radius:14px 14px 6px 6px;background:color-mix(in srgb, var(--o-ink) 24%, var(--o-trilho))}
 .iv-bcol.ult .iv-b{background:var(--o-heroi)}
-.iv-bcol.ult .iv-b i{background:var(--o-lima)}
+.iv-bcol.ult .iv-b i{background:var(--o-lima-base)}
 .iv-barras:has(.foco) .iv-bcol:not(.foco) .iv-b{opacity:.5}
 @keyframes iv-cresce{from{transform:scaleY(0)}}
 .iv-bmes{height:16px;font-size:12px;font-weight:700;line-height:16px;color:var(--o-faint);white-space:nowrap}
@@ -107,7 +107,7 @@ html[data-tema="escuro"] .iv{--iv-ceu-f:#1E3447;--iv-ceu-t:#A9D0F2;--iv-rosa-f:#
 @keyframes iv-aparece{from{opacity:0}}
 .iv-leg{display:flex;gap:14px;font-size:12px;font-weight:700;color:var(--o-soft);margin-top:10px}
 .iv-leg i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:-1px}
-.iv-leg i.g{background:var(--o-heroi)} .iv-leg i.r{background:var(--o-lima)}
+.iv-leg i.g{background:var(--o-heroi)} .iv-leg i.r{background:var(--o-lima-base)}
 .iv-tip{position:absolute;top:-30px;z-index:3;min-width:176px;padding:10px 12px;border-radius:16px;background:var(--o-ink);color:var(--o-bg);font:800 12.5px 'Nunito',sans-serif;
   pointer-events:none;box-shadow:var(--o-sombra-flut)}
 .iv-tip b{display:block;font-weight:900;font-size:13px;margin-bottom:4px;text-transform:capitalize}

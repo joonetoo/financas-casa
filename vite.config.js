@@ -88,6 +88,21 @@ self.addEventListener("fetch", (e) => {
   };
 }
 
+// Carimbo da versão (aviso de "versão nova", 2026-12-14): cada build ganha um carimbo novo, que vai pro código
+// (__OINK_VERSAO__) e pro arquivo dist/versao.json. O app aberto compara os dois; se o arquivo mudou, tem versão nova.
+const CARIMBO = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14) + "-" + crypto.randomBytes(3).toString("hex");
+function carimboVersao(command) {
+  return {
+    name: "carimbo-versao",
+    closeBundle() {
+      if (process.env.VITEST || command !== "build") return;
+      const dist = path.resolve("dist");
+      if (!fs.existsSync(path.join(dist, "index.html"))) return;
+      fs.writeFileSync(path.join(dist, "versao.json"), JSON.stringify({ versao: CARIMBO }) + "\n");
+    },
+  };
+}
+
 // Modo de pré-visualização (só no servidor de desenvolvimento, e só com
 // VITE_NUVEM_FALSA=1): troca `src/supa.js` por `src/dev/supaFalso.js`, uma
 // nuvem em memória com dados inventados — sem login e sem falar com o Supabase.
@@ -111,8 +126,10 @@ export default defineConfig(({ mode, command }) => ({
   base: "./",
   plugins: [
     ...(command === "serve" && process.env.VITE_NUVEM_FALSA === "1" ? [nuvemFalsa()] : []),
-    react(), nomeBeta(mode), gerarServiceWorker(),
+    react(), nomeBeta(mode), gerarServiceWorker(), carimboVersao(command),
   ],
+  // no servidor de teste e nos testes fica "dev": o aviso de versão não confere nada
+  define: { __OINK_VERSAO__: JSON.stringify(command === "build" && !process.env.VITEST ? CARIMBO : "dev") },
   // Testes (npm test): só os arquivos de testes/, e com a rede bloqueada.
   test: {
     include: ["testes/**/*.test.{js,jsx}"],

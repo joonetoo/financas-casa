@@ -18,6 +18,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../supa.js";
+import { registrarSalvamento } from "../salvamento.js";
 import {
   comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa, idDaCopiaDeConflito,
 } from "../sinc.js";
@@ -376,6 +377,11 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
     dirtyRef.current = true;
     flushSave();
   }, [doc, carregado, flushSave]);
+
+  // o aviso de "versão nova" pergunta aqui antes de recarregar (src/salvamento.js)
+  const erroSalvarRef = useRef(false);
+  erroSalvarRef.current = erroSalvar;
+  useEffect(() => registrarSalvamento(() => ({ ocupado: dirtyRef.current || savingRef.current || pendingRef.current, erro: erroSalvarRef.current })), []);
 
   useEffect(() => {
     if (!erroSalvar) return;

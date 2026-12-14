@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { Carregando, SemInternet, IconeOink } from "./tema.jsx";
+import { registrarSalvamento } from "./salvamento.js";
+import { Pisca, LogoPorco } from "./festas/Epoca.jsx";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
@@ -817,6 +819,10 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   const pendingSaveRef = useRef(false);
   const retryTimerRef = useRef(null);
   const [saveError, setSaveError] = useState(false);
+  // o aviso de "versão nova" pergunta aqui antes de recarregar (src/salvamento.js)
+  const saveErrorRef = useRef(false);
+  saveErrorRef.current = saveError;
+  useEffect(() => registrarSalvamento(() => ({ ocupado: dirtyRef.current || savingRef.current || pendingSaveRef.current, erro: saveErrorRef.current })), []);
   // gravações deste aparelho que ficaram SEM RESPOSTA (rede caiu no meio,
   // estourou o tempo): podem ter chegado na nuvem. Guardadas pra, na hora de
   // um "conflito", reconhecer a própria gravação em vez de acusar outro aparelho.
@@ -1572,7 +1578,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
           embaixo, as sub-abas e o mês */}
       <header className="fc-header">
         <div className="fc-topo">
-          <span className="fc-topo-porco"><IconeOink size={40} /></span>
+          <span className="fc-topo-porco"><LogoPorco size={40} /></span>
           <div className="fc-brand">
             <h1 className="fc-brand-name">Contas da casa</h1>
             <div className="fc-subtitle">Joel &amp; Antonio</div>
@@ -1768,6 +1774,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
             {!soLeitura && <section className="fc-hero o-heroi">
+              <Pisca />
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">
                   <span className="fc-hero-eyebrow">Total de {month.label}</span>

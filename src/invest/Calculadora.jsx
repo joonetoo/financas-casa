@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Info, Plus, X, Trash2, Save, Check } from "lucide-react";
 import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
+import { registrarSalvamento } from "../salvamento.js";
 import { uid } from "../pessoal/logica.js";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
@@ -195,6 +196,8 @@ export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio
   const sRef = useRef(null);
   sRef.current = S;
   const pendente = useRef(false);
+  // números mexidos que ainda não subiram (0,7 s): o aviso de "versão nova" espera eles
+  useEffect(() => registrarSalvamento(() => ({ ocupado: pendente.current })), []);
   const timer = useRef(null);
 
   const enviar = useCallback(() => {

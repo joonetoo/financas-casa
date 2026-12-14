@@ -179,3 +179,41 @@ describe("no app", () => {
     expect(document.querySelector(".fx-aviso")).toBe(null);
   });
 });
+
+// ---------------------------------------------------------------- aparência da época (cores, pisca, balões)
+
+describe("aparência da época", () => {
+  it("Natal: botões vermelhos, pisca no cartão verde e gorrinho; Ano novo: champanhe e balões; depois volta ao normal", async () => {
+    const antes = JSON.stringify(nuvem.ler(PESSOAL));
+    localStorage.setItem("oink-festa-natal-2026", "visto");
+    await montar(dia(2026, 12, 10, 9));
+    expect(document.documentElement.dataset.epoca).toBe("natal");
+    expect(document.querySelector(".mc-hero [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    expect(document.querySelector(".fx-logo-gorro")).toBeTruthy();
+    expect(document.querySelector(".fx-fundo-ano")).toBe(null);
+    await desmontar();
+    expect(document.documentElement.dataset.epoca).toBe(undefined);
+
+    await montar(dia(2026, 12, 28, 9));
+    expect(document.documentElement.dataset.epoca).toBe("ano");
+    expect(document.querySelector(".fx-fundo-ano .fx-bal")).toBeTruthy();
+    expect(document.querySelector("[data-pisca]")).toBe(null);
+    expect(document.querySelector(".fx-logo-gorro")).toBe(null);
+    await desmontar();
+
+    localStorage.setItem("oink-festa-ano-2027", "visto");
+    await montar(dia(2027, 1, 7, 9));
+    expect(document.documentElement.dataset.epoca).toBe(undefined);
+    expect(document.querySelector(".fx-fundo-ano, [data-pisca], .fx-logo-gorro")).toBe(null);
+    expect(JSON.stringify(nuvem.ler(PESSOAL))).toBe(antes);
+  });
+
+  it("as cores da época trocam o lima dos botões, mas não o lima das legendas (--o-lima-base)", async () => {
+    await montar(dia(2026, 12, 10, 9));
+    const css = [...document.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+    expect(css).toContain('html[data-epoca="natal"][data-tema="claro"]{--o-lima:#C7343D;--o-lima-ink:#FFF7F0}');
+    expect(css).toContain('html[data-epoca="ano"][data-tema="claro"]{--o-lima:#DDBB72;--o-lima-ink:#3A2A0B}');
+    expect(css).toMatch(/--o-lima-base:#CFE35A/);
+    expect(css).toMatch(/\.mc-hero-sobra \.mc-hero-num\{color:var\(--o-lima-base\)\}/);
+  });
+});

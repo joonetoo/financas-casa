@@ -14,6 +14,7 @@ import {
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 
 const OLHO_KEY = "fc-hide-values";
@@ -543,6 +544,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   );
   const hero = larga && somaCats ? (
     <div className="mc-hero o-heroi">
+      <Pisca />
       <div className="mc-hero-topo"><span className="mc-hero-rot">{rotSoma}</span>{olho}</div>
       <div className="mc-hero-meio">{numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)}{porquinho}</div>
       <div className="mc-hero-es dois">
@@ -552,6 +554,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     </div>
   ) : (
     <div className={"mc-hero o-heroi" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
+      <Pisca />
       <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
       <div className="mc-hero-meio">{numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}{porquinho}</div>
       <div className="mc-hero-es">
@@ -726,7 +729,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
             <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>
           </div>
         ) : (
-          <span className="mc-cab-porco"><IconeOink size={40} /></span>
+          <span className="mc-cab-porco"><LogoPorco size={40} /></span>
         )}
         <div className="mc-periodo">
           <button className="mc-ib" aria-label="Período anterior" onClick={() => setPeriodo(andarPeriodo(periodo, -1))}><ChevronLeft size={18} /></button>
