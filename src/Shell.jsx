@@ -8,6 +8,8 @@ import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula } from "./tema.jsx
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
+import AvisoFesta from "./festas/AvisoFesta.jsx";
+import { avisoPendente, marcarAvisoVisto } from "./festas.js";
 
 // Qual linha de dados cada aba usa:
 //  - servidor de teste (npm run dev): SEMPRE uma cópia de teste;
@@ -96,6 +98,15 @@ export default function Shell({ perfil }) {
 
   // novidades da versão: aparece uma vez por aparelho; Configurações → Novidades abre de novo
   const [verNovidades, setVerNovidades] = useState(() => (perfil === "joel" || ehAntonio) && novidadesPendentes());
+  // aviso de Natal (25 a 31/12) e de Ano novo (1 a 7/01): uma vez por aparelho por ano, pela data do aparelho.
+  // Vem antes das Novidades. Se o app ficou aberto na virada do dia, confere de novo quando volta pra tela.
+  const [festa, setFesta] = useState(() => avisoPendente());
+  useEffect(() => {
+    const conferir = () => { if (document.visibilityState === "visible") setFesta((f) => f || avisoPendente()); };
+    document.addEventListener("visibilitychange", conferir);
+    return () => document.removeEventListener("visibilitychange", conferir);
+  }, []);
+  const fecharFesta = () => { marcarAvisoVisto(festa); setFesta(null); };
   useEffect(() => {
     const abrir = () => setVerNovidades(true);
     window.addEventListener("oink-novidades", abrir);
@@ -216,7 +227,8 @@ export default function Shell({ perfil }) {
         <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
           larga={larga} onFechar={() => setConfig(false)} />
       )}
-      {verNovidades && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
+      {festa && <AvisoFesta aviso={festa} onFechar={fecharFesta} />}
+      {verNovidades && !festa && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
     </>
   );
 }
