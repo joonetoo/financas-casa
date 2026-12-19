@@ -191,7 +191,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-linha.marcada{background:color-mix(in srgb, var(--o-lima) 30%, transparent)}
 .mc-linha-bt{flex:1 1 0;min-width:0;align-self:stretch;display:flex;align-items:center;gap:12px;background:none;border:none;padding:0;text-align:left;border-radius:14px}
 .mc-ic{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
-.mc-ic svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mc-nm{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px}
 .mc-t{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mc-s{font-size:12.5px;font-weight:700;color:var(--o-faint);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
@@ -448,7 +447,6 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-cat-prev{display:flex;align-items:flex-end;gap:12px}
 .mc-grade-ic{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .mc-grade-ic button{aspect-ratio:1;border-radius:36%;border:none;background:var(--o-bg);display:flex;align-items:center;justify-content:center;color:var(--o-soft);padding:0}
-.mc-grade-ic svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mc-grade-ic button.on{background:color-mix(in srgb, var(--cat) 20%, var(--o-sf));color:color-mix(in srgb, var(--cat) 68%, var(--o-ink));box-shadow:0 0 0 2px var(--o-ink)}
 html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, var(--cat) 26%, var(--o-sf));color:color-mix(in srgb, var(--cat) 55%, #fff)}
 .mc-grade-cor{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}

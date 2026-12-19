@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2, Sparkles } from "./visual/Icone.jsx";
 import { nuvem, registrar, ultimaFoto } from "./pessoal/nuvem.js";
 import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
 import { supabase } from "./supa.js";
@@ -497,7 +497,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, ch
 
         {msg && <div className="cf-msg" role="status"><span>{msg}</span><button aria-label="Fechar" onClick={() => setMsg("")}><X size={16} /></button></div>}
 
-        <div className="cf-fim"><IconeOink size={44} /><div className="oink-logo">oink<i>.</i></div><div>suas contas sem susto</div></div>
+        <div className="cf-fim"><IconeOink size={44} /><div className="oink-logo">oink<i>.</i></div><div>suas contas sem susto</div><small className="cf-credito">Ícones Solar, de 480 Design (CC BY 4.0)</small></div>
       </div>
 
       {exportando && (

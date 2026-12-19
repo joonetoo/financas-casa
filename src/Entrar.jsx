@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Mail, Lock, Hourglass, Ban } from "lucide-react";
+import { Mail, Lock, Hourglass, Ban } from "./visual/Icone.jsx";
 import { supabase, erroDoLinkNaChegada } from "./supa.js";
 import { perfilDoEmail, emailPodeEntrar } from "./perfil.js";
 import { TemaStyles, useTemaNoDocumento, lerPrefs, IconeOink } from "./tema.jsx";

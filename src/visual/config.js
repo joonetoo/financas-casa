@@ -100,6 +100,7 @@ html[data-tema] .cf-tela .cf-msg button:focus-visible{outline-color:var(--o-bg)}
 html[data-tema] .cf-fim{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:32px 0 8px}
 html[data-tema] .cf-fim .oink-logo{font-size:30px;margin-top:6px;color:var(--o-ink)}
 html[data-tema] .cf-fim div{font-size:13px;color:var(--o-faint);font-weight:700}
+html[data-tema] .cf-fim .cf-credito{font-size:12px;color:var(--o-faint);font-weight:700;margin-top:6px}
 
 /* ---------- janelas ("Exportar uma aba", "Restaurar este backup?") ---------- */
 html[data-tema] .cf-modal-fundo{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom));

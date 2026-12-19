@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Trash2, Check, Target, Info, Waves, Scale,
-} from "lucide-react";
+} from "../visual/Icone.jsx";
 import { useDocNuvem, registrar } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
 import { CampoData } from "../pessoal/MinhasContas.jsx";

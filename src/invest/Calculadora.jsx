@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { Info, Plus, X, Trash2, Save, Check } from "lucide-react";
+import { Info, Plus, X, Trash2, Save, Check } from "../visual/Icone.jsx";
 import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
 import { registrarSalvamento } from "../salvamento.js";
 import { uid } from "../pessoal/logica.js";

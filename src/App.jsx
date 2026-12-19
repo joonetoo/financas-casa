@@ -35,7 +35,9 @@ import {
   Pencil,
   Settings,
   Lock,
-} from "lucide-react";
+  Icone,
+  nomeCatCasa,
+} from "./visual/Icone.jsx";
 import { supabase } from "./supa.js";
 
 /* ------------------------------------------------------------------ */
@@ -193,65 +195,8 @@ const PERSON_COLORS = { joel: "#4CC38A", antonio: "#7FB0B8" };
 /* Ícones das categorias (SVG inline, sem dependência externa)         */
 /* ------------------------------------------------------------------ */
 
-const CAT_ICON_PATHS = {
-  contas: (
-    <>
-      <path d="M3 10.5 12 3l9 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-  servicos: (
-    <>
-      <path d="M4 12a8 8 0 0 1 13.66-5.66M20 12a8 8 0 0 1-13.66 5.66" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-      <path d="M17 3v4h-4M7 21v-4h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-  mercado: (
-    <>
-      <path d="M5 8h14l-1.4 9.1a2 2 0 0 1-2 1.9H8.4a2 2 0 0 1-2-1.9L5 8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  feira: (
-    <>
-      <path d="M12 21c-4-2-7-6-7-10a7 7 0 0 1 14 0c0 4-3 8-7 10Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M12 21V9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  combustivel: (
-    <>
-      <path d="M6 20V6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v14" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M4 20h11M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0v-5l-2.5-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M7.5 5.5h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  meusgastos: (
-    <>
-      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <circle cx="12" cy="12" r="0.8" fill="currentColor" />
-    </>
-  ),
-  compras: (
-    <>
-      <path d="M5 9h14l-1.2 9.4a2 2 0 0 1-2 1.6H8.2a2 2 0 0 1-2-1.6L5 9Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M9 9V7a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  investimentos: (
-    <>
-      <path d="M4 19V5M4 19h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-      <path d="m7 15 3.5-4 3 2.5L18 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-};
-
 function CatIcon({ name, size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24">
-      {CAT_ICON_PATHS[name]}
-    </svg>
-  );
+  return <Icone nome={nomeCatCasa(name)} size={size} />;
 }
 
 /* ------------------------------------------------------------------ */

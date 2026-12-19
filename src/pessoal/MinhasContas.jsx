@@ -4,7 +4,8 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   LayoutGrid, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-} from "lucide-react";
+  Icone, nomeCat,
+} from "../visual/Icone.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
@@ -99,11 +100,9 @@ function BalaoObs({ texto, aberto, onAlternar }) {
 
 export function CatIcone({ cat, size = 38 }) {
   const cor = cat?.cor || "#8C959B";
-  const svg = ICONES[cat?.icone] || ICONES.lista;
   return (
     <span className="mc-ic o-tile" style={{ width: size, height: size, "--cat": cor }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={Math.round(size * 0.5)} height={Math.round(size * 0.5)}
-        dangerouslySetInnerHTML={{ __html: svg }} />
+      <Icone nome={nomeCat(cat?.icone)} size={Math.round(size * 0.56)} />
     </span>
   );
 }
@@ -1559,7 +1558,7 @@ function NovaCategoriaRapida({ nomeInicial, onVoltar, onFechar, onCriar }) {
           <div className="mc-grade-ic">
             {Object.keys(ICONES).map((k) => (
               <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
-                <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
+                <Icone nome={nomeCat(k)} size={22} />
               </button>
             ))}
           </div>
@@ -1737,7 +1736,7 @@ function EditarCategoria({ cat, tipo, usos, onSalvar, onExcluir, onFechar }) {
           <div className="mc-grade-ic">
             {Object.keys(ICONES).map((k) => (
               <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
-                <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
+                <Icone nome={nomeCat(k)} size={22} />
               </button>
             ))}
           </div>

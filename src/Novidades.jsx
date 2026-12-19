@@ -6,7 +6,7 @@
 // sem trocar VERSAO, o cartão não aparece de novo.
 // Só guarda neste aparelho qual versão já foi vista (localStorage). Não lê nem grava dados.
 import React, { useEffect } from "react";
-import { Home, Eye, Sparkles } from "lucide-react";
+import { Home, Eye, Sparkles } from "./visual/Icone.jsx";
 import { IconeOink } from "./tema.jsx";
 
 export const VERSAO = "2026-12-10";

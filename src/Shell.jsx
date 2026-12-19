@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Home, PiggyBank, TrendingUp, Settings, Plus } from "lucide-react";
+import { Home, PiggyBank, TrendingUp, Settings, Mais } from "./visual/Icone.jsx";
 import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
 import Investimentos from "./invest/Investimentos.jsx";
@@ -220,7 +220,7 @@ export default function Shell({ perfil }) {
             {(aba === "invest" && secaoInvest === "calc") || (aba === "casa" && ehAntonio) ? (
               <button className="sh-cfg" aria-label="Configurações" onClick={() => setConfig(true)}><Settings size={24} /></button>
             ) : (
-              <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : aba === "casa" ? "Lançar na casa" : "Novo lançamento"} onClick={novo}><Plus size={28} strokeWidth={2.6} /></button>
+              <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : aba === "casa" ? "Lançar na casa" : "Novo lançamento"} onClick={novo}><Mais size={28} /></button>
             )}
           </div>
         )}
