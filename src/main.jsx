@@ -2,14 +2,18 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import Shell from "./Shell.jsx";
 import { Porteiro } from "./Entrar.jsx";
+import { Protecao } from "./tema.jsx";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <Porteiro>
-      {/* key: trocar de conta no aparelho monta o app do zero, sem sobrar nada da conta anterior */}
-      {(perfil) => <Shell key={perfil} perfil={perfil} />}
-    </Porteiro>
+    {/* rede de proteção geral: cada aba tem a sua (Shell.jsx); esta pega o que sobrar */}
+    <Protecao>
+      <Porteiro>
+        {/* key: trocar de conta no aparelho monta o app do zero, sem sobrar nada da conta anterior */}
+        {(perfil) => <Shell key={perfil} perfil={perfil} />}
+      </Porteiro>
+    </Protecao>
   </React.StrictMode>
 );
 

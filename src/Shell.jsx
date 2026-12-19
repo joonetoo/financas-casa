@@ -4,7 +4,7 @@ import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
 import Investimentos from "./invest/Investimentos.jsx";
 import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
-import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula } from "./tema.jsx";
+import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula, Protecao } from "./tema.jsx";
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
@@ -193,13 +193,13 @@ export default function Shell({ perfil }) {
 
         <div className="sh-conteudo">
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
-          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} /></div>
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><Protecao onde="Contas da casa"><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} /></Protecao></div>
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
-            <MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} />
+            <Protecao onde="Minhas contas"><MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} /></Protecao>
           </div>
           {!ehAntonio && (
             <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
-              <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
+              <Protecao onde="Investimentos"><Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} /></Protecao>
             </div>
           )}
           {!larga && <div style={{ height: 104 }} />}
@@ -230,9 +230,11 @@ export default function Shell({ perfil }) {
       <CremeStyles />
       <AvisoDesfazerGeral />
       {config && (
-        <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
-          chaveCalc={ehAntonio ? null : CHAVE_CALC}
-          larga={larga} onFechar={() => setConfig(false)} />
+        <Protecao onde="Configurações" cobrir>
+          <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
+            chaveCalc={ehAntonio ? null : CHAVE_CALC}
+            larga={larga} onFechar={() => setConfig(false)} />
+        </Protecao>
       )}
       {festa && <AvisoFesta aviso={festa} onFechar={fecharFesta} />}
       {verNovidades && !festa && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
