@@ -16,6 +16,8 @@ vi.mock("../src/supa.js", () => ({
   },
 }));
 const { default: Configuracoes, AvisoDesfazerGeral } = await import("../src/Configuracoes.jsx");
+const { registrarSalvamento } = await import("../src/salvamento.js");
+const { supabase: supaFalso } = await import("../src/supa.js");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const CASA = "t-casa", PESSOAL = "t-pessoal", INVEST = "t-invest";
@@ -271,5 +273,160 @@ describe("começar do zero (Minhas contas)", () => {
     expect(caixa.querySelector(".cf-msg").textContent).toContain("Sem confirmação");
     expect(desfazerAnotado().parcial).toBe(true);
     expect(registros()).not.toContain("geral:zerou"); // só registra depois que deu certo
+  });
+});
+
+const CALC = "t-calc";
+async function abrirCom(props) {
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  raiz = createRoot(caixa);
+  await act(async () => {
+    raiz.render(React.createElement(React.Fragment, null,
+      React.createElement(AvisoDesfazerGeral),
+      React.createElement(Configuracoes, { chaveCasa: CASA, chavePessoal: PESSOAL, chaveInvest: INVEST, chaveCalc: CALC, larga: false, onFechar: () => {}, ...props })));
+  });
+  await andar(20);
+}
+async function escolher(conteudo) {
+  const campo = caixa.querySelector('input[type="file"]');
+  const f = new File([JSON.stringify(conteudo)], "oink-backup.json", { type: "application/json" });
+  Object.defineProperty(campo, "files", { configurable: true, value: [f] });
+  await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
+  for (let i = 0; i < 30 && !caixa.querySelector(".cf-modal") && !caixa.querySelector(".cf-msg"); i++) await andar(20);
+}
+const backup = (abas) => ({ app: "oink", versao: 1, criadoEm: "2026-12-01T10:00:00.000Z", abas });
+const msgNaTela = () => caixa.querySelector(".cf-msg")?.textContent || "";
+const nadaMudou = () => {
+  for (const k of [CASA, PESSOAL, INVEST]) expect(nuvem.ler(k)).toEqual(velho[k]);
+  expect(copias()).toHaveLength(0);
+};
+
+describe("restaurar: só backup desta conta e em bom estado", () => {
+  it("backup do Antonio na conta do Joel: recusa e não muda nada", async () => {
+    await abrirCom({});
+    await escolher(backup({ pessoal: { chave: "financas-pessoal-antonio", dados: doArquivo.pessoal } }));
+    expect(caixa.querySelector(".cf-modal")).toBeNull();
+    expect(msgNaTela()).toContain("conta do Antonio");
+    nadaMudou();
+  });
+
+  it("backup do Joel na conta do Antonio: recusa (pela chave e também pela Casa no arquivo)", async () => {
+    nuvem.por("financas-pessoal-antonio-teste", velho[PESSOAL], T0);
+    await abrirCom({ chaveCasa: null, chaveInvest: null, chaveCalc: null, chavePessoal: "financas-pessoal-antonio-teste" });
+    await escolher(backup({ pessoal: { chave: "financas-pessoal-v1", dados: doArquivo.pessoal } }));
+    expect(msgNaTela()).toContain("conta do Joel");
+    await clicar(caixa.querySelector(".cf-msg button"));
+    await escolher(backup({ casa: { dados: doArquivo.casa }, pessoal: { dados: doArquivo.pessoal } }));
+    expect(msgNaTela()).toContain("conta do Joel");
+    expect(nuvem.ler("financas-pessoal-antonio-teste")).toEqual(velho[PESSOAL]);
+  });
+
+  it("compara pelo dono, não pela chave exata: backup da linha real entra na cópia de teste", async () => {
+    await abrirCom({});
+    await escolher(backup({ pessoal: { chave: "financas-pessoal-v1", dados: doArquivo.pessoal } }));
+    expect(caixa.querySelector(".cf-modal")).not.toBeNull();
+  });
+
+  it("alguma aba em formato estranho: recusa o arquivo inteiro", async () => {
+    await abrirCom({});
+    await escolher(backup({ casa: { dados: doArquivo.casa }, pessoal: { dados: { lancamentos: "x" } } }));
+    expect(caixa.querySelector(".cf-modal")).toBeNull();
+    expect(msgNaTela()).toContain("Minhas contas");
+    await clicar(caixa.querySelector(".cf-msg button"));
+    await escolher(backup({ casa: { dados: { anos: [] } }, pessoal: { dados: doArquivo.pessoal } }));
+    expect(msgNaTela()).toContain("Contas da casa");
+    await clicar(caixa.querySelector(".cf-msg button"));
+    await escolher(backup({ pessoal: { dados: doArquivo.pessoal }, calc: { dados: { atual: null } } }));
+    expect(msgNaTela()).toContain("Calculadora");
+    nadaMudou();
+  });
+});
+
+describe("Calculadora no backup de tudo", () => {
+  const calcHoje = { atual: { aporte: 100 }, cenarios: [], marca: "calc de hoje" };
+  const calcArquivo = { atual: { aporte: 999 }, cenarios: [], marca: "calc do arquivo" };
+
+  it("baixar backup de tudo leva a Calculadora", async () => {
+    nuvem.por(CALC, calcHoje, T0);
+    let blob = null;
+    URL.createObjectURL = (b) => { blob = b; return "blob:teste"; };
+    URL.revokeObjectURL = () => {};
+    await abrirCom({});
+    await clicar(botao("Baixar"));
+    await andar(50);
+    const j = JSON.parse(await blob.text());
+    expect(j.abas.calc).toEqual({ chave: CALC, dados: calcHoje });
+    expect(j.abas.casa.dados).toEqual(velho[CASA]);
+  });
+
+  it("restaurar troca a Calculadora junto (com cópia antes)", async () => {
+    nuvem.por(CALC, calcHoje, T0);
+    await abrirCom({});
+    await escolher(backup({ casa: { dados: doArquivo.casa }, pessoal: { dados: doArquivo.pessoal }, calc: { dados: calcArquivo } }));
+    expect(caixa.querySelector(".cf-modal").textContent).toContain("Contas da casa, Minhas contas e Calculadora");
+    await clicar(caixa.querySelector(".cf-b-verm"));
+    await andar(31000);
+    expect(nuvem.ler(CALC)).toEqual(calcArquivo);
+    expect(nuvem.ler(copias().find((k) => k.startsWith(CALC)))).toEqual(calcHoje);
+  });
+
+  it("backup antigo, sem Calculadora: ela fica como está", async () => {
+    nuvem.por(CALC, calcHoje, T0);
+    await abrirCom({});
+    await restaurar();
+    expect(nuvem.ler(PESSOAL)).toEqual(doArquivo.pessoal);
+    expect(nuvem.ler(CALC)).toEqual(calcHoje);
+  });
+});
+
+describe("sair deste aparelho", () => {
+  async function sair() {
+    const bt = () => botao("Sair") || botao("Toque de novo");
+    await clicar(bt());
+    await clicar(bt());
+  }
+
+  it("com alteração ainda salvando que não termina: NÃO sai e explica", async () => {
+    const saiu = vi.spyOn(supaFalso.auth, "signOut");
+    const tirar = registrarSalvamento(() => ({ ocupado: true, erro: false }));
+    await abrirCom({});
+    await sair();
+    await andar(7000);
+    expect(saiu).not.toHaveBeenCalled();
+    expect(msgNaTela()).toContain("Não saí");
+    tirar();
+  });
+
+  it("com erro ao salvar: NÃO sai", async () => {
+    const saiu = vi.spyOn(supaFalso.auth, "signOut");
+    const tirar = registrarSalvamento(() => ({ ocupado: false, erro: true }));
+    await abrirCom({});
+    await sair();
+    await andar(7000);
+    expect(saiu).not.toHaveBeenCalled();
+    tirar();
+  });
+
+  it("a gravação termina em poucos segundos: espera e sai", async () => {
+    const saiu = vi.spyOn(supaFalso.auth, "signOut");
+    let ocupado = true;
+    const tirar = registrarSalvamento(() => ({ ocupado, erro: false }));
+    setTimeout(() => { ocupado = false; }, 2000);
+    await abrirCom({});
+    await sair();
+    await andar(1000);
+    expect(saiu).not.toHaveBeenCalled();
+    await andar(2000);
+    expect(saiu).toHaveBeenCalledWith({ scope: "local" });
+    tirar();
+  });
+
+  it("tudo salvo: sai na hora", async () => {
+    const saiu = vi.spyOn(supaFalso.auth, "signOut");
+    await abrirCom({});
+    await sair();
+    await andar(50);
+    expect(saiu).toHaveBeenCalled();
   });
 });

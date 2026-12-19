@@ -122,7 +122,7 @@ describe("entrando como o Antonio", () => {
     expect(chavesNoCofre().filter((c) => !doAntonio(c))).toEqual([]);
   });
 
-  it("Configurações: backup e restaurar só mexem na Minhas contas dele, mesmo com um backup do Joel", async () => {
+  it("Configurações: backup e restaurar só mexem na Minhas contas dele; backup do Joel é recusado", async () => {
     nuvem.por(CHAVE_PESSOAL_ANTONIO, { v: 1, categorias: [], lancamentos: [] }, T0);
     await montar(React.createElement(Configuracoes, { chaveCasa: null, chavePessoal: CHAVE_PESSOAL_ANTONIO, chaveInvest: null, larga: false, onFechar: () => {} }));
     const botao = (txt) => [...caixa.querySelectorAll("button")].find((b) => b.textContent.includes(txt));
@@ -131,15 +131,24 @@ describe("entrando como o Antonio", () => {
     // baixar backup de tudo
     await act(async () => { botao("Baixar").click(); });
     await andar(200);
-    // restaurar um backup COMPLETO do Joel (casa + pessoal + invest)
-    const arq = new File([JSON.stringify({ app: "oink", versao: 1, criadoEm: T0, abas: {
-      casa: { dados: { anos: [], marca: "casa do arquivo" } },
-      pessoal: { dados: { v: 1, categorias: [], lancamentos: [], marca: "pessoal do arquivo" } },
-      invest: { dados: { v: 1, investimentos: [], metas: [], marca: "invest do arquivo" } } } })], "oink-backup.json", { type: "application/json" });
-    const campo = caixa.querySelector('input[type="file"]');
-    Object.defineProperty(campo, "files", { configurable: true, value: [arq] });
-    await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
-    for (let i = 0; i < 50 && !caixa.querySelector(".cf-modal"); i++) await andar(20);
+    const escolher = async (abas) => {
+      const arq = new File([JSON.stringify({ app: "oink", versao: 1, criadoEm: T0, abas })], "oink-backup.json", { type: "application/json" });
+      const campo = caixa.querySelector('input[type="file"]');
+      Object.defineProperty(campo, "files", { configurable: true, value: [arq] });
+      await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
+      for (let i = 0; i < 50 && !caixa.querySelector(".cf-modal") && !caixa.querySelector(".cf-msg"); i++) await andar(20);
+    };
+    // um backup COMPLETO do Joel (casa + pessoal + invest) é recusado (desde 2026-12-18): nada muda
+    await escolher({
+      casa: { dados: { anos: [{ id: "a", label: "2026", months: [] }], marca: "casa do arquivo" } },
+      pessoal: { chave: "financas-pessoal-v1", dados: { v: 1, categorias: [], lancamentos: [], marca: "pessoal do Joel" } },
+      invest: { dados: { v: 1, investimentos: [], metas: [], marca: "invest do arquivo" } } });
+    expect(caixa.querySelector(".cf-modal")).toBeNull();
+    expect(caixa.querySelector(".cf-msg").textContent).toContain("conta do Joel");
+    expect(nuvem.ler(CHAVE_PESSOAL_ANTONIO).marca).toBeUndefined();
+    await act(async () => { caixa.querySelector(".cf-msg button").click(); });
+    // o backup dele mesmo entra, e só mexe na Minhas contas dele
+    await escolher({ pessoal: { chave: CHAVE_PESSOAL_ANTONIO, dados: { v: 1, categorias: [], lancamentos: [], marca: "pessoal do arquivo" } } });
     const modal = caixa.querySelector(".cf-modal");
     expect(modal.textContent).toContain("Minhas contas");
     expect(modal.textContent).not.toContain("Contas da casa");

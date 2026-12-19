@@ -231,6 +231,7 @@ export default function Shell({ perfil }) {
       <AvisoDesfazerGeral />
       {config && (
         <Configuracoes chaveCasa={ehAntonio ? null : CHAVE_CASA} chavePessoal={chavePessoal} chaveInvest={ehAntonio ? null : CHAVE_INVEST}
+          chaveCalc={ehAntonio ? null : CHAVE_CALC}
           larga={larga} onFechar={() => setConfig(false)} />
       )}
       {festa && <AvisoFesta aviso={festa} onFechar={fecharFesta} />}

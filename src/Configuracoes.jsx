@@ -3,6 +3,12 @@ import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Tabl
 import { nuvem, registrar } from "./pessoal/nuvem.js";
 import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
 import { supabase } from "./supa.js";
+import { casaValida } from "./sinc.js";
+import { docValido as pessoalValido } from "./pessoal/logica.js";
+import { docValido as investValido } from "./invest/logica.js";
+import { calcValido } from "./invest/calc.js";
+import { PREFIXO_ANTONIO } from "./perfil.js";
+import { esperarTudoSalvo } from "./salvamento.js";
 
 // Configurações do app todo. Regras de segurança (skill zero-data-loss):
 //  - restaurar e "começar do zero" SEMPRE guardam antes uma cópia do que existe
@@ -31,12 +37,34 @@ function baixar(nome, conteudo, tipo = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-// chaveCasa/chaveInvest vazias (conta do Antonio): essas abas nem são lidas
-async function lerAbas(chaveCasa, chavePessoal, chaveInvest) {
+// chaveCasa/chaveInvest/chaveCalc vazias (conta do Antonio): essas abas nem são lidas
+async function lerAbas(chaveCasa, chavePessoal, chaveInvest, chaveCalc) {
   const nada = { value: null };
-  const [casa, pessoal, invest] = await Promise.all([chaveCasa ? nuvem.get(chaveCasa) : nada, nuvem.get(chavePessoal), chaveInvest ? nuvem.get(chaveInvest) : nada]);
-  if (casa.failed || pessoal.failed || invest.failed) throw new Error("sem conexão");
-  return { casa: casa.value, pessoal: pessoal.value, invest: invest.value };
+  const [casa, pessoal, invest, calc] = await Promise.all([chaveCasa ? nuvem.get(chaveCasa) : nada, nuvem.get(chavePessoal),
+    chaveInvest ? nuvem.get(chaveInvest) : nada, chaveCalc ? nuvem.get(chaveCalc) : nada]);
+  if (casa.failed || pessoal.failed || invest.failed || calc.failed) throw new Error("sem conexão");
+  return { casa: casa.value, pessoal: pessoal.value, invest: invest.value, calc: calc.value };
+}
+
+// De quem é a linha: só pelo começo do nome (as cópias de teste e beta seguem a mesma regra)
+const donoDaChave = (chave) => (String(chave || "").startsWith(PREFIXO_ANTONIO) ? "antonio" : "joel");
+const VALIDA = { casa: casaValida, pessoal: pessoalValido, invest: investValido, calc: calcValido };
+
+// O backup pode entrar nesta conta? Devolve o motivo da recusa, ou "" se pode.
+export function motivoParaRecusar(arquivo, chavePessoal) {
+  const abas = arquivo.abas;
+  const minhaConta = donoDaChave(chavePessoal);
+  const doArquivo = abas.pessoal?.chave ? donoDaChave(abas.pessoal.chave)
+    : (abas.casa?.dados || abas.invest?.dados || abas.calc?.dados) ? "joel" : null; // Casa/Investimentos só existem na conta do Joel
+  if (doArquivo && doArquivo !== minhaConta) {
+    return `Esse backup é da conta ${doArquivo === "antonio" ? "do Antonio" : "do Joel"} e não pode entrar nesta. Nada foi mudado.`;
+  }
+  const estranha = Object.keys(VALIDA).find((k) => abas[k]?.dados != null && !VALIDA[k](abas[k].dados));
+  if (estranha) {
+    const nomes = { casa: "Contas da casa", pessoal: "Minhas contas", invest: "Investimentos", calc: "Calculadora" };
+    return `A parte “${nomes[estranha]}” desse arquivo está num formato que o app não reconhece (arquivo estragado ou mexido?). Nada foi mudado.`;
+  }
+  return "";
 }
 
 function csvMinhasContas(doc) {
@@ -210,7 +238,7 @@ function Seg({ opcoes, valor, onChange, rotulo }) {
   );
 }
 
-export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, larga, onFechar }) {
+export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, chaveCalc, larga, onFechar }) {
   // conta só com a Minhas contas (a do Antonio): sem Casa e sem Investimentos em lugar nenhum desta tela
   const soPessoal = !chaveCasa && !chaveInvest;
   // sair deste aparelho: toca 2x pra confirmar (o primeiro toque só "arma" por 4s)
@@ -224,8 +252,20 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
     const t = setTimeout(() => setSairArmado(false), 4000);
     return () => clearTimeout(t);
   }, [sairArmado]);
+  // antes de sair, espera tudo que foi editado chegar na nuvem: sair com algo sem salvar
+  // perderia essa edição (sem a entrada, o app não consegue mais gravar)
+  const [saindo, setSaindo] = useState(false);
   const tocarSair = async () => {
+    if (saindo) return;
     if (!sairArmado) { setSairArmado(true); return; }
+    setSaindo(true);
+    const salvo = await esperarTudoSalvo(6000);
+    if (!salvo) {
+      setSaindo(false);
+      setSairArmado(false);
+      setMsg("Ainda tem alteração que não chegou na nuvem (sem internet?). Não saí, pra ela não se perder: espere o “Erro ao salvar” sumir e tente de novo.");
+      return;
+    }
     await supabase.auth.signOut({ scope: "local" });
   };
   const [prefs, setPref] = usePrefs();
@@ -282,10 +322,11 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
   const backupTudo = async () => {
     setOcupado(true);
     try {
-      const abas = await lerAbas(chaveCasa, chavePessoal, chaveInvest);
+      const abas = await lerAbas(chaveCasa, chavePessoal, chaveInvest, chaveCalc);
       const arquivo = { app: "oink", versao: 1, criadoEm: new Date().toISOString(), abas: {
         ...(chaveCasa ? { casa: { chave: chaveCasa, dados: abas.casa } } : {}), pessoal: { chave: chavePessoal, dados: abas.pessoal },
-        ...(abas.invest ? { invest: { chave: chaveInvest, dados: abas.invest } } : {}) } };
+        ...(abas.invest ? { invest: { chave: chaveInvest, dados: abas.invest } } : {}),
+        ...(abas.calc ? { calc: { chave: chaveCalc, dados: abas.calc } } : {}) } };
       baixar(`oink-backup-${hojeTxt()}.json`, JSON.stringify(arquivo, null, 2));
       setMsg("Backup baixado. Guarde o arquivo num lugar seguro (Drive, e-mail…).");
     } catch (e) { falhou(e); }
@@ -295,7 +336,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
   const exportar = async (qual, formato) => {
     setOcupado(true);
     try {
-      const abas = await lerAbas(chaveCasa, chavePessoal, chaveInvest);
+      const abas = await lerAbas(chaveCasa, chavePessoal, chaveInvest, null);
       if (qual === "pessoal" && formato === "csv") {
         baixar(`oink-minhas-contas-${hojeTxt()}.csv`, csvMinhasContas(abas.pessoal || {}), "text/csv;charset=utf-8");
       } else {
@@ -315,8 +356,13 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
     if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      if (j?.app !== "oink" || !j.abas || (!j.abas.casa?.dados && !j.abas.pessoal?.dados && !j.abas.invest?.dados)) {
+      if (j?.app !== "oink" || !j.abas || typeof j.abas !== "object" || (!j.abas.casa?.dados && !j.abas.pessoal?.dados && !j.abas.invest?.dados && !j.abas.calc?.dados)) {
         setMsg("Esse arquivo não é um backup do Oink (use o arquivo de “Baixar backup de tudo”).");
+        return;
+      }
+      const recusa = motivoParaRecusar(j, chavePessoal);
+      if (recusa) {
+        setMsg(recusa);
         return;
       }
       if (soPessoal && !j.abas.pessoal?.dados) {
@@ -338,6 +384,8 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
       if (a.pessoal?.dados) trocas.push({ chave: chavePessoal, novo: a.pessoal.dados, nome: "Minhas contas" });
       // backups antigos não têm investimentos: aí a aba Investimentos fica como está
       if (a.invest?.dados && chaveInvest) trocas.push({ chave: chaveInvest, novo: a.invest.dados, nome: "Investimentos" });
+      // a Calculadora entrou no backup em 2026-12-18: backups de antes não têm, e ela fica como está
+      if (a.calc?.dados && chaveCalc) trocas.push({ chave: chaveCalc, novo: a.calc.dados, nome: "Calculadora" });
       const nomeArquivo = restaurar.nome;
       // só entra no registro de atividades depois que TUDO foi trocado
       await trocarComCopia(trocas, "restaurar", () =>
@@ -387,7 +435,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
           <div>
             <div className="cf-sec">Seus dados</div>
             <div className="cf-caixa">
-              <Item icone={Download} tinta="ceu" titulo="Baixar backup de tudo" sub={soPessoal ? "Suas Minhas contas num arquivo só" : "Contas da casa, Minhas contas e Investimentos num arquivo só"}>
+              <Item icone={Download} tinta="ceu" titulo="Baixar backup de tudo" sub={soPessoal ? "Suas Minhas contas num arquivo só" : "Contas da casa, Minhas contas, Investimentos e Calculadora num arquivo só"}>
                 <button className="cf-bt-verde" disabled={ocupado} onClick={backupTudo}>Baixar</button>
               </Item>
               <Item icone={Table2} tinta="lilas" titulo="Exportar uma aba" sub="Escolha a aba e o formato (pra levar pra outro app ou planilha)" onClick={() => setExportando(true)} />
@@ -416,7 +464,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
             <div className="cf-caixa">
               <Item icone={Sparkles} tinta="manteiga" titulo="Novidades" sub="O que mudou na última versão" onClick={() => window.dispatchEvent(new Event("oink-novidades"))} />
               <Item icone={LogOut} tinta="menta" titulo="Sair deste aparelho" sub={emailEntrada ? `Entrou como ${emailEntrada} · pra voltar, é só pedir o link de novo` : "Pra voltar, é só pedir o link de novo"}>
-                <button className={"cf-bt-perigo" + (sairArmado ? " armado" : "")} onClick={tocarSair}>{sairArmado ? "Toque de novo pra sair" : "Sair"}</button>
+                <button className={"cf-bt-perigo" + (sairArmado ? " armado" : "")} disabled={saindo} onClick={tocarSair}>{saindo ? "Salvando…" : sairArmado ? "Toque de novo pra sair" : "Sair"}</button>
               </Item>
             </div>
 
@@ -454,7 +502,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, la
           <div className="cf-modal" onClick={(e) => e.stopPropagation()} role="alertdialog" aria-label="Restaurar backup">
             <h2>Restaurar este backup?</h2>
             <p>O arquivo <b>{restaurar.nome}</b> foi feito em <b>{new Date(restaurar.dados.criadoEm).toLocaleString("pt-BR")}</b>.
-              Ele vai <b>trocar</b> {[chaveCasa && restaurar.dados.abas.casa?.dados && "Contas da casa", restaurar.dados.abas.pessoal?.dados && "Minhas contas", chaveInvest && restaurar.dados.abas.invest?.dados && "Investimentos"].filter(Boolean).join(" e ")} pelo que está no arquivo.</p>
+              Ele vai <b>trocar</b> {[chaveCasa && restaurar.dados.abas.casa?.dados && "Contas da casa", restaurar.dados.abas.pessoal?.dados && "Minhas contas", chaveInvest && restaurar.dados.abas.invest?.dados && "Investimentos", chaveCalc && restaurar.dados.abas.calc?.dados && "Calculadora"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1")} pelo que está no arquivo.</p>
             <p>O que existe hoje fica guardado numa cópia, e aparece um botão “Desfazer” logo depois.</p>
             <div className="cf-linha-bts">
               <button className="cf-b-sec" disabled={ocupado} onClick={() => setRestaurar(null)}>Cancelar</button>
