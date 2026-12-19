@@ -188,7 +188,7 @@ html[data-tema] .cf-sec{text-transform:lowercase;letter-spacing:0;font-size:13px
 html[data-tema] .cf-sec::first-letter{text-transform:uppercase}
 html[data-tema] .cf-caixa{border-radius:20px}
 html[data-tema] .cf-modal{border-radius:20px}
-html[data-tema] .cf-larga{left:242px}
+html[data-tema] .cf-larga{left:236px}
 /* Mac: botões ~34px com raio ~11 */
 html:not([data-plat="celular"]) .mc-larga .iv-mac{grid-template-columns:minmax(0,1fr) 380px;gap:16px}
 html:not([data-plat="celular"]) .mc-larga .iv-mac-topo, html:not([data-plat="celular"]) .mc-larga .iv-lado{gap:16px}

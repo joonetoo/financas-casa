@@ -46,4 +46,5 @@ export const CalendarDays = feito("CalendarDays"), CalendarPlus = feito("Calenda
 export const LogOut = feito("LogOut"), Save = feito("Save"), Target = feito("Target"), Waves = feito("Waves"), Scale = feito("Scale");
 export const Filtro = feito("Filtro"), Relogio = feito("Relogio"), TresPontos = feito("TresPontos"), Caneta2 = feito("Caneta2");
 export const Calendario = feito("Calendario");
+export const Nuvem = feito("Nuvem"), NuvemAviso = feito("NuvemAviso"), Sobe = feito("Sobe");
 export const Mais = (props) => <Icone nome="mais" {...props} />;

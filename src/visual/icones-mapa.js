@@ -16,6 +16,8 @@ export const TROCA = {
   LogOut: "logout-2", Save: "diskette", Target: "target", Waves: "water", Scale: "scale",
   // peças novas da proposta de dezembro
   Filtro: "filter", Relogio: "clock-circle", TresPontos: "menu-dots", Caneta2: "pen-2", Calendario: "calendar",
+  // etapa 4 (Mac): status de salvamento na barra lateral e "Entrou" no cartão verde
+  Nuvem: "cloud-check", NuvemAviso: "danger-triangle", Sobe: "course-up",
 };
 
 // Categorias da Minhas contas: a chave é o que fica salvo (categoria.icone) e NUNCA muda; só o desenho muda.

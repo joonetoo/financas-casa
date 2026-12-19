@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Home, PiggyBank, TrendingUp, Settings, Mais } from "./visual/Icone.jsx";
+import { Home, PiggyBank, TrendingUp, Settings, Mais, Nuvem, NuvemAviso } from "./visual/Icone.jsx";
 import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
 import Investimentos from "./invest/Investimentos.jsx";
@@ -9,8 +9,9 @@ import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
 import AvisoFesta from "./festas/AvisoFesta.jsx";
-import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoPorco } from "./festas/Epoca.jsx";
+import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoTexto } from "./festas/Epoca.jsx";
 import AvisoVersao from "./AvisoVersao.jsx";
+import { estadoSalvamento } from "./salvamento.js";
 import { avisoPendente, marcarAvisoVisto } from "./festas.js";
 
 // Qual linha de dados cada aba usa:
@@ -49,6 +50,27 @@ function useLarga() {
     return () => m.removeEventListener("change", f);
   }, []);
   return larga;
+}
+
+// Rodapé da barra lateral do Mac: se tudo já foi pra nuvem e se o backup de hoje saiu neste aparelho.
+// Só LÊ (o registro de salvamento e as marcas de backup que a Casa e a Minhas contas já guardam); confere a cada 1,5 s.
+const hojeLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function StatusSalvo({ chaves }) {
+  const ler = () => {
+    const e = estadoSalvamento();
+    let backup = false;
+    try { backup = chaves.some((k) => localStorage.getItem(k) === hojeLocal()); } catch (_) { /* sem memória do aparelho: só não diz */ }
+    return (e.erro ? "erro" : e.ocupado ? "salvando" : "ok") + (backup ? "+b" : "");
+  };
+  const [st, setSt] = useState(ler);
+  useEffect(() => { const t = setInterval(() => setSt(ler()), 1500); return () => clearInterval(t); }, []);
+  const [base, b] = st.split("+");
+  const txt = base === "erro" ? "Não salvou ainda: tentando de novo" : base === "salvando" ? "Salvando…" : b ? "Tudo salvo · backup de hoje feito" : "Tudo salvo";
+  return (
+    <div className={"sh-status " + base} role="status">
+      {base === "erro" ? <NuvemAviso size={19} /> : <Nuvem size={19} />}<span>{txt}</span>
+    </div>
+  );
 }
 
 // perfil: "joel" (tudo, como sempre) ou "antonio" (a Minhas contas dele + a Casa só pra ver).
@@ -145,14 +167,21 @@ export default function Shell({ perfil }) {
            sem cortar, o celular afastava o zoom e a barra de baixo descia e voltava.
            "clip" (e não "hidden") pra não virar caixa de rolagem nem estragar o que gruda no topo */
         .sh-conteudo{min-height:100vh;overflow-x:clip}
-        .sh-larga .sh-conteudo{margin-left:242px}
-        /* Mac: barra lateral num card flutuante, sólido */
-        .sh-lado{position:fixed;left:14px;top:14px;bottom:14px;width:212px;z-index:30;border-radius:30px;padding:20px 12px 14px;
+        .sh-larga .sh-conteudo{margin-left:236px}
+        /* Mac (proposta de dezembro): barra lateral colada na borda, de cima a baixo, no tom dos cartões */
+        .sh-lado{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:30;padding:28px 16px 20px;
           display:flex;flex-direction:column;gap:6px;background:var(--o-sf)}
-        .sh-lado-marca{display:flex;align-items:center;gap:10px;padding:0 8px 22px}
-        .sh-lado-marca .oink-logo{font-size:28px;color:var(--o-ink)}
-        .sh-lado button{position:relative;z-index:1;display:flex;align-items:center;gap:11px;height:44px;padding:0 14px;border:none;border-radius:22px;background:transparent;
-          color:var(--o-soft);font:800 14px 'Nunito',sans-serif;cursor:pointer;text-align:left;transition:background .2s ease,color .3s ease}
+        .sh-lado-marca{display:flex;align-items:center;padding:0 12px 26px}
+        .sh-lado-marca .fx-logo-txt .oink-logo{font-size:34px}
+        .sh-lado-marca .fx-logo-txt .fx-logo-gorro{left:-33px;top:-19px;width:64px;height:64px}
+        .sh-lado button{position:relative;z-index:1;display:flex;align-items:center;gap:12px;height:46px;padding:0 14px;border:none;border-radius:23px;background:transparent;
+          color:var(--o-soft);font:800 14.5px 'Nunito',sans-serif;cursor:pointer;text-align:left;transition:background .2s ease,color .3s ease}
+        .sh-lado button:focus-visible{outline:2px solid var(--o-ink);outline-offset:2px}
+        .sh-status{display:flex;align-items:center;gap:9px;margin-top:10px;padding:12px 14px 0;font:800 12.5px/1.35 'Nunito',sans-serif;color:var(--o-faint)}
+        .sh-status svg{flex-shrink:0;color:var(--o-entrou)}
+        .sh-status.salvando svg{color:var(--o-faint)}
+        .sh-status.erro{color:var(--o-er-t)}
+        .sh-status.erro svg{color:var(--o-er-t)}
         .sh-lado button:hover{background:color-mix(in srgb, var(--o-ink) 6%, transparent)}
         .sh-lado button.on{color:var(--o-bg);font-weight:900}
         .sh-lado button.on:hover{background:transparent}
@@ -181,13 +210,14 @@ export default function Shell({ perfil }) {
         {larga && (
           <nav className="sh-lado" aria-label="Abas" ref={ladoRef}>
             <div className="sh-pilula" data-pilula style={pilulaLado} />
-            <div className="sh-lado-marca"><LogoPorco size={40} /><span className="oink-logo">oink<i>.</i></span></div>
+            <div className="sh-lado-marca"><LogoTexto /></div>
             {abas.map(([k, nome, , Icone]) => (
-              <button key={k} className={aba === k && !config ? "on" : ""} data-on={aba === k && !config ? "1" : undefined} onClick={() => { setConfig(false); setAba(k); }}>
-                <Icone size={17} /> {nome}
+              <button key={k} className={aba === k && !config ? "on" : ""} data-on={aba === k && !config ? "1" : undefined} aria-current={aba === k && !config ? "page" : undefined} onClick={() => { setConfig(false); setAba(k); }}>
+                <Icone size={21} /> {nome}
               </button>
             ))}
-            <button className={"sh-lado-fim" + (config ? " on" : "")} data-on={config ? "1" : undefined} onClick={() => setConfig(true)}><Settings size={17} /> Configurações</button>
+            <button className={"sh-lado-fim" + (config ? " on" : "")} data-on={config ? "1" : undefined} onClick={() => setConfig(true)}><Settings size={21} /> Configurações</button>
+            <StatusSalvo chaves={[`fc-backup:${chavePessoal}`, ...(ehAntonio ? [] : [`fc-last-backup-date:${CHAVE_CASA}`])]} />
           </nav>
         )}
 

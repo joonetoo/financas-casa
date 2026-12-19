@@ -9,7 +9,7 @@ export const CSS_CONFIG = `
 @keyframes cf-veu{from{opacity:0}}
 html[data-tema] .cf-tela{position:fixed;inset:0;z-index:55;background:var(--o-bg);overflow-y:auto;font-family:'Nunito',sans-serif;color:var(--o-ink);
   backdrop-filter:none;-webkit-backdrop-filter:none;animation:cf-chega .36s var(--o-chega)}
-html[data-tema] .cf-tela.cf-larga{left:242px}
+html[data-tema] .cf-tela.cf-larga{left:236px}
 html[data-tema] .cf-tela ::selection{background:var(--o-lima);color:var(--o-lima-ink)}
 html[data-tema] .cf-in{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
 html[data-tema] .cf-larga .cf-in{max-width:620px;padding:26px 28px 44px}
