@@ -2,7 +2,7 @@
 // Etapa 2 da proposta de dezembro, com a nuvem de mentira (nenhum dado de verdade), no tamanho de celular:
 //  3 · Minhas contas: mês curto no topo, "A pagar" com a conta de contas, valor num botão próprio;
 //  4 · trocar o valor com um toque: muda SÓ o valor, pelo mesmo caminho da edição (cofre + Desfazer),
-//      "só este mês" / "este e os próximos" numa série;
+//      numa série, depois de salvar, a mesma pergunta da edição inteira ("apenas este" / "atualizar próximos");
 //  5 · desmarcar o pago tem Desfazer de 10 s;
 //  6 · lançar começando pelo valor: as categorias mais usadas, sugestões de descrição, Hoje/Ontem, parcelar.
 import React, { act } from "react";
@@ -135,30 +135,36 @@ describe("4 · trocar o valor com um toque", () => {
     expect(lanc("l2").valor).toBe(280);
   });
 
-  it("série, este e os próximos (padrão): muda dezembro em diante e deixa novembro como estava", async () => {
+  it("série: nada vem marcado; depois de salvar pergunta, e \"Sim, atualizar próximos\" muda dezembro em diante", async () => {
     await montar();
     const nov = JSON.parse(JSON.stringify(lanc("e11")));
     await clicar(valorBt("Curso de inglês"));
-    expect(botao("Dezembro em diante", folha()).getAttribute("aria-pressed")).toBe("true");
+    expect(folha().querySelector(".mc-fv-seg")).toBeNull();
+    expect(botao("em diante", folha())).toBeFalsy();
     await teclar("2", "8", "0");
     await clicar(botao("Salvar 280,00", folha()));
+    // só este já mudou; os próximos esperam a resposta
     await andar(3000);
     expect(lanc("e12").valor).toBe(280);
+    expect(lanc("e01").valor).toBe(265);
+    expect(document.body.textContent).toContain("Quer aplicar a mesma mudança nos próximos");
+    await clicar(botao("Sim, atualizar próximos"));
+    await andar(3000);
     expect(lanc("e01").valor).toBe(280);
     expect(lanc("e02").valor).toBe(280);
     expect(lanc("e11")).toEqual(nov);
-    // Desfazer volta a série inteira
+    // Desfazer volta os próximos
     await clicar(botao("Desfazer"));
     await andar(3000);
-    expect(["e12", "e01", "e02"].map((id) => lanc(id).valor)).toEqual([265, 265, 265]);
+    expect(["e01", "e02"].map((id) => lanc(id).valor)).toEqual([265, 265]);
   });
 
-  it("série, só este mês: os próximos não mudam", async () => {
+  it("série, \"Não, apenas este\": os próximos não mudam", async () => {
     await montar();
     await clicar(valorBt("Curso de inglês"));
-    await clicar(botao("Só dezembro", folha()));
     await teclar("3", "0", "0");
     await clicar(botao("Salvar 300,00", folha()));
+    await clicar(botao("Não, apenas este"));
     await andar(3000);
     expect(lanc("e12").valor).toBe(300);
     expect(lanc("e01").valor).toBe(265);

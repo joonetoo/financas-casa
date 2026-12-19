@@ -438,7 +438,6 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-vgrande-num small{font-size:19px;font-weight:800;color:var(--o-soft)}
 .mc-vgrande-num b{font-size:46px;font-weight:900}
 .mc-vgrande-num span{font-size:23px;font-weight:800;color:var(--o-soft);margin-left:-5px}
-.mc-fv-seg button{height:42px;font-size:14px}
 .mc-teclado{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .mc-tk{height:52px;border:none;border-radius:17px;background:var(--o-bg);color:var(--o-ink);font-size:21px;font-weight:800;padding:0;display:flex;align-items:center;justify-content:center;
   font-variant-numeric:tabular-nums;transition:transform .12s ease-out}

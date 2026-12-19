@@ -273,7 +273,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     });
   };
 
-  // escopo só vem da folha de trocar o valor (celular): "esta" ou "proximas" já escolhido lá, com Desfazer na hora
+  // escopo "esta" só vem da folha de trocar o valor (celular) num avulso: Desfazer na hora. Série sempre cai na pergunta.
   const salvarEdicao = (antigo, form, escopo) => {
     const valor = lerValor(form.valorTxt);
     const novo = {
@@ -301,16 +301,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     registrarLanc("mudou", mudouSoma && !levaveis ? txtSoma : `Você mudou ${nomeCompleto(antigo)}`, [antigo], [novo]);
     irPara(novo.data);
     const temProximas = antigo.serie && proximasDaSerie(lancs, antigo).length;
-    if (escopo) {
-      let antes = [antigo], depois = [novo];
-      if (escopo === "proximas" && temProximas && levaveis) {
-        const prox = aplicarProximas(novo, true);
-        antes = antes.concat(prox.antes); depois = depois.concat(prox.depois);
-      }
-      const txt = depois.length > 1 ? `${novo.desc} e os próximos (${depois.length - 1})` : nomeCompleto(antigo);
-      mostrarToast(depois.length > 1 ? `Trocado em ${depois.length} meses: ${fmtReais(novo.valor)}` : `Valor trocado: ${fmtReais(novo.valor)}`, () => {
-        trocar(depois, antes);
-        registrarLanc("desfez", `Você desfez a troca de valor de ${txt}`, depois, antes);
+    if (escopo === "esta" && !temProximas) {
+      mostrarToast(`Valor trocado: ${fmtReais(novo.valor)}`, () => {
+        trocar([novo], [antigo]);
+        registrarLanc("desfez", `Você desfez a troca de valor de ${nomeCompleto(antigo)}`, [novo], [antigo]);
       });
       return;
     }
@@ -331,15 +325,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     });
   };
 
-  // junto = parte de outra mudança (troca de valor): devolve antes/depois e quem chamou mostra o Desfazer
-  const aplicarProximas = (editado, junto) => {
+  const aplicarProximas = (editado) => {
     const antes = proximasDaSerie(lancs, editado);
     const novoLista = aplicarNasProximas(lancs, editado);
     const idsAntes = new Set(antes.map((l) => l.id));
     const depois = novoLista.filter((l) => idsAntes.has(l.id));
     editar((d) => ({ ...d, lancamentos: aplicarNasProximas(d.lancamentos, editado) }));
     registrarLanc("mudou", `Você mudou os próximos de ${editado.desc} (${antes.length})`, antes, depois);
-    if (junto) return { antes, depois };
     mostrarToast(`${antes.length} próximos atualizados`, () => {
       trocar(depois, antes);
       registrarLanc("desfez", `Você desfez a mudança nos próximos de ${editado.desc}`, depois, antes);
@@ -1382,9 +1374,8 @@ function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) 
   const valor = valorDaConta(conta);
   const ok = Number.isFinite(valor) && valor > 0;
   const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
-  const [escopo, setEscopo] = useState(temProximas ? "proximas" : "esta");
-  const mes = MESES[Number(item.data.slice(5, 7)) - 1];
-  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? escopo : "esta"); };
+  // série: não escolhe nada aqui; depois de salvar vem a MESMA pergunta da edição inteira ("apenas este" / "atualizar próximos")
+  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? null : "esta"); };
   useTecladoConta({ dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: salvar, onFechar });
   const meta = [cat ? cat.nome : "Sem categoria",
     item.serie?.tipo === "fixo" ? `todo mês, dia ${item.data.slice(8)}` : item.serie?.tipo === "parcela" ? `${item.serie.n} de ${item.serie.total}` : null,
@@ -1401,12 +1392,6 @@ function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) 
         <button className="mc-ib mc-fv-fechar" aria-label="Cancelar" title="Cancelar (Esc)" onClick={onFechar}><X size={20} /></button>
       </div>
       <ValorGrande conta={conta} />
-      {temProximas && (
-        <div className="mc-seg mc-fv-seg">
-          <button className={escopo === "esta" ? "on" : ""} aria-pressed={escopo === "esta"} onClick={() => setEscopo("esta")}>Só {mes.toLowerCase()}</button>
-          <button className={escopo === "proximas" ? "on" : ""} aria-pressed={escopo === "proximas"} onClick={() => setEscopo("proximas")}>{mes} em diante</button>
-        </div>
-      )}
       <TecladoValor conta={conta} />
       <button className="mc-btn-p mc-fv-salvar" disabled={!ok} onClick={salvar}>
         {!ok ? "Coloque um valor" : mudou ? `Salvar ${fmtValor(valor)}` : "Salvar"}
