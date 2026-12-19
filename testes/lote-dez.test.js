@@ -146,7 +146,7 @@ describe("3 · criar categoria na hora de lançar", () => {
   async function abrirSeletor() {
     await act(async () => { window.dispatchEvent(new Event("oink-novo")); });
     await andar(100);
-    await clicar(caixa.querySelector(".mc-cat-bt"));
+    await clicar(caixa.querySelector(".mc-lv-todas")); // no celular o lançar mostra as mais usadas + "Todas"
     expect(document.querySelector(".mc-modal-lista")).toBeTruthy();
   }
 
@@ -165,7 +165,7 @@ describe("3 · criar categoria na hora de lançar", () => {
     expect(farm.length).toBe(1);
     expect(farm[0].tipo).toBe("despesa");
     expect(farm[0].arquivada).toBe(false);
-    expect(caixa.querySelector(".mc-cat-bt").textContent).toContain("Farmácia");
+    expect(caixa.querySelector(".mc-lv-cat.on").textContent).toContain("Farmácia");
     expect(document.querySelector(".mc-modal-lista")).toBe(null);
     // as outras categorias e os lançamentos ficaram como estavam
     expect(doc().categorias.filter((c) => c.nome !== "Farmácia")).toEqual(DOC.categorias);
@@ -184,7 +184,7 @@ describe("3 · criar categoria na hora de lançar", () => {
     await clicar(botao("Criar e usar"));
     await andar(3000);
     expect(doc().categorias).toEqual(DOC.categorias);
-    expect(caixa.querySelector(".mc-cat-bt").textContent).toContain("Mercado");
+    expect(caixa.querySelector(".mc-lv-cat.on").textContent).toContain("Mercado");
   });
 
   it("desistir do lançamento depois de criar não apaga a categoria nem lança nada", async () => {

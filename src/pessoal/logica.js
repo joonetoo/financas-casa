@@ -170,6 +170,41 @@ export function maioresEOutras(lista, max = 7) {
   };
 }
 
+// As categorias que você mais usa (lançar no celular): as `n` com mais lançamentos do tipo nos últimos
+// 90 dias até hoje (empate: a usada mais recente na frente). Faltando, completa com as outras ativas na
+// ordem da lista. Arquivadas ficam de fora. Só lê.
+export function maisUsadas(lancs, cats, tipo, hoje = hojeISO(), n = 7) {
+  const [a, m, d] = hoje.split("-").map(Number);
+  const desde = hojeISO(new Date(a, m - 1, d - 90));
+  const ativas = cats.filter((c) => c.tipo === tipo && !c.arquivada);
+  const uso = new Map();
+  for (const l of lancs) {
+    if (l.tipo !== tipo || l.data < desde || l.data > hoje) continue;
+    const u = uso.get(l.catId) || { n: 0, ult: "" };
+    uso.set(l.catId, { n: u.n + 1, ult: l.data > u.ult ? l.data : u.ult });
+  }
+  const usadas = ativas.filter((c) => uso.has(c.id))
+    .sort((x, y) => uso.get(y.id).n - uso.get(x.id).n || (uso.get(y.id).ult > uso.get(x.id).ult ? 1 : -1));
+  return usadas.concat(ativas.filter((c) => !uso.has(c.id))).slice(0, n);
+}
+
+// Descrições já usadas que combinam com o que foi digitado (sem acento), as mais recentes primeiro,
+// sem repetir e sem a que já está escrita igualzinha. Vazio = as últimas usadas desse tipo. Futuras
+// (as próximas de uma conta fixa) não contam. Só lê.
+export function sugestoesDesc(lancs, tipo, texto, hoje = hojeISO(), n = 6) {
+  const q = semAcento(texto);
+  const vistas = new Set();
+  const saida = [];
+  for (const l of [...lancs].sort((x, y) => (x.data < y.data ? 1 : -1))) {
+    const k = semAcento(l.desc);
+    if (l.tipo !== tipo || l.data > hoje || !k || vistas.has(k) || k === q || (q && !k.includes(q))) continue;
+    vistas.add(k);
+    saida.push(l.desc.trim());
+    if (saida.length >= n) break;
+  }
+  return saida;
+}
+
 // Os lançamentos da mesma série a partir deste (este incluído), em ordem.
 export function daquiPraFrente(lancs, item) {
   if (!item.serie) return [item];

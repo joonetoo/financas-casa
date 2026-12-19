@@ -4,7 +4,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio, Filtro, Caneta2,
+  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid,
 } from "../visual/Icone.jsx";
 import PORCO_PARADO from "../visual/img/porquinho-parado.webp";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -12,7 +12,7 @@ import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
-  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
+  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
   podeVoltar,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
@@ -1115,7 +1115,7 @@ function Selo({ pago, size = 28 }) {
 
 // Calendário no estilo Oink (no lugar do calendário cinza do sistema)
 const SEMANA_CURTA = ["D", "S", "T", "Q", "Q", "S", "S"];
-export function CampoData({ value, onChange, rotulo = "Data" }) {
+export function CampoData({ value, onChange, rotulo = "Data", texto, className = "" }) {
   const [aberto, setAberto] = useState(false);
   const [ym, setYmCal] = useState((value || hojeISO()).slice(0, 7));
   useEffect(() => { if (aberto) setYmCal((value || hojeISO()).slice(0, 7)); }, [aberto]);
@@ -1130,8 +1130,8 @@ export function CampoData({ value, onChange, rotulo = "Data" }) {
   const txt = value ? value.split("-").reverse().join("/") : "Escolher";
   return (
     <div className="mc-data">
-      <button type="button" className="mc-inp mc-data-bt" aria-label={`${rotulo}: ${txt}`} aria-expanded={aberto} onClick={() => setAberto((o) => !o)}>
-        <span>{txt}</span>
+      <button type="button" className={"mc-inp mc-data-bt " + className} aria-label={`${rotulo}: ${txt}`} aria-expanded={aberto} onClick={() => setAberto((o) => !o)}>
+        <span>{texto || txt}</span>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
       </button>
       {aberto && (
@@ -1250,6 +1250,8 @@ function useTecladoConta(acoes) {
     const tecla = (e) => {
       const k = e.key;
       const c = ref.current;
+      // escrevendo num campo (descrição, observação), as teclas são do campo
+      if (c.ativo === false || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
       const mapa = { "*": "×", "/": "÷", "-": "−", "+": "+" };
       if (/^\d$/.test(k)) c.dig(k);
       else if (k === "," || k === ".") c.dig(",");
@@ -1301,10 +1303,13 @@ function TecladoValor({ conta }) {
   );
 }
 
+// o valor que o teclado está mostrando agora (a conta feita, o que já estava ou o que foi digitado)
+const valorDaConta = (c) => (c.temOp ? c.res : c.fresh ? c.ini : lerValor(c.expr));
+
 // trocar só o valor de um lançamento (celular). Salva pelo MESMO caminho da edição completa.
 function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) {
   const conta = useConta(fmtValor(item.valor));
-  const valor = conta.temOp ? conta.res : conta.fresh ? conta.ini : lerValor(conta.expr);
+  const valor = valorDaConta(conta);
   const ok = Number.isFinite(valor) && valor > 0;
   const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
   const [escopo, setEscopo] = useState(temProximas ? "proximas" : "esta");
@@ -1391,9 +1396,16 @@ function FormLancamento({
   const [erro, setErro] = useState("");
   const [calc, setCalc] = useState(false);
   const set = (k, val) => setF((o) => ({ ...o, [k]: val }));
+  // lançar no celular começa pelo valor: teclado de números aberto, o resto embaixo (o Mac e o editar ficam como eram)
+  const novoCel = modo === "novo" && !larga;
+  const conta = useConta("");
+  const [teclado, setTeclado] = useState(true);
+  useTecladoConta({ ativo: novoCel && teclado, dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: () => setTeclado(false), onFechar });
+  const vConta = valorDaConta(conta);
+  const valorTxt = novoCel ? (Number.isFinite(vConta) && vConta > 0 ? fmtValor(vConta) : "") : f.valorTxt;
 
   const cat = catPorId[f.catId];
-  const valor = lerValor(f.valorTxt);
+  const valor = lerValor(valorTxt);
   const serieItens = item?.serie
     ? lancs.filter((l) => l.serie && l.serie.id === item.serie.id).sort((a, b) => (a.data < b.data ? -1 : 1))
     : [];
@@ -1415,7 +1427,7 @@ function FormLancamento({
     if (!(valor > 0)) return setErro("Coloque um valor maior que zero.");
     if (!f.data) return setErro("Escolha a data.");
     setErro("");
-    const pronto = { ...f, valor, parcelas: parcelasN };
+    const pronto = { ...f, valorTxt, valor, parcelas: parcelasN };
     if (modo === "novo") onSalvarNovo(pronto, deNovo);
     else onSalvarEdicao(pronto);
   };
@@ -1425,6 +1437,95 @@ function FormLancamento({
   // o bloco "Repetir" só existe ao lançar ou num avulso (igual a antes); aberto mostra as opções
   const podeRepetir = modo === "novo" || !item?.serie;
   const repAberto = !!(verRepetir || f.repetir);
+
+  const hoje = hojeISO();
+  const ontem = (() => { const [a, m, d] = hoje.split("-").map(Number); return hojeISO(new Date(a, m - 1, d - 1)); })();
+  let topCats = novoCel ? maisUsadas(lancs, cats, f.tipo, hoje, 7) : [];
+  if (novoCel && cat && cat.tipo === f.tipo && !topCats.some((c) => c.id === cat.id)) topCats = [cat, ...topCats.slice(0, 6)];
+  const sugs = novoCel ? sugestoesDesc(lancs, f.tipo, f.desc, hoje, 6) : [];
+  const fechaTeclado = () => setTeclado(false);
+
+  const blocoTipo = (
+    <div className="mc-seg mc-seg-tipo">
+      {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
+        <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
+      ))}
+    </div>
+  );
+  const blocoParcelas = f.repetir === "parcela" && (
+    <div className="mc-rep-linha">
+      <div className="mc-campo">
+        <span className="mc-rot">Parcelas</span>
+        <div className="mc-passo">
+          <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
+          <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} onFocus={fechaTeclado} aria-label="Número de parcelas" />
+          <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
+        </div>
+      </div>
+      <div className="mc-campo">
+        <span className="mc-rot">O valor que digitei é</span>
+        <div className="mc-seg">
+          <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
+          <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
+        </div>
+      </div>
+    </div>
+  );
+  const outroDia = f.data !== hoje && f.data !== ontem;
+  const miolCel = novoCel && (
+    <>
+      {blocoTipo}
+      <button type="button" className={"mc-lv-valor" + (teclado ? " on" : "")} aria-expanded={teclado}
+        aria-label={`Valor: ${valorTxt || "0,00"}. ${teclado ? "Fechar" : "Abrir"} o teclado`} onClick={() => setTeclado((x) => !x)}>
+        {f.repetir === "parcela" && <span className="mc-lv-rot">{f.modoValor === "parcela" ? "Valor da parcela" : "Valor total"}</span>}
+        <ValorGrande conta={conta} />
+      </button>
+      {teclado && <TecladoValor conta={conta} />}
+      <label className="mc-lv-desc">
+        <Pencil size={19} />
+        <input value={f.desc} placeholder="O que foi?" aria-label="Descrição" enterKeyHint="done"
+          onFocus={fechaTeclado} onChange={(e) => set("desc", e.target.value)} />
+      </label>
+      {sugs.length > 0 && (
+        <div className="mc-lv-sugs" aria-label="Sugestões de descrição">
+          {sugs.map((t) => <button key={t} type="button" onClick={() => { fechaTeclado(); set("desc", t); }}>{t}</button>)}
+        </div>
+      )}
+      <div className="mc-campo">
+        <span className="mc-rot">Categoria · as que você mais usa</span>
+        <div className="mc-lv-cats">
+          {topCats.map((c) => (
+            <button key={c.id} type="button" className={"mc-lv-cat" + (f.catId === c.id ? " on" : "")} aria-pressed={f.catId === c.id}
+              onClick={() => { fechaTeclado(); set("catId", f.catId === c.id ? null : c.id); }}>
+              <CatIcone cat={c} size={40} /><span>{c.nome}</span>
+            </button>
+          ))}
+          <button type="button" className="mc-lv-cat mc-lv-todas" onClick={() => { fechaTeclado(); setEscolhendoCat(true); }}>
+            <span className="mc-lv-todas-ic" aria-hidden="true"><LayoutGrid size={22} /></span><span>Todas</span>
+          </button>
+        </div>
+      </div>
+      <div className="mc-lv-chips">
+        <button type="button" className={"mc-lv-chip" + (f.data === hoje ? " on" : "")} aria-pressed={f.data === hoje} onClick={() => { fechaTeclado(); set("data", hoje); }}>Hoje</button>
+        <button type="button" className={"mc-lv-chip" + (f.data === ontem ? " on" : "")} aria-pressed={f.data === ontem} onClick={() => { fechaTeclado(); set("data", ontem); }}>Ontem</button>
+        <CampoData value={f.data} onChange={(v) => set("data", v)} rotulo={f.repetir === "parcela" ? "Data da 1ª parcela" : "Data"}
+          texto={outroDia ? f.data.split("-").reverse().join("/") : "Outro dia"} className={"mc-lv-chip" + (outroDia ? " on" : "")} />
+      </div>
+      <div className="mc-lv-chips mc-lv-rep">
+        <button type="button" className={"mc-lv-chip" + (f.repetir === "fixo" ? " on" : "")} aria-pressed={f.repetir === "fixo"}
+          onClick={() => { fechaTeclado(); set("repetir", f.repetir === "fixo" ? null : "fixo"); }}><Repeat size={17} /> Repetir</button>
+        <button type="button" className={"mc-lv-chip" + (f.repetir === "parcela" ? " on" : "")} aria-pressed={f.repetir === "parcela"}
+          onClick={() => { fechaTeclado(); set("repetir", f.repetir === "parcela" ? null : "parcela"); }}><Icone nome="card" size={17} /> Parcelar</button>
+        <label className="mc-chave mc-lv-pago">
+          <span>{f.tipo === "receita" ? "Já recebi" : "Já paguei"}</span>
+          <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
+          <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
+        </label>
+      </div>
+      {blocoParcelas}
+      {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
+    </>
+  );
 
   return (
     <div className="mc-form mc-form-lanc">
@@ -1446,11 +1547,9 @@ function FormLancamento({
           </div>
         )}
 
-        <div className="mc-seg mc-seg-tipo">
-          {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
-            <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
-          ))}
-        </div>
+        {miolCel}
+        {!novoCel && <>
+        {blocoTipo}
 
         <label className="mc-campo">
           <span className="mc-rot">Descrição</span>
@@ -1491,25 +1590,7 @@ function FormLancamento({
                     </button>
                   ))}
                 </div>
-                {f.repetir === "parcela" && (
-                  <div className="mc-rep-linha">
-                    <div className="mc-campo">
-                      <span className="mc-rot">Parcelas</span>
-                      <div className="mc-passo">
-                        <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
-                        <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} aria-label="Número de parcelas" />
-                        <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
-                      </div>
-                    </div>
-                    <div className="mc-campo">
-                      <span className="mc-rot">O valor que digitei é</span>
-                      <div className="mc-seg">
-                        <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
-                        <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {blocoParcelas}
                 {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
               </>
             )}
@@ -1529,6 +1610,7 @@ function FormLancamento({
           <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
           <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
         </label>
+        </>}
 
         {modo === "editar" && (
           <label className={"mc-chave" + (f.foraSoma ? " mc-chave-fora" : "")}>
@@ -1565,7 +1647,7 @@ function FormLancamento({
         {erro && <div className="mc-erro">{erro}</div>}
         <div className="mc-form-bts">
           {modo === "novo" && <button className="mc-btn-s" onClick={() => salvar(true)}>Salvar e lançar outra</button>}
-          <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={19} strokeWidth={2.6} /> Salvar</button>
+          <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={19} strokeWidth={2.6} /> {novoCel ? (valor > 0 ? `Lançar ${fmtValor(valor)}` : "Lançar") : "Salvar"}</button>
         </div>
       </div>
 

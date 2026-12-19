@@ -3,7 +3,8 @@
 //  3 · Minhas contas: mês curto no topo, "A pagar" com a conta de contas, valor num botão próprio;
 //  4 · trocar o valor com um toque: muda SÓ o valor, pelo mesmo caminho da edição (cofre + Desfazer),
 //      "só este mês" / "este e os próximos" numa série;
-//  5 · desmarcar o pago tem Desfazer de 10 s.
+//  5 · desmarcar o pago tem Desfazer de 10 s;
+//  6 · lançar começando pelo valor: as categorias mais usadas, sugestões de descrição, Hoje/Ontem, parcelar.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -23,6 +24,7 @@ vi.mock("../src/supa.js", () => ({
 }));
 const { default: Shell } = await import("../src/Shell.jsx");
 const { VERSAO } = await import("../src/Novidades.jsx");
+const { maisUsadas, sugestoesDesc } = await import("../src/pessoal/logica.js");
 
 vi.setConfig({ testTimeout: 20000 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -197,5 +199,106 @@ describe("5 · pago sem toque sem querer", () => {
     await andar(3000);
     expect(lanc("l1").pago).toBe(true);
     expect(acoes()).toContain("lanc:desfez");
+  });
+});
+
+describe("6 · contas por trás do lançar (só leem)", () => {
+  const cs = ["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((id) => cat(id, id.toUpperCase()));
+  const L = (catId, data, tipo = "despesa", desc = "x") => ({ id: catId + data + desc, tipo, desc, valor: 1, data, catId, pago: false });
+  it("maisUsadas: conta só os últimos 90 dias até hoje, desempata pela mais recente e completa com as outras", () => {
+    const lancs = [
+      L("c", "2026-12-01"), L("c", "2026-11-20"), L("c", "2026-10-01"),
+      L("b", "2026-12-05"), L("b", "2026-12-06"),
+      L("d", "2026-12-07"), L("d", "2026-09-01"), // a de setembro já passou dos 90 dias
+      L("a", "2026-08-01"), L("a", "2026-08-02"), L("a", "2026-08-03"), // velhas: não contam
+      L("e", "2027-01-08"), L("e", "2027-02-08"), L("e", "2027-03-08"), // futuras (fixa): não contam
+      L("f", "2026-12-08", "receita"),
+    ];
+    const r = maisUsadas(lancs, [...cs, { ...cat("z", "Arquivada"), arquivada: true }], "despesa", "2026-12-09", 7).map((c) => c.id);
+    expect(r).toEqual(["c", "b", "d", "a", "e", "f", "g"]);
+    expect(r).not.toContain("z");
+  });
+  it("sugestoesDesc: mais recentes primeiro, sem acento, sem repetir, sem futuras e sem a já escrita igual", () => {
+    const lancs = [
+      L("a", "2026-12-08", "despesa", "Farmácia"), L("a", "2026-12-01", "despesa", "farmacia "),
+      L("a", "2026-12-05", "despesa", "Feira"), L("a", "2027-01-05", "despesa", "Futura"),
+      L("a", "2026-12-07", "receita", "Freela"),
+    ];
+    expect(sugestoesDesc(lancs, "despesa", "", "2026-12-09")).toEqual(["Farmácia", "Feira"]);
+    expect(sugestoesDesc(lancs, "despesa", "farm", "2026-12-09")).toEqual(["Farmácia"]);
+    expect(sugestoesDesc(lancs, "despesa", "FARMÁCIA", "2026-12-09")).toEqual([]);
+  });
+});
+
+describe("6 · lançar começando pelo valor (celular)", () => {
+  const abrirNovo = async () => {
+    await act(async () => { window.dispatchEvent(new Event("oink-novo")); });
+    await andar(100);
+    expect(caixa.querySelector(".mc-form-lanc .mc-teclado")).toBeTruthy(); // abre com o teclado de números
+  };
+  const tk = (t) => [...caixa.querySelectorAll(".mc-form-lanc .mc-tk")].find((b) => b.textContent.trim() === t || b.getAttribute("aria-label") === t);
+  const digitar = async (el, v) => {
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    await act(async () => { set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await andar(20);
+  };
+
+  it("valor no teclado, descrição pela sugestão, categoria mais usada, Ontem e Já paguei", async () => {
+    await montar();
+    const antes = doc().lancamentos.length;
+    await abrirNovo();
+    for (const t of ["4", "8", "Vírgula", "9"]) await clicar(tk(t));
+    expect(botao("Lançar 48,90")).toBeTruthy();
+    const desc = caixa.querySelector(".mc-lv-desc input");
+    await act(async () => { desc.focus(); desc.dispatchEvent(new FocusEvent("focus")); });
+    await digitar(desc, "fei");
+    await clicar(botao("Feira", caixa.querySelector(".mc-lv-sugs")));
+    expect(desc.value).toBe("Feira");
+    // Educação e Mercado têm 2 lançamentos cada até hoje; Educação foi usada mais recente (08/12)
+    const tiles = [...caixa.querySelectorAll(".mc-lv-cat:not(.mc-lv-todas)")].map((b) => b.textContent.trim());
+    expect(tiles).toEqual(["Educação", "Mercado"]);
+    await clicar(botao("Mercado", caixa.querySelector(".mc-lv-cats")));
+    await clicar(botao("Ontem", caixa.querySelector(".mc-form-lanc")));
+    await clicar(caixa.querySelector(".mc-lv-pago input"));
+    await clicar(botao("Lançar 48,90"));
+    await andar(3000);
+    const novos = doc().lancamentos.slice(antes);
+    expect(novos.length).toBe(1);
+    expect(novos[0]).toMatchObject({ tipo: "despesa", desc: "Feira", valor: 48.9, data: "2026-12-08", catId: "c-merc", pago: true });
+    expect(novos[0].serie).toBeUndefined();
+    expect(acoes()).toContain("lanc:lancou");
+  });
+
+  it("parcelar: 3 parcelas de 100 viram 3 lançamentos de 100", async () => {
+    await montar();
+    const antes = doc().lancamentos.length;
+    await abrirNovo();
+    for (const t of ["1", "0", "0"]) await clicar(tk(t));
+    await clicar(botao("Parcelar", caixa.querySelector(".mc-form-lanc")));
+    expect(caixa.querySelector(".mc-lv-rot").textContent).toBe("Valor total");
+    await clicar(caixa.querySelector("[aria-label='Mais parcelas']"));
+    await clicar(botao("De cada parcela"));
+    await digitar(caixa.querySelector(".mc-lv-desc input"), "Tênis");
+    await clicar(botao("Lançar 100,00"));
+    await andar(3000);
+    const novos = doc().lancamentos.slice(antes);
+    expect(novos.map((l) => [l.valor, l.data, l.serie.n, l.serie.total])).toEqual([
+      [100, "2026-12-09", 1, 3], [100, "2027-01-09", 2, 3], [100, "2027-02-09", 3, 3],
+    ]);
+  });
+
+  it("sem valor não lança; Salvar e lançar outra deixa a folha aberta e zerada", async () => {
+    await montar();
+    const antes = doc().lancamentos.length;
+    await abrirNovo();
+    await clicar(botao("Lançar"));
+    expect(caixa.querySelector(".mc-erro").textContent).toContain("valor");
+    await clicar(tk("7"));
+    await clicar(botao("Salvar e lançar outra"));
+    await andar(3000);
+    expect(doc().lancamentos.length).toBe(antes + 1);
+    expect(caixa.querySelector(".mc-form-lanc .mc-teclado")).toBeTruthy();
+    expect(caixa.querySelector(".mc-vgrande-num").textContent).toContain("0");
+    expect(botao("Lançar 7,00")).toBeFalsy();
   });
 });

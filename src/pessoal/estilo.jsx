@@ -463,6 +463,33 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-tk.op{background:var(--o-trilho);font-weight:900}
 .mc-fv-salvar{width:100%;height:52px}
 @media (max-height:700px){.mc-tk{height:46px}.mc-vgrande-num b{font-size:40px}.mc-form-valor{gap:10px}}
+/* lançar no celular: começa pelo valor (teclado aberto), depois descrição, categorias mais usadas, data e repetir */
+.mc-lv-valor,.mc-lv-desc,.mc-lv-sugs,.mc-lv-cats,.mc-lv-chips,.mc-form-lanc .mc-teclado{flex-shrink:0}
+.mc-lv-valor{display:flex;flex-direction:column;align-items:stretch;width:100%;padding:0;border:none;background:transparent;color:var(--o-ink);font:inherit;cursor:pointer}
+.mc-lv-valor .mc-vgrande{margin:0;padding:2px 0 8px;border-bottom-color:var(--o-trilho)}
+.mc-lv-valor.on .mc-vgrande{border-bottom-color:var(--o-lima)}
+.mc-lv-rot{align-self:center;font-size:12.5px;font-weight:800;color:var(--o-faint)}
+.mc-lv-desc{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border-radius:17px;background:var(--o-bg);color:var(--o-soft)}
+.mc-lv-desc input{flex:1 1 auto;min-width:0;height:50px;border:none;background:transparent;outline:none;font:inherit;font-size:16px;font-weight:800;color:var(--o-ink)}
+.mc-lv-desc input::placeholder{color:var(--o-faint);opacity:1}
+.mc-lv-desc:focus-within{box-shadow:0 0 0 2px var(--o-ink)}
+.mc-lv-sugs{display:flex;gap:8px;overflow-x:auto;margin:-4px -18px 0;padding:0 18px 2px;scrollbar-width:none}
+.mc-lv-sugs::-webkit-scrollbar{display:none}
+.mc-lv-sugs button{flex-shrink:0;height:36px;padding:0 14px;border:none;border-radius:18px;background:var(--o-bg);color:var(--o-ink);font:inherit;font-size:13px;font-weight:800;white-space:nowrap}
+.mc-lv-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mc-lv-cat{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:76px;padding:8px 2px 6px;border:2px solid transparent;border-radius:18px;background:transparent;color:var(--o-ink);font:inherit;cursor:pointer;min-width:0}
+.mc-lv-cat > span:last-child{max-width:100%;font-size:12px;font-weight:800;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-lv-cat.on{border-color:var(--o-ink);background:var(--o-bg)}
+.mc-lv-todas-ic{width:40px;height:40px;border-radius:13px;border:1.5px dashed var(--o-faint);display:flex;align-items:center;justify-content:center;color:var(--o-soft)}
+.mc-lv-todas > span:last-child{color:var(--o-soft)}
+.mc-lv-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mc-lv-chips .mc-data{flex:0 0 auto}
+.mc-lv-chip{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;min-height:44px;width:auto;padding:0 16px;border:none;border-radius:22px;background:var(--o-bg);color:var(--o-ink);font:inherit;font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer}
+.mc-lv-chip.mc-data-bt{flex-direction:row-reverse}
+.mc-lv-chip.on{background:var(--o-ink);color:var(--o-bg)}
+.mc-lv-chip.on svg{color:inherit}
+.mc-lv-rep .mc-lv-pago{margin-left:auto;gap:10px;font-size:14px;padding:0 0 0 4px}
+@media (max-width:374px){.mc-lv-chip{padding:0 12px;font-size:13.5px}.mc-lv-rep{gap:6px}}
 /* calculadora do campo Valor */
 .mc-calc-portal{padding:0;margin:0;max-width:none}
 .mc-calc-fundo{z-index:80}
