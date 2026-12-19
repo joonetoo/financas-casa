@@ -42,9 +42,9 @@ const TELAS = [
     texto: (nome, n) => `Oi, ${nome}. O porquinho ganhou corpo, os ícones são novos e o que você mais faz ficou mais perto do dedo. Mostro o que mudou em ${EXTENSO[n]} telas.` },
   { id: "valor", titulo: "Trocar o valor com um toque", botao: "Próxima",
     texto: () => "Toque no valor da conta e digite o novo. Não precisa mais abrir a conta inteira para isso." },
-  { id: "lancar", titulo: "Lançar começa pelo valor", botao: "Próxima",
+  { id: "lancar", titulo: "Lançar começa pelo valor", botao: "Próxima", noCel: true,
     texto: () => "O teclado já abre nos números, e as categorias que você mais usa aparecem primeiro." },
-  { id: "casa", titulo: "Na Casa, um botão só para lançar", botao: "Próxima", soJoel: true,
+  { id: "casa", titulo: "Na Casa, um botão só para lançar", botao: "Próxima", soJoel: true, noCel: true,
     texto: () => "O botão redondo abre o lançamento direto. Editar e apagar ficaram nos três pontinhos de cada linha." },
   { id: "porco", titulo: "O porquinho acompanha o seu mês", botao: "Começar a usar",
     texto: () => "Ele comemora quando sobra e se assusta quando passa do orçamento. No Natal, no Ano novo, no Carnaval e na Páscoa ele entra na festa." },
@@ -129,7 +129,7 @@ function Ilustracao({ id }) {
           </span>
           <span className="bv-lin">
             <Tile nome="cart-large-2" cor="#E0733F" />
-            <span className="bv-nm"><b>Compra do mês</b><small>Mercado · 12 de dezembro</small></span>
+            <span className="bv-nm"><b>Compra do mês</b><small>Mercado</small></span>
             <span className="bv-val sem">−184,30</span>
             <span className="bv-tres"><Icone nome="menu-dots" size={20} /></span>
           </span>
@@ -248,7 +248,7 @@ export default function BoasVindas({ perfil, onFechar }) {
           <div className="bv-passo" key={tela.id} data-dir={dir} aria-live="polite">
             <div className="bv-bolinhas">
               <span aria-hidden="true">{telas.map((t, n) => <i key={t.id} className={n === i ? "on" : ""} />)}</span>
-              <small>{i + 1} de {telas.length}</small>
+              <small>{i + 1} de {telas.length}{tela.noCel && <span className="bv-nocel"> · no celular</span>}</small>
             </div>
             <h2 id="bv-tit">{tela.titulo}</h2>
             <p id="bv-txt">{tela.texto}</p>
@@ -365,6 +365,9 @@ html[data-tema="escuro"] .bv-veu{background:rgba(4,8,6,.66)}
 @keyframes bv-entra{from{opacity:0;transform:translateY(18px)}}
 @keyframes bv-vem-dir{from{opacity:0;translate:26px 0}}
 @keyframes bv-vem-esq{from{opacity:0;translate:-26px 0}}
+/* no Mac, as telas que mostram o jeito do celular dizem isso (lá o lançar continua no formulário de sempre e não há botão redondo) */
+.bv-nocel{display:none}
+@media (min-width:1000px){ .bv-nocel{display:inline} }
 @media (prefers-reduced-motion:reduce){
   .bv,.bv-folha,.bv-palco,.bv-passo{animation:none!important}
   .bv,.bv-bolinhas i{transition:none}
