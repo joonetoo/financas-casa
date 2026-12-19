@@ -5,6 +5,7 @@ import { Pisca, LogoPorco } from "./festas/Epoca.jsx";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
+import { mudancasCasa } from "./casaMudancas.js";
 import {
   comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa,
   idDaCopiaDeConflito, decidirLinhaLida, casaValida, legadoValido, valorDoCampoEditavel,
@@ -156,6 +157,7 @@ const CATS = [
 ];
 
 const VAR_CATS = CATS.filter((c) => !c.fixed);
+const ROTULOS_CATS = Object.fromEntries(CATS.map((c) => [c.key, c.label]));
 
 // Estado de uma categoria no mês, em três faixas: folga, apertado (>=85%) e
 // acima. Arredonda pra centavos antes de comparar — 1200 - 1200 dá
@@ -396,6 +398,15 @@ async function backupIfNeeded(goodData) {
 }
 
 const yearNow = () => String(new Date().getFullYear());
+// texto da nuvem → documento da Casa, ou null se não for JSON ou não tiver o formato da Casa
+const lerCasa = (texto) => {
+  try {
+    const d = JSON.parse(texto);
+    return casaValida(d) ? d : null;
+  } catch (e) {
+    return null;
+  }
+};
 // data e hora LOCAIS pro nome das cópias de segurança: 2026-12-18-213005
 const carimboDeArquivo = (d = new Date()) => {
   const p2 = (n) => String(n).padStart(2, "0");
@@ -715,6 +726,17 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   // a próxima mudança de `data` veio da nuvem (carregar/atualizar), não é edição
   const fromServerRef = useRef(false);
   const [conflito, setConflito] = useState(null);
+  // a última versão que está NA NUVEM (lida ou gravada daqui): cada gravação boa
+  // registra no cofre o que mudou desde ela (só pra quem edita, nunca pro "só ver")
+  const ultimoSalvoRef = useRef(null);
+  const registrarMudancas = (antes, depois) => {
+    if (soLeituraRef.current) return;
+    try {
+      for (const m of mudancasCasa(antes, depois, ROTULOS_CATS)) registrar(STORAGE_KEY, m);
+    } catch (e) {
+      console.error("Não consegui montar o registro de atividades da casa", e); // nunca atrapalha a gravação
+    }
+  };
 
   const openAno = (ano) => {
     setActiveAnoId(ano.id);
@@ -777,6 +799,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       if (oQueFazer === "usar") {
         finalData = lido;
         lastSyncedRef.current = res.updatedAt || null;
+        ultimoSalvoRef.current = lido;
         fromServerRef.current = true; // carregar não é editar: não grava nada
         if (!soLeituraRef.current) backupIfNeeded(finalData); // só pra ver: nada de backup nem foto
       } else if (soLeituraRef.current) {
@@ -864,6 +887,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         tentativasRef.current = []; // a linha mudou de carimbo: nenhuma antiga chega mais
         idConflitoRef.current = null;
         ok = true;
+        registrarMudancas(ultimoSalvoRef.current, enviado);
+        ultimoSalvoRef.current = enviado;
       }
     } catch (e) {
       console.error("Falha ao salvar", e);
@@ -928,6 +953,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       const minha = acharMinhaGravacao(tentativasRef.current, { updatedAt: linha.updatedAt, value: naNuvem });
       if (minha) {
         lastSyncedRef.current = linha.updatedAt;
+        registrarMudancas(ultimoSalvoRef.current, minha.doc);
+        ultimoSalvoRef.current = minha.doc;
         tentativasRef.current = [];
         idConflitoRef.current = null;
         pendingSaveRef.current = false;
@@ -947,6 +974,10 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     }
     const res = await storage.get(STORAGE_KEY);
     if (res.failed || !res.value) return falhou();
+    // a versão da nuvem precisa ter o formato da Casa: se vier estranha, nada muda aqui
+    // (fica com a daqui, avisa e tenta de novo) — nunca carrega lixo por cima
+    const daNuvem = lerCasa(res.value);
+    if (!daNuvem) return falhou();
     if (dirtyRef.current) {
       // editou durante a resolução: a cópia precisa levar essa edição também.
       // Se não der pra gravar, NÃO segue (senão a edição sumia em silêncio):
@@ -959,7 +990,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     dirtyRef.current = false;
     pendingSaveRef.current = false;
     fromServerRef.current = true;
-    setData(JSON.parse(res.value));
+    ultimoSalvoRef.current = daNuvem;
+    setData(daNuvem);
     setSaveError(false);
     setConflito({ quando: `${p2(d.getDate())}/${p2(d.getMonth() + 1)} às ${p2(d.getHours())}:${p2(d.getMinutes())}` });
   };
@@ -976,10 +1008,13 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       if (lastSyncedRef.current && Date.parse(s.updatedAt) === Date.parse(lastSyncedRef.current)) return;
       const res = await storage.get(STORAGE_KEY);
       if (res.failed || !res.value) return;
+      const daNuvem = lerCasa(res.value);
+      if (!daNuvem) return; // formato estranho: fica como está (e nada grava por cima sem edição)
       if (dirtyRef.current || savingRef.current) return; // editou enquanto buscava: fica com a daqui
       lastSyncedRef.current = res.updatedAt || null;
       fromServerRef.current = true;
-      setData(JSON.parse(res.value));
+      ultimoSalvoRef.current = daNuvem;
+      setData(daNuvem);
     } finally {
       puxandoRef.current = false;
     }

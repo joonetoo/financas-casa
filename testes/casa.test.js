@@ -455,3 +455,73 @@ describe("apagar todos os dados (começar do zero)", () => {
     expect(caixa.textContent).toContain("cópia de");
   });
 });
+
+describe("registro de atividades da Casa (cofre)", () => {
+  const daCasa = () => nuvem.historico.filter((e) => String(e.acao).startsWith("casa:"));
+
+  it("cada gravação boa registra no cofre o que mudou, sem o documento inteiro", async () => {
+    await abrirComLinha();
+    await lancar("84,30", "Feira do sábado");
+    await andar(100);
+    expect(daCasa()).toHaveLength(1);
+    expect(daCasa()[0].resumo).toContain('lançou "Feira do sábado" de 84,30');
+    expect(daCasa()[0].chave).toBe(CHAVE);
+    expect(daCasa()[0].depois.anos).toBeUndefined();
+  });
+
+  it("gravação que falhou não registra; registra quando finalmente grava", async () => {
+    await abrirComLinha();
+    nuvem.quando((op) => (op.tipo === "atualizar" ? "falha" : "ok"));
+    await lancar("10", "um");
+    await andar(100);
+    expect(daCasa()).toHaveLength(0);
+    nuvem.semRegra();
+    await andar(6000);
+    expect(daCasa()).toHaveLength(1);
+  });
+
+  it("abrir e atualizar com a versão de outro aparelho NÃO registra nada", async () => {
+    const doc = await abrirComLinha();
+    const outro = JSON.parse(JSON.stringify(doc));
+    outro.anos[0].months[0].antonio = 999;
+    nuvem.por(CHAVE, outro, "2026-11-13T13:00:00.000Z");
+    await andar(31000);
+    expect(daCasa()).toHaveLength(0);
+  });
+
+  it("só pra ver (Antonio): nunca registra", async () => {
+    const doc = await docBase();
+    nuvem = criarNuvemFalsa();
+    globalThis.__nuvemFalsa = nuvem;
+    nuvem.por(CHAVE, doc, T0);
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    raiz = createRoot(caixa);
+    await act(async () => { raiz.render(React.createElement(FinancasCasa, { soLeitura: true })); });
+    await andar(31000);
+    expect(nuvem.historico).toHaveLength(0);
+  });
+});
+
+describe("versão da nuvem em formato estranho depois de aberto", () => {
+  it("ao atualizar sozinho: fica como estava e não grava por cima", async () => {
+    await abrirComLinha();
+    const estranho = { anos: "quebrado" };
+    nuvem.por(CHAVE, estranho, "2026-11-13T13:00:00.000Z");
+    await andar(31000);
+    expect(naTela()).toBe(true);
+    expect(nuvem.ler(CHAVE)).toEqual(estranho);
+  });
+
+  it("no conflito: guarda a versão daqui à parte e NÃO carrega a estranha", async () => {
+    await abrirComLinha();
+    const estranho = { anos: [] };
+    nuvem.por(CHAVE, estranho, "2026-11-13T13:00:00.000Z");
+    await lancar("5", "daqui");
+    await andar(100);
+    expect(nuvem.ler(CHAVE)).toEqual(estranho);
+    expect(conflitos()).toHaveLength(1);
+    expect(naTela()).toBe(true);
+    expect(caixa.textContent).toContain("Erro ao salvar");
+  });
+});
