@@ -35,6 +35,9 @@ export function criarNuvemFalsa() {
   const historico = [];
   const pedidos = []; // tudo que o app pediu, na ordem
   let regra = () => "ok";
+  // o cofre (app_historico) tem regra própria: "ok" | "falha" | "sem-rede" | "pendura" | uma promessa
+  let regraCofre = () => "ok";
+  const envios = []; // cada remessa mandada ao cofre, com o que aconteceu
 
   function aplicar(op) {
     if (op.tipo === "ler") {
@@ -95,6 +98,19 @@ export function criarNuvemFalsa() {
       if (tabela === "app_historico") {
         return {
           insert(itens) {
+            const modo = regraCofre(itens) || "ok";
+            envios.push({ itens: copia(itens), modo });
+            // a regra pode devolver uma promessa: o teste decide QUANDO e COMO a remessa termina
+            if (modo && typeof modo.then === "function") {
+              return modo.then((m) => {
+                if (m === "falha") return { error: { message: "falha de mentira" } };
+                historico.push(...copia(itens));
+                return { error: null };
+              });
+            }
+            if (modo === "falha") return Promise.resolve({ error: { message: "falha de mentira" } });
+            if (modo === "sem-rede") return Promise.reject(new TypeError("Failed to fetch (de mentira)"));
+            if (modo === "pendura") return new Promise(() => {});
             historico.push(...copia(itens));
             return Promise.resolve({ error: null });
           },
@@ -129,7 +145,9 @@ export function criarNuvemFalsa() {
     linhas,
     historico,
     pedidos,
+    envios,
     quando(fn) { regra = fn; },
+    quandoCofre(fn) { regraCofre = fn; },
     semRegra() { regra = () => "ok"; },
     // põe uma linha direto (como se já existisse, ou como se OUTRO aparelho tivesse gravado)
     por(id, data, updated_at = new Date().toISOString()) {

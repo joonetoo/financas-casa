@@ -24,7 +24,7 @@ const normalizarDeTeste = (d) => {
   return d;
 };
 function Sonda() {
-  sonda.nv = useDocNuvem(CHAVE, { vazio: () => ({ v: 1, itens: [] }), normalizar: normalizarDeTeste });
+  sonda.nv = useDocNuvem(CHAVE, { vazio: () => ({ v: 1, itens: [] }), normalizar: normalizarDeTeste, valido: sonda.valido });
   return null;
 }
 const semInternet = (sem) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(!sem);
@@ -85,6 +85,68 @@ describe("abrir", () => {
     await andar(10000);
     expect(nuvem.pedidos.filter((p) => p.tipo !== "ler")).toHaveLength(0);
     expect(nuvem.ler(CHAVE)).toEqual({ v: 1, itens: ["a"] });
+  });
+});
+
+describe("formato conferido (valido)", () => {
+  const temItens = (d) => !!d && typeof d === "object" && Array.isArray(d.itens);
+
+  it("linha que existe em formato estranho: tela de erro e NADA grava, nem depois de editar", async () => {
+    nuvem.por(CHAVE, { itens: "isso não é lista" }, T0);
+    sonda.valido = temItens;
+    await abrir();
+    expect(sonda.nv.erroCarregar).toBe(true);
+    expect(sonda.nv.carregado).toBe(false);
+    await editar((d) => ({ ...d, itens: ["x"] })); // editar sem documento não faz nada
+    await andar(40000);
+    expect(nuvem.pedidos.filter((p) => p.tipo !== "ler")).toHaveLength(0);
+    expect(nuvem.ler(CHAVE)).toEqual({ itens: "isso não é lista" });
+  });
+
+  it("linha que existe mas é uma lista, texto ou número: tela de erro", async () => {
+    for (const estranho of [[1, 2], "texto", 0]) {
+      nuvem = criarNuvemFalsa();
+      globalThis.__nuvemFalsa = nuvem;
+      nuvem.por(CHAVE, estranho, T0);
+      sonda = { valido: temItens };
+      await abrir();
+      expect(sonda.nv.erroCarregar).toBe(true);
+      expect(nuvem.pedidos.filter((p) => p.tipo !== "ler")).toHaveLength(0);
+      await act(async () => { raiz.unmount(); });
+      caixa.remove();
+    }
+    raiz = null;
+  });
+
+  it("linha que não existe continua começando vazia (o valido não atrapalha)", async () => {
+    sonda.valido = temItens;
+    await abrir();
+    expect(sonda.nv.erroCarregar).toBe(false);
+    expect(sonda.nv.carregado).toBe(true);
+    expect(sonda.nv.doc).toEqual({ v: 1, itens: [] });
+  });
+
+  it("linha boa: carrega normal", async () => {
+    nuvem.por(CHAVE, { v: 1, itens: ["a"] }, T0);
+    sonda.valido = temItens;
+    await abrir();
+    expect(sonda.nv.carregado).toBe(true);
+    expect(sonda.nv.doc.itens).toEqual(["a"]);
+  });
+
+  it("a versão nova da nuvem vem em formato estranho ao atualizar sozinho: fica como estava e não grava por cima", async () => {
+    nuvem.por(CHAVE, { v: 1, itens: ["a"] }, T0);
+    sonda.valido = temItens;
+    await abrir();
+    const estranho = { itens: null };
+    nuvem.por(CHAVE, estranho, "2026-11-13T13:00:00.000Z");
+    await andar(31000);
+    expect(sonda.nv.doc.itens).toEqual(["a"]);
+    await acrescentar("mac");
+    await andar(6000);
+    expect(nuvem.ler(CHAVE)).toEqual(estranho); // a linha estranha não é sobrescrita
+    expect(conflitos()).toHaveLength(1); // a edição daqui foi guardada à parte
+    expect(nuvem.ler(conflitos()[0]).itens).toEqual(["a", "mac"]);
   });
 });
 

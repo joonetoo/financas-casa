@@ -261,3 +261,14 @@ describe("'Meus números do Oink' (só leitura)", () => {
     expect(nada.patr).toBe(0);
   });
 });
+
+const { calcValido } = await import("../src/invest/calc.js");
+describe("calcValido (formato da linha da Calculadora)", () => {
+  it("aceita o formato certo, com ou sem cenários", () => {
+    expect(calcValido({ atual: {} })).toBe(true);
+    expect(calcValido({ atual: {}, cenarios: [] })).toBe(true);
+  });
+  it("recusa formato estranho", () => {
+    for (const v of [null, [], "x", {}, { atual: 3 }, { atual: {}, cenarios: {} }]) expect(calcValido(v)).toBe(false);
+  });
+});

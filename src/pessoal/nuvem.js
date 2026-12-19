@@ -124,14 +124,19 @@ const gravarFila = (chave, fila) => {
 const filaMemoria = {};
 const enviando = {}; // uma remessa por vez POR LINHA (uma aba presa não segura a outra)
 const LOTE = 20;
-const marca = (e) => `${e.quando}|${e.acao}|${e.resumo || ""}`;
+// Cada registro ganha um número só dele (`_fila`), que fica só no aparelho (sai antes de ir pro
+// cofre): é por ele que se sabe o que já foi. Registros antigos, sem número, usam carimbo+ação+resumo.
+let contadorFila = 0;
+const marca = (e) => e._fila || `${e.quando}|${e.acao}|${e.resumo || ""}`;
+const semMarca = ({ _fila, ...e }) => e;
 export const filaToda = (chave) => lerFila(chave).concat(filaMemoria[chave] || []);
 
 // Guarda o registro primeiro NO APARELHO e depois manda pro cofre; se estiver
 // sem internet (ou o cofre ainda não existir), tenta de novo depois — nada se
 // perde no caminho.
 export function registrar(chave, entrada) {
-  const item = { chave, quando: new Date().toISOString(), aparelho: aparelho(), ...entrada };
+  const quando = new Date().toISOString();
+  const item = { chave, quando, aparelho: aparelho(), ...entrada, _fila: `${quando}#${Math.random().toString(36).slice(2, 8)}${++contadorFila}` };
   const fila = filaToda(chave).concat([item]);
   if (gravarFila(chave, fila)) filaMemoria[chave] = [];
   else filaMemoria[chave] = (filaMemoria[chave] || []).concat([item]);
@@ -148,7 +153,7 @@ export async function enviarFila(chave) {
     for (;;) {
       const lote = filaToda(chave).slice(0, LOTE);
       if (!lote.length) return;
-      const { error } = await supabase.from("app_historico").insert(lote);
+      const { error } = await supabase.from("app_historico").insert(lote.map(semMarca));
       if (error) return;
       const enviados = new Set(lote.map(marca));
       const fica = (e) => !enviados.has(marca(e));
@@ -156,7 +161,12 @@ export async function enviarFila(chave) {
       const naMemoria = (filaMemoria[chave] || []).filter(fica);
       // aproveita pra tentar guardar no aparelho o que estava só na memória
       if (gravarFila(chave, noAparelho.concat(naMemoria))) filaMemoria[chave] = [];
-      else { gravarFila(chave, noAparelho); filaMemoria[chave] = naMemoria; }
+      else if (gravarFila(chave, noAparelho)) filaMemoria[chave] = naMemoria;
+      else {
+        // nem a fila menor coube: tudo passa pra memória (senão o que já foi seria mandado de novo sem parar)
+        try { localStorage.removeItem(filaKey(chave)); } catch (e) { filaMemoria[chave] = naMemoria; return; }
+        filaMemoria[chave] = noAparelho.concat(naMemoria);
+      }
     }
   } catch (e) {
     /* sem rede: fica na fila */
