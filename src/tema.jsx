@@ -183,7 +183,6 @@ html[data-tema] .iv-tres span{text-transform:none;letter-spacing:0;font-size:12.
 html[data-tema] .cv-grupo h3{text-transform:none;letter-spacing:0;font-size:13px}
 html[data-tema] .cv-hero{border-radius:20px}
 html[data-tema] .iv-hero .mc-hero-num{font-size:40px;margin:6px 0 10px}
-html[data-tema] .iv-hero .mc-hero-ic{position:absolute;right:18px;top:18px}
 html[data-tema] .cf-sec{text-transform:lowercase;letter-spacing:0;font-size:13px;font-weight:800;padding:16px 8px 8px}
 html[data-tema] .cf-sec::first-letter{text-transform:uppercase}
 html[data-tema] .cf-caixa{border-radius:20px}

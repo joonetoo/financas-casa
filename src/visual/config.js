@@ -117,7 +117,6 @@ html[data-tema] .cf-modal .cf-linha-bts button{flex:1;height:50px;border:none;bo
 html[data-tema] .cf-modal .cf-linha-bts button:active:not(:disabled), html[data-tema] .cf-opcoes button:active:not(:disabled){transform:scale(.97)}
 html[data-tema] .cf-modal button:disabled{opacity:.5;cursor:default}
 html[data-tema] .cf-b-sec{background:var(--o-bg);color:var(--o-ink)}
-html[data-tema] .cf-b-pri{background:var(--o-lima);color:var(--o-lima-ink)}
 html[data-tema] .cf-b-verm{background:var(--o-ink);color:var(--o-bg)}
 html[data-tema] .cf-opcoes{display:flex;flex-direction:column;gap:8px}
 html[data-tema] .cf-opcoes button{min-height:52px;border:none;border-radius:26px;background:var(--o-bg);color:var(--o-ink);font:800 14.5px 'Nunito',sans-serif;text-align:left;

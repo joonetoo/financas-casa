@@ -22,7 +22,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-wrap button,.mc-wrap input,.mc-wrap textarea{font-family:'Nunito',sans-serif;color:inherit}
 .mc-wrap button{cursor:pointer}
 .mc-wrap button:focus-visible{outline:2px solid var(--o-ink);outline-offset:2px}
-.mc-centro{text-align:center;padding:60px 16px;color:var(--o-soft);max-width:440px}
 .mc-pos{color:var(--o-entrou)} .mc-neg{color:var(--o-saiu)} .mc-fraco{color:var(--o-faint)} .mc-peq{font-size:12.5px;font-weight:700}
 .mc-perigo{color:var(--o-saiu)!important}
 @keyframes mc-fade{from{opacity:0}}
@@ -34,7 +33,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 @keyframes mc-toast-sobe{from{opacity:0;transform:translateY(22px)}}
 @keyframes mc-tempo{to{transform:scaleX(0)}}
 @keyframes mc-barra{from{transform:translateX(-100%)}}
-@keyframes mc-aperta{from{transform:scale(1.07,.92)}}
 @keyframes mc-pisca{to{opacity:.3}}
 /* valor que troca por bolinhas (olho): passagem suave */
 .mc-vl{animation:mc-aparece .2s ease}
@@ -59,14 +57,11 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-btn-rosa{height:48px;padding:0 22px;border:none;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   background:var(--o-lima);color:var(--o-lima-ink);font-size:15.5px;font-weight:900;white-space:nowrap;flex-shrink:0;transition:transform .14s ease-out}
 .mc-wrap .mc-btn-rosa,.mc-wrap .o-cta,.mc-wrap .iv-bt-p,.mc-wrap .cv-bt{color:var(--o-lima-ink)}
-.mc-link{border:none;background:none;color:var(--o-ink);font-size:15px;font-weight:900;padding:10px 4px}
 
 /* ---------------- topo: porquinho · mês · busca · configurações ---------------- */
 .mc-cab{display:flex;align-items:center;gap:6px;min-height:46px}
-.mc-cab-porco{display:flex;flex-shrink:0}
 .mc-cab-esq{display:flex;align-items:baseline;gap:12px;min-width:0}
 .mc-cab-tit{margin:0;font-size:30px;font-weight:900;letter-spacing:-.025em;line-height:1.1;white-space:nowrap}
-.mc-cab-n{color:var(--o-faint);font-size:13px;font-weight:700;white-space:nowrap}
 .mc-cab > .mc-ib{width:42px;height:42px}
 .mc-periodo{flex:1 1 0;min-width:0;position:relative;display:flex;align-items:center;justify-content:space-between;gap:0;height:46px;padding:4px;border-radius:23px;background:var(--o-branco)}
 .mc-periodo > .mc-ib{position:relative;width:38px;height:38px;background:var(--o-bg)}
@@ -112,16 +107,9 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-wrap:not(.mc-larga) .mc-cab.buscando .mc-periodo{display:none}
 
 /* ---------------- cartão verde do saldo ---------------- */
-.mc-hero{margin-top:12px;padding:14px 16px}
-.mc-hero-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
 .mc-hero-rot{font-size:14px;font-weight:800;opacity:.85}
-.mc-hero .mc-olho{position:relative;width:34px;height:34px;background:rgba(255,255,255,.14);color:inherit}
-.mc-hero .mc-olho::after{content:"";position:absolute;inset:-5px}
-.mc-hero .mc-olho:focus-visible{outline-color:var(--o-sobre)}
-.mc-hero-meio{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mc-hero-num{font-weight:900;line-height:1.05;letter-spacing:-.025em;white-space:nowrap}
 .mc-hero-num small{font-size:.55em}
-.mc-hero .mc-hero-num{display:flex;align-items:flex-end;gap:6px;min-width:0;line-height:1;color:var(--o-sobre)}
 .mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
 .mc-hero-falta .mc-hero-num{color:var(--o-rosa)}
 .mc-hero-rs{font-size:18px;font-weight:800;letter-spacing:0;opacity:.75;margin-bottom:8px}
@@ -130,16 +118,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-hero-num.longo .mc-hero-int{font-size:34px}
 .mc-hero-num.longo .mc-hero-cent{font-size:18px;margin-bottom:4px}
 .mc-hero-num.longo .mc-hero-rs{font-size:15px;margin-bottom:6px}
-.mc-hero-ic{display:flex;flex-shrink:0;transform-origin:50% 100%}
-.mc-hero-ic.aperta{animation:mc-aperta .5s var(--o-chega) .62s}
-.mc-hero-es{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
-.mc-hero-es.dois{grid-template-columns:repeat(2,minmax(0,1fr))}
-.mc-mini{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.1);min-width:0}
-.mc-mini small{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;opacity:.85;white-space:nowrap}
-.mc-mini small i{width:7px;height:7px;border-radius:50%;background:var(--o-lima-base);flex-shrink:0}
-.mc-mini.s small i{background:var(--o-rosa)}
-.mc-mini.a small i{background:#FFD66B}
-.mc-mini b{font-size:14.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* celular (proposta de dezembro): cartão verde mais baixo e o porquinho 3D saindo por cima.
    O porquinho fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
 .mc-heroi3{position:relative;margin-top:30px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
@@ -173,9 +151,6 @@ html[data-epoca] .mc-porco3d{top:-30px}
   .mc-heroi3-sombra{right:34px;width:88px}
 }
 @media (prefers-reduced-motion:reduce){.mc-moeda3d{display:none}}
-/* cartão verde sozinho (a aba Investimentos usa esta peça) */
-.mc-hero-card{position:relative;overflow:hidden;border-radius:30px;padding:16px 18px;background:var(--o-heroi);color:var(--o-sobre)}
-.mc-hero-card .mc-hero-num{font-size:40px;margin:6px 0 10px}
 
 /* ---------------- filtros ---------------- */
 .mc-fbar{display:flex;align-items:center;gap:8px;margin-top:12px}

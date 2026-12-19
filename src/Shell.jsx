@@ -207,9 +207,6 @@ export default function Shell({ perfil }) {
         .sh-mais{background:var(--o-lima);color:var(--o-lima-ink)}
         .sh-cfg{background:var(--o-branco);color:var(--o-ink)}
         .sh-mais:active,.sh-cfg:active{transform:scale(.94)}
-        .sh-vazio{max-width:520px;margin:60px auto;padding:28px 22px;text-align:center;color:var(--o-soft);font-family:'Nunito',sans-serif;
-          border:1px dashed var(--o-line);border-radius:24px;line-height:1.6}
-        .sh-vazio b{display:block;font-size:22px;color:var(--o-ink);margin-bottom:6px}
       `}</style>
 
       <div className={(larga ? "sh-larga" : "") + (epoca === "ano" ? " fx-com-fundo" : "")}>
