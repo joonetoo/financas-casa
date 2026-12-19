@@ -416,3 +416,42 @@ describe("importar dados (troca tudo)", () => {
     expect(nuvem.ler(CHAVE)).toEqual(doc);
   });
 });
+
+describe("apagar todos os dados (começar do zero)", () => {
+  async function apagarTudo() {
+    await clicar(botao("Apagar todos os dados"));
+    await clicar(botao("Sim, apagar tudo"));
+    await andar(50);
+  }
+  const copias = () => nuvem.ids(`${CHAVE}-antes-apagar-`);
+
+  it("guarda uma cópia do que existia ANTES de apagar, e o Desfazer devolve tudo", async () => {
+    const doc = await abrirComLinha();
+    await apagarTudo();
+    expect(copias()).toHaveLength(1);
+    expect(nuvem.ler(copias()[0])).toEqual(doc);
+    expect(todosLancamentos(nuvem.ler(CHAVE))).toHaveLength(0);
+    expect(caixa.textContent).toContain("cópia de segurança ficou guardada");
+    await clicar(botao("Desfazer"));
+    await andar(50);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+  });
+
+  it("se a cópia não puder ser gravada, NÃO apaga nada e avisa", async () => {
+    const doc = await abrirComLinha();
+    nuvem.quando((op) => (op.tipo === "upsert" && op.id.includes("-antes-apagar-") ? "falha" : "ok"));
+    await apagarTudo();
+    await andar(6000);
+    expect(copias()).toHaveLength(0);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+    expect(nuvem.gravacoes(CHAVE)).toHaveLength(0);
+    expect(caixa.textContent).toContain("Nada foi apagado");
+  });
+
+  it("o texto do aviso não diz mais que não dá pra desfazer", async () => {
+    await abrirComLinha();
+    await clicar(botao("Apagar todos os dados"));
+    expect(caixa.textContent).not.toContain("Não dá pra desfazer");
+    expect(caixa.textContent).toContain("cópia de");
+  });
+});

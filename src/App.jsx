@@ -396,6 +396,11 @@ async function backupIfNeeded(goodData) {
 }
 
 const yearNow = () => String(new Date().getFullYear());
+// data e hora LOCAIS pro nome das cópias de segurança: 2026-12-18-213005
+const carimboDeArquivo = (d = new Date()) => {
+  const p2 = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+};
 
 const blankAno = (label) => ({ id: uid(), label: label || yearNow(), months: [] });
 
@@ -590,6 +595,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   const [menuAnoId, setMenuAnoId] = useState(null); // ano que o menu do mês está mostrando
   const toastIdRef = useRef(0);
   const importandoRef = useRef(false); // importar em andamento (evita toque duplo)
+  const apagandoRef = useRef(false); // "apagar tudo" guardando a cópia (evita toque duplo)
+  const [apagando, setApagando] = useState(false);
 
   const showToast = useCallback((msg, undoFn) => {
     const id = ++toastIdRef.current;
@@ -1163,6 +1170,47 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     );
   }
 
+  // avisos que valem em qualquer tela da Casa (inclusive no ano sem meses, que é onde
+  // "apagar tudo" deixa a tela: sem isso o Desfazer e o "erro ao salvar" nem apareciam)
+  const avisos = (
+    <>
+      {conflito && (
+        <div className="fc-conflito" role="alert">
+          <span>
+            <b>Este aparelho estava com uma versão antiga</b> — o app foi atualizado em outro
+            aparelho. Carreguei a versão mais nova. A última alteração feita aqui ({conflito.quando})
+            ficou guardada à parte, nada foi perdido: se faltar alguma coisa, dá pra recuperar.
+          </span>
+          <button type="button" onClick={() => setConflito(null)}>Entendi</button>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="fc-save-error" role="alert">
+          <span className="fc-save-error-dot" />
+          Erro ao salvar · tentando de novo…
+        </div>
+      )}
+
+      {toast && (
+        <div className="fc-toast">
+          <span>{toast.msg}</span>
+          {toast.undoFn && (
+            <button
+              className="fc-toast-undo"
+              onClick={() => {
+                toast.undoFn();
+                setToast(null);
+              }}
+            >
+              Desfazer
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   if (!month) {
     return (
       <div className="fc-wrap">
@@ -1201,6 +1249,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
             </button>
           )}
         </div>
+        {avisos}
       </div>
     );
   }
@@ -1502,15 +1551,31 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     setAddingAno(false);
   }
 
-  function resetAll() {
-    const previous = data;
+  // Apagar tudo: antes, guarda o que existe hoje numa linha à parte
+  // ("<linha>-antes-apagar-<data>-<hora>"), como o importar. Se a cópia não puder
+  // ser gravada, não apaga nada. Depois ainda tem o Desfazer de 10 s.
+  async function resetAll() {
+    if (apagandoRef.current) return;
+    apagandoRef.current = true;
+    setApagando(true);
+    try {
+      await storage.set(`${STORAGE_KEY}-antes-apagar-${carimboDeArquivo()}`, JSON.stringify(dataRef.current));
+    } catch (e) {
+      setConfirmReset(false);
+      showToast("Não consegui guardar uma cópia de segurança antes de apagar (sem internet?). Nada foi apagado — tente de novo.");
+      return;
+    } finally {
+      apagandoRef.current = false;
+      setApagando(false);
+    }
+    const previous = dataRef.current;
     const previousAnoId = activeAnoId;
     const previousMonthId = activeMonthId;
     const fresh = { anos: [blankAno()] };
     setData(fresh);
     openAno(fresh.anos[0]);
     setConfirmReset(false);
-    showToast("Todos os dados foram apagados.", () => {
+    showToast("Todos os dados foram apagados. Uma cópia de segurança ficou guardada.", () => {
       setData(previous);
       setActiveAnoId(previousAnoId);
       setActiveMonthId(previousMonthId);
@@ -1546,10 +1611,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     }
     importandoRef.current = true;
     try {
-      const d = new Date();
-      const p2 = (n) => String(n).padStart(2, "0");
-      const quando = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-      await storage.set(`${STORAGE_KEY}-antes-importar-${quando}`, JSON.stringify(dataRef.current));
+      await storage.set(`${STORAGE_KEY}-antes-importar-${carimboDeArquivo()}`, JSON.stringify(dataRef.current));
     } catch (e) {
       setImportError("Não consegui guardar uma cópia de segurança do que existe hoje (sem internet?). Nada foi mudado — tente de novo.");
       return;
@@ -2300,10 +2362,11 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         {confirmReset ? (
           <span className="fc-confirm-inline fc-confirm-inline-center">
             <span className="fc-confirm-text">
-              Apagar TODOS os anos, meses e lançamentos salvos? Não dá pra desfazer.
+              Apagar TODOS os anos, meses e lançamentos salvos? Antes eu guardo uma cópia de
+              segurança, e dá pra desfazer por 10 segundos.
             </span>
-            <button className="fc-danger-btn" onClick={resetAll}>
-              Sim, apagar tudo
+            <button className="fc-danger-btn" onClick={resetAll} disabled={apagando}>
+              {apagando ? "Guardando a cópia…" : "Sim, apagar tudo"}
             </button>
             <button className="fc-icon-btn" onClick={() => setConfirmReset(false)}>
               Cancelar
@@ -2317,40 +2380,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       </div>
       </>}
 
-      {conflito && (
-        <div className="fc-conflito" role="alert">
-          <span>
-            <b>Este aparelho estava com uma versão antiga</b> — o app foi atualizado em outro
-            aparelho. Carreguei a versão mais nova. A última alteração feita aqui ({conflito.quando})
-            ficou guardada à parte, nada foi perdido: se faltar alguma coisa, dá pra recuperar.
-          </span>
-          <button type="button" onClick={() => setConflito(null)}>Entendi</button>
-        </div>
-      )}
-
-      {saveError && (
-        <div className="fc-save-error" role="alert">
-          <span className="fc-save-error-dot" />
-          Erro ao salvar · tentando de novo…
-        </div>
-      )}
-
-      {toast && (
-        <div className="fc-toast">
-          <span>{toast.msg}</span>
-          {toast.undoFn && (
-            <button
-              className="fc-toast-undo"
-              onClick={() => {
-                toast.undoFn();
-                setToast(null);
-              }}
-            >
-              Desfazer
-            </button>
-          )}
-        </div>
-      )}
+      {avisos}
     </div>
   );
 }
