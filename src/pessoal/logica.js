@@ -114,6 +114,16 @@ export function totais(itens) {
   return { entradas: reais(e), saidas: reais(s), resultado: reais(e - s) };
 }
 
+// Cartão "A pagar" do Mac (etapa 4): as saídas ainda não pagas do período que contam na soma (a mesma regra
+// do "A pagar" do cartão verde), da data mais cedo pra mais tarde. Devolve os itens, o total e o último dia.
+// Só lê.
+export function aPagarDoPeriodo(itens) {
+  const lista = itens.filter((l) => !l.pago && l.tipo !== "receita" && !l.foraSoma)
+    .slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
+  const total = reais(lista.reduce((t, l) => t + cent(l.valor), 0));
+  return { itens: lista, total, ate: lista.length ? lista[lista.length - 1].data : null };
+}
+
 // Soma do que está marcado no modo "Selecionar" (só pra ver; não grava nada).
 // Diferente de `totais`: conta também os "fora da soma", porque foi o Joel que
 // escolheu cada um na mão (decidido em 2026-12-06). Paga ou a pagar soma igual.
@@ -128,6 +138,16 @@ export function somaMarcados(itens) {
     if (!l.pago) apagar++;
   }
   return { n: itens.length, entradas: reais(e), saidas: reais(s), resultado: reais(e - s), fora, apagar };
+}
+
+// "Voltar como estava" no registro de atividades (2026-12-18): só onde o registro
+// guardou o antes/depois de lançamentos ou categorias. Restaurar backup, apagar tudo
+// etc. não guardam (são grandes demais): ali o botão não aparece, em vez de dizer
+// "voltou como estava" sem mudar nada.
+export function podeVoltar(ev) {
+  const [alvo] = String(ev?.acao || "").split(":");
+  if (alvo !== "lanc" && alvo !== "cat") return false;
+  return (Array.isArray(ev.antes) && ev.antes.length > 0) || (Array.isArray(ev.depois) && ev.depois.length > 0);
 }
 
 // "Para onde foi": as SAÍDAS somadas por categoria, da maior pra menor.
@@ -158,6 +178,41 @@ export function maioresEOutras(lista, max = 7) {
     maiores: lista.slice(0, max),
     outras: { catIds: resto.map((x) => x.catId), total: reais(resto.reduce((t, x) => t + cent(x.total), 0)) },
   };
+}
+
+// As categorias que você mais usa (lançar no celular): as `n` com mais lançamentos do tipo nos últimos
+// 90 dias até hoje (empate: a usada mais recente na frente). Faltando, completa com as outras ativas na
+// ordem da lista. Arquivadas ficam de fora. Só lê.
+export function maisUsadas(lancs, cats, tipo, hoje = hojeISO(), n = 7) {
+  const [a, m, d] = hoje.split("-").map(Number);
+  const desde = hojeISO(new Date(a, m - 1, d - 90));
+  const ativas = cats.filter((c) => c.tipo === tipo && !c.arquivada);
+  const uso = new Map();
+  for (const l of lancs) {
+    if (l.tipo !== tipo || l.data < desde || l.data > hoje) continue;
+    const u = uso.get(l.catId) || { n: 0, ult: "" };
+    uso.set(l.catId, { n: u.n + 1, ult: l.data > u.ult ? l.data : u.ult });
+  }
+  const usadas = ativas.filter((c) => uso.has(c.id))
+    .sort((x, y) => uso.get(y.id).n - uso.get(x.id).n || (uso.get(y.id).ult > uso.get(x.id).ult ? 1 : -1));
+  return usadas.concat(ativas.filter((c) => !uso.has(c.id))).slice(0, n);
+}
+
+// Descrições já usadas que combinam com o que foi digitado (sem acento), as mais recentes primeiro,
+// sem repetir e sem a que já está escrita igualzinha. Vazio = as últimas usadas desse tipo. Futuras
+// (as próximas de uma conta fixa) não contam. Só lê.
+export function sugestoesDesc(lancs, tipo, texto, hoje = hojeISO(), n = 6) {
+  const q = semAcento(texto);
+  const vistas = new Set();
+  const saida = [];
+  for (const l of [...lancs].sort((x, y) => (x.data < y.data ? 1 : -1))) {
+    const k = semAcento(l.desc);
+    if (l.tipo !== tipo || l.data > hoje || !k || vistas.has(k) || k === q || (q && !k.includes(q))) continue;
+    vistas.add(k);
+    saida.push(l.desc.trim());
+    if (saida.length >= n) break;
+  }
+  return saida;
 }
 
 // Os lançamentos da mesma série a partir deste (este incluído), em ordem.
@@ -213,6 +268,10 @@ export const proximasDaSerie = (lancs, item) =>
 export const proxMes = (item) => ({ ...item, data: somaMeses(item.data, 1) });
 
 // Garante o formato em dados antigos/importados (só acrescenta padrões).
+// A linha que veio da nuvem é mesmo da Minhas contas? (lista de lançamentos obrigatória)
+export const docValido = (d) => !!d && typeof d === "object" && !Array.isArray(d)
+  && Array.isArray(d.lancamentos) && (d.categorias === undefined || Array.isArray(d.categorias));
+
 export function normalizar(doc) {
   const out = { v: 1, ...doc };
   out.categorias = Array.isArray(doc?.categorias) ? doc.categorias : [];
@@ -223,6 +282,12 @@ export function normalizar(doc) {
 export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
   "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// "seg, 07": o dia curto das listas do Mac (cartão "A pagar")
+export function diaCurto(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return `${DIAS_SEMANA[new Date(a, m - 1, d).getDay()].toLowerCase()}, ${p2(d)}`;
+}
 
 export const nomeMes = (ym) => `${MESES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 export function nomeDia(iso) {

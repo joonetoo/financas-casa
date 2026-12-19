@@ -7,7 +7,9 @@
 export const CSS_INVEST = `
 /* ---------- a página ---------- */
 html[data-tema] .mc-wrap.iv{max-width:1320px;padding:18px 16px 24px;font-weight:700}
-html[data-tema] .mc-wrap.iv.mc-larga{padding:24px 28px 28px 12px}
+html[data-tema] .mc-wrap.iv.mc-larga{padding:26px 32px 28px}
+/* Natal (Mac): as luzinhas do cartão não encostam no "Minha carteira" */
+html[data-tema][data-epoca="natal"] .mc-wrap.iv.mc-larga .iv-hero{padding-top:32px}
 
 /* ---------- topo ---------- */
 html[data-tema] .mc-wrap.iv .iv-topo{display:flex;align-items:center;gap:8px;margin:0 0 12px;min-height:44px}
@@ -112,7 +114,7 @@ html[data-tema] .mc-wrap.iv .mc-toast,html[data-tema] .mc-wrap.iv .cv-toast{posi
 html[data-tema] .mc-wrap.iv .mc-toast:has(button),html[data-tema] .mc-wrap.iv .cv-toast:has(button){padding-right:8px}
 html[data-tema] .mc-wrap.iv .mc-toast button,html[data-tema] .mc-wrap.iv .cv-toast button{height:36px;padding:0 14px;border:none;border-radius:18px;background:var(--o-lima);color:var(--o-lima-ink);
   font:900 13.5px 'Nunito',sans-serif;cursor:pointer;flex-shrink:0}
-html[data-tema] .mc-wrap.iv.mc-larga .mc-toast,html[data-tema] .mc-wrap.iv.mc-larga .cv-toast{bottom:28px;left:calc(50% + 121px)}
+html[data-tema] .mc-wrap.iv.mc-larga .mc-toast,html[data-tema] .mc-wrap.iv.mc-larga .cv-toast{bottom:28px;left:calc(50% + 118px)}
 @keyframes iv-toast{from{opacity:0;transform:translate(-50%,22px)}}
 
 /* ---------- cor do texto dos botões (a Minhas contas manda todo botão herdar a cor do texto; aqui cada um volta a ter a sua) ---------- */

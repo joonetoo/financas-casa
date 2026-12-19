@@ -9,7 +9,7 @@ export const CSS_CONFIG = `
 @keyframes cf-veu{from{opacity:0}}
 html[data-tema] .cf-tela{position:fixed;inset:0;z-index:55;background:var(--o-bg);overflow-y:auto;font-family:'Nunito',sans-serif;color:var(--o-ink);
   backdrop-filter:none;-webkit-backdrop-filter:none;animation:cf-chega .36s var(--o-chega)}
-html[data-tema] .cf-tela.cf-larga{left:242px}
+html[data-tema] .cf-tela.cf-larga{left:236px}
 html[data-tema] .cf-tela ::selection{background:var(--o-lima);color:var(--o-lima-ink)}
 html[data-tema] .cf-in{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
 html[data-tema] .cf-larga .cf-in{max-width:620px;padding:26px 28px 44px}
@@ -100,6 +100,7 @@ html[data-tema] .cf-tela .cf-msg button:focus-visible{outline-color:var(--o-bg)}
 html[data-tema] .cf-fim{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:32px 0 8px}
 html[data-tema] .cf-fim .oink-logo{font-size:30px;margin-top:6px;color:var(--o-ink)}
 html[data-tema] .cf-fim div{font-size:13px;color:var(--o-faint);font-weight:700}
+html[data-tema] .cf-fim .cf-credito{font-size:12px;color:var(--o-faint);font-weight:700;margin-top:6px}
 
 /* ---------- janelas ("Exportar uma aba", "Restaurar este backup?") ---------- */
 html[data-tema] .cf-modal-fundo{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(16px + env(safe-area-inset-bottom));
@@ -116,7 +117,6 @@ html[data-tema] .cf-modal .cf-linha-bts button{flex:1;height:50px;border:none;bo
 html[data-tema] .cf-modal .cf-linha-bts button:active:not(:disabled), html[data-tema] .cf-opcoes button:active:not(:disabled){transform:scale(.97)}
 html[data-tema] .cf-modal button:disabled{opacity:.5;cursor:default}
 html[data-tema] .cf-b-sec{background:var(--o-bg);color:var(--o-ink)}
-html[data-tema] .cf-b-pri{background:var(--o-lima);color:var(--o-lima-ink)}
 html[data-tema] .cf-b-verm{background:var(--o-ink);color:var(--o-bg)}
 html[data-tema] .cf-opcoes{display:flex;flex-direction:column;gap:8px}
 html[data-tema] .cf-opcoes button{min-height:52px;border:none;border-radius:26px;background:var(--o-bg);color:var(--o-ink);font:800 14.5px 'Nunito',sans-serif;text-align:left;

@@ -128,10 +128,12 @@ function tabelaHistorico() {
 }
 
 const sessao = { user: { id: "previa", email: EMAIL_DA_PREVIA } };
+// "?entrar" no endereço da prévia mostra a tela de entrada (sem sessão)
+const semSessao = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrar");
 
 export const supabase = {
   auth: {
-    getSession: async () => ({ data: { session: sessao }, error: null }),
+    getSession: async () => ({ data: { session: semSessao ? null : sessao }, error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     // inofensivos: na prévia não existe entrada de verdade
     signOut: async () => ({ error: null }),

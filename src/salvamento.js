@@ -23,3 +23,13 @@ export function estadoSalvamento() {
   }
   return { ocupado, erro, tudoSalvo: !ocupado && !erro };
 }
+
+// Espera até `ms` milissegundos tudo ficar salvo (conferindo a cada `passo`). true = tudo salvo.
+export async function esperarTudoSalvo(ms = 6000, passo = 200) {
+  const fim = Date.now() + ms;
+  for (;;) {
+    if (estadoSalvamento().tudoSalvo) return true;
+    if (Date.now() >= fim) return false;
+    await new Promise((r) => setTimeout(r, passo));
+  }
+}

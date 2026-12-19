@@ -104,7 +104,8 @@ export const aparelho = () => {
 const filaKey = (chave) => `fc-hist-fila:${chave}`;
 const lerFila = (chave) => {
   try {
-    return JSON.parse(localStorage.getItem(filaKey(chave)) || "[]");
+    const f = JSON.parse(localStorage.getItem(filaKey(chave)) || "[]");
+    return Array.isArray(f) ? f : [];
   } catch (e) {
     return [];
   }
@@ -112,39 +113,110 @@ const lerFila = (chave) => {
 const gravarFila = (chave, fila) => {
   try {
     localStorage.setItem(filaKey(chave), JSON.stringify(fila));
-  } catch (e) { /* aparelho sem espaço: segue só na memória */ }
+    return true;
+  } catch (e) {
+    return false; // aparelho sem espaço
+  }
 };
 
+// O que não coube no aparelho (sem espaço) espera aqui, na memória, até ser enviado.
+// A fila inteira é sempre: o que está guardado no aparelho + o que está na memória, nessa ordem.
 const filaMemoria = {};
-let enviando = false;
+const enviando = {}; // uma remessa por vez POR LINHA (uma aba presa não segura a outra)
+const LOTE = 20;
+// Cada registro ganha um número só dele (`_fila`), que fica só no aparelho (sai antes de ir pro
+// cofre): é por ele que se sabe o que já foi. Registros antigos, sem número, usam carimbo+ação+resumo.
+let contadorFila = 0;
+const marca = (e) => e._fila || `${e.quando}|${e.acao}|${e.resumo || ""}`;
+const semMarca = ({ _fila, ...e }) => e;
+export const filaToda = (chave) => lerFila(chave).concat(filaMemoria[chave] || []);
 
 // Guarda o registro primeiro NO APARELHO e depois manda pro cofre; se estiver
 // sem internet (ou o cofre ainda não existir), tenta de novo depois — nada se
 // perde no caminho.
 export function registrar(chave, entrada) {
-  const item = { chave, quando: new Date().toISOString(), aparelho: aparelho(), ...entrada };
-  const fila = lerFila(chave).concat(filaMemoria[chave] || [], [item]);
-  filaMemoria[chave] = [];
-  gravarFila(chave, fila);
+  const quando = new Date().toISOString();
+  const item = { chave, quando, aparelho: aparelho(), ...entrada, _fila: `${quando}#${Math.random().toString(36).slice(2, 8)}${++contadorFila}` };
+  const fila = filaToda(chave).concat([item]);
+  if (gravarFila(chave, fila)) filaMemoria[chave] = [];
+  else filaMemoria[chave] = (filaMemoria[chave] || []).concat([item]);
   enviarFila(chave);
 }
 
+// O cofre recusou o que foi mandado (erro 4xx: permissão, registro grande ou estragado). Rede caída,
+// cofre fora do ar (5xx), sessão vencendo (401), demora (408) e excesso de pedidos (429) não contam:
+// nesses casos não é culpa do registro e tudo só espera a próxima tentativa.
+const recusaDoRegistro = (status) => status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+
+// Manda a fila em remessas pequenas, na ordem. Deu certo: tira da fila SÓ o que foi
+// enviado (pelo carimbo de cada registro, não pela posição: outra janela do app pode
+// ter mexido na fila nesse meio-tempo). Deu errado: fica tudo na fila pra próxima.
+// Se o cofre recusar a remessa, manda um por um: os que ele aceita saem da fila e os que ele
+// recusa CONTINUAM nela (nada se perde) e são tentados de novo da próxima vez. Antes, um único
+// registro recusado prendia a fila inteira daquela linha pra sempre.
 export async function enviarFila(chave) {
-  if (enviando) return;
-  const fila = lerFila(chave);
-  if (!fila.length) return;
-  enviando = true;
+  if (enviando[chave]) return;
+  enviando[chave] = true;
+  const recusados = new Set(); // marcas recusadas NESTA passada (só pra não tentar de novo agora)
   try {
-    const { error } = await supabase.from("app_historico").insert(fila);
-    if (!error) {
-      // tira só o que foi enviado (algo pode ter entrado na fila enquanto isso)
-      const atual = lerFila(chave);
-      gravarFila(chave, atual.slice(fila.length));
+    for (;;) {
+      const lote = filaToda(chave).filter((e) => !recusados.has(marca(e))).slice(0, LOTE);
+      if (!lote.length) return;
+      const { error, status } = await supabase.from("app_historico").insert(lote.map(semMarca));
+      let foram = lote;
+      if (error) {
+        if (!recusaDoRegistro(status)) return;
+        foram = [];
+        for (const e of lote) {
+          let r;
+          try { r = await supabase.from("app_historico").insert([semMarca(e)]); } catch (x) { break; } // a rede caiu no meio
+          if (!r.error) foram.push(e);
+          else if (recusaDoRegistro(r.status)) recusados.add(marca(e));
+          else break;
+        }
+        // ninguém passou: não é coisa de um registro só (ex.: sem permissão pra nada); espera a próxima
+        if (!foram.length) return;
+      }
+      if (!tirarDaFila(chave, foram)) return; // o aparelho não deixou mexer na fila: para aqui (senão mandaria de novo)
     }
   } catch (e) {
     /* sem rede: fica na fila */
   } finally {
-    enviando = false;
+    enviando[chave] = false;
+  }
+}
+
+// tira da fila (aparelho + memória) os registros que já chegaram no cofre; false = não conseguiu
+function tirarDaFila(chave, foram) {
+  const enviados = new Set(foram.map(marca));
+  const fica = (e) => !enviados.has(marca(e));
+  const noAparelho = lerFila(chave).filter(fica);
+  const naMemoria = (filaMemoria[chave] || []).filter(fica);
+  // aproveita pra tentar guardar no aparelho o que estava só na memória
+  if (gravarFila(chave, noAparelho.concat(naMemoria))) filaMemoria[chave] = [];
+  else if (gravarFila(chave, noAparelho)) filaMemoria[chave] = naMemoria;
+  else {
+    // nem a fila menor coube: tudo passa pra memória (senão o que já foi seria mandado de novo sem parar)
+    try { localStorage.removeItem(filaKey(chave)); } catch (e) { filaMemoria[chave] = naMemoria; return false; }
+    filaMemoria[chave] = noAparelho.concat(naMemoria);
+  }
+  return true;
+}
+
+// Quando chegou no cofre a última "foto do dia" desta linha (2026-12-18, pro "Último backup"
+// das Configurações valer pra todos os aparelhos). { quando: ISO | null } ou { failed: true }.
+export async function ultimaFoto(chave) {
+  try {
+    const { data, error } = await supabase
+      .from("app_historico")
+      .select("quando")
+      .eq("chave", chave).eq("acao", "foto")
+      .order("quando", { ascending: false })
+      .limit(1);
+    if (error) return { failed: true };
+    return { quando: data?.[0]?.quando || null };
+  } catch (e) {
+    return { failed: true };
   }
 }
 
@@ -157,7 +229,7 @@ export async function lerHistorico(chave, limite = 300) {
       .order("quando", { ascending: false })
       .limit(limite);
     if (error) return { failed: true, error };
-    const pendentes = lerFila(chave).filter((e) => e.acao !== "foto").reverse();
+    const pendentes = filaToda(chave).filter((e) => e.acao !== "foto").reverse();
     return { itens: pendentes.map((e) => ({ ...e, pendente: true })).concat(data || []) };
   } catch (e) {
     return { failed: true };
@@ -166,7 +238,9 @@ export async function lerHistorico(chave, limite = 300) {
 
 /* ---------------- o gancho ---------------- */
 
-export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
+// `valido(valor)`: o que veio da nuvem tem o formato desta aba? Se a linha existe mas veio
+// num formato estranho, é tela de erro e NADA grava — nunca "começa do zero" por cima dela.
+export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true }) {
   const [doc, setDoc] = useState(null);
   const [carregado, setCarregado] = useState(false);
   const [erroCarregar, setErroCarregar] = useState(false);
@@ -210,13 +284,17 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
         return;
       }
       let d;
+      if (res.value != null && !valido(res.value)) {
+        setErroCarregar(true);
+        return;
+      }
       if (res.value) {
         d = normalizar(res.value);
         lastSyncedRef.current = res.updatedAt || null;
         fromServerRef.current = true; // carregar não é editar
         fotoDoDia(chave, res.value);
       } else {
-        d = normalizar(vazio()); // linha nova: grava na primeira edição
+        d = normalizar(vazio()); // linha nova: é criada já ao abrir, só com "inserir se não existe" (se outro aparelho criou antes, vira conflito com cópia)
       }
       setDoc(d);
       setCarregado(true);
@@ -323,7 +401,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
       return falhou();
     }
     const res = await nuvem.get(chave);
-    if (res.failed || !res.value) return falhou();
+    if (res.failed || !res.value || !valido(res.value)) return falhou();
     // Arruma a versão da nuvem ANTES de mexer em qualquer marca: se ela vier
     // num formato que quebra o `normalizar`, nada pode ter mudado aqui (senão,
     // 5 s depois, este aparelho gravaria o dele por cima da versão do outro).
@@ -354,7 +432,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
       if (s.failed || !s.updatedAt) return;
       if (lastSyncedRef.current && Date.parse(s.updatedAt) === Date.parse(lastSyncedRef.current)) return;
       const res = await nuvem.get(chave);
-      if (res.failed || !res.value) return;
+      if (res.failed || !res.value || !valido(res.value)) return;
       if (dirtyRef.current || savingRef.current) return;
       let daNuvem; // arruma antes de mexer nas marcas: se quebrar, nada muda aqui
       try { daNuvem = normalizar(res.value); } catch (e) { return; }

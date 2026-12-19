@@ -35,6 +35,11 @@ export function criarNuvemFalsa() {
   const historico = [];
   const pedidos = []; // tudo que o app pediu, na ordem
   let regra = () => "ok";
+  // o cofre (app_historico) tem regra própria: "ok" | "falha" | "sem-rede" | "pendura" | uma promessa
+  //   | "recusa" (o cofre recusa a remessa: status 403, como a regra do banco faria)
+  let regraCofre = () => "ok";
+  let lerCofreFalha = false; // true = ler o cofre dá erro
+  const envios = []; // cada remessa mandada ao cofre, com o que aconteceu
 
   function aplicar(op) {
     if (op.tipo === "ler") {
@@ -94,7 +99,38 @@ export function criarNuvemFalsa() {
     from(tabela) {
       if (tabela === "app_historico") {
         return {
+          // leitura do cofre: select().eq().neq().order().limit() (o que o app usa)
+          select() {
+            const filtros = [];
+            let ordem = null;
+            const b = {
+              eq(c, v) { filtros.push((r) => r[c] === v); return b; },
+              neq(c, v) { filtros.push((r) => r[c] !== v); return b; },
+              order(c, o = {}) { ordem = { c, asc: o.ascending !== false }; return b; },
+              limit(n) {
+                if (lerCofreFalha) return Promise.resolve({ data: null, error: { message: "falha de mentira" } });
+                let data = copia(historico.filter((r) => filtros.every((f) => f(r))));
+                if (ordem) data.sort((x, y) => (x[ordem.c] < y[ordem.c] ? -1 : x[ordem.c] > y[ordem.c] ? 1 : 0) * (ordem.asc ? 1 : -1));
+                return Promise.resolve({ data: data.slice(0, n), error: null });
+              },
+            };
+            return b;
+          },
           insert(itens) {
+            const modo = regraCofre(itens) || "ok";
+            envios.push({ itens: copia(itens), modo });
+            // a regra pode devolver uma promessa: o teste decide QUANDO e COMO a remessa termina
+            if (modo && typeof modo.then === "function") {
+              return modo.then((m) => {
+                if (m === "falha") return { error: { message: "falha de mentira" } };
+                historico.push(...copia(itens));
+                return { error: null };
+              });
+            }
+            if (modo === "falha") return Promise.resolve({ error: { message: "falha de mentira" } });
+            if (modo === "sem-rede") return Promise.reject(new TypeError("Failed to fetch (de mentira)"));
+            if (modo === "recusa") return Promise.resolve({ error: { message: "new row violates row-level security policy", code: "42501" }, status: 403 });
+            if (modo === "pendura") return new Promise(() => {});
             historico.push(...copia(itens));
             return Promise.resolve({ error: null });
           },
@@ -129,7 +165,10 @@ export function criarNuvemFalsa() {
     linhas,
     historico,
     pedidos,
+    envios,
     quando(fn) { regra = fn; },
+    quandoCofre(fn) { regraCofre = fn; },
+    falharLeituraDoCofre(sim = true) { lerCofreFalha = sim; },
     semRegra() { regra = () => "ok"; },
     // põe uma linha direto (como se já existisse, ou como se OUTRO aparelho tivesse gravado)
     por(id, data, updated_at = new Date().toISOString()) {

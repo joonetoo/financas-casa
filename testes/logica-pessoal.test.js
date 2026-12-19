@@ -405,3 +405,14 @@ describe("texto", () => {
     expect(semAcento(null)).toBe("");
   });
 });
+
+const { docValido } = await import("../src/pessoal/logica.js");
+describe("docValido (formato da linha da Minhas contas)", () => {
+  it("aceita o formato certo, com ou sem categorias", () => {
+    expect(docValido({ lancamentos: [] })).toBe(true);
+    expect(docValido({ lancamentos: [], categorias: [] })).toBe(true);
+  });
+  it("recusa formato estranho", () => {
+    for (const v of [null, [], "x", 3, {}, { lancamentos: "x" }, { lancamentos: [], categorias: {} }]) expect(docValido(v)).toBe(false);
+  });
+});

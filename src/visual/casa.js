@@ -120,7 +120,11 @@ export const CSS_CASA = `
 .fc-hero-rs{font-size:.42em;font-weight:800;letter-spacing:0;opacity:.75}
 .fc-hero-valor{display:inline-flex;align-items:baseline}
 .fc-hero-cent{font-size:.5em;opacity:.7}
-.fc-hero-porco{display:flex;flex-shrink:0}
+.fc-hero-resumo{position:relative}
+.fc-porco3d{position:absolute;right:-16px;top:-6px;width:156px;height:156px;z-index:3}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:38px}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 118px)}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:124px}
 .fc-hero-divide{display:flex;gap:4px;height:8px;margin:14px 0 10px}
 .fc-hero-divide i{display:block;height:100%;min-width:8px;border-radius:4px;transform-origin:left center;animation:fc-cresce .7s var(--o-chega) .1s backwards}
 .fc-div-a{background:var(--o-lima-base)}
@@ -182,7 +186,10 @@ export const CSS_CASA = `
 .fc-chip-quickadd b{font-weight:900;color:var(--o-ink)}
 .fc-add-row{display:grid;grid-template-columns:minmax(0,1fr) 106px 50px;gap:8px;margin-top:12px}
 .fc-add-row .fc-input{width:100%;height:50px;padding:0 18px;border-radius:25px}
-.fc-add-row .fc-input + .fc-input{padding:0 16px}
+.fc-add-row .fc-campo-valor .fc-input{padding:0 16px}
+/* no Mac os rótulos somem e os campos ficam como sempre (o rótulo não vira caixa) */
+.fc-campo{display:contents}
+.fc-campo-rot{display:none}
 .fc-add-row .fc-icon-btn-solid{width:50px;height:50px;padding:0;border-radius:50%}
 .fc-quickadd{margin-top:10px}
 .fc-quickadd-label{display:block;padding:0 4px 8px;font-size:12.5px;font-weight:800;color:var(--o-faint)}
@@ -296,40 +303,128 @@ export const CSS_CASA = `
   animation:fc-aviso-desce .45s var(--o-chega)}
 .fc-save-error-dot{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;animation:fc-pulso 1.2s ease-in-out infinite}
 
+/* ---------------- só no celular (proposta de dezembro) ---------------- */
+@media (max-width:999px){
+  /* topo numa faixa só: logo · mês · olho e configurações; as sub-abas embaixo */
+  .fc-header{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"logo mes acoes" "tabs tabs tabs";align-items:center;column-gap:8px;row-gap:12px}
+  .fc-topo, .fc-barra{display:contents}
+  .fc-topo-porco{grid-area:logo}
+  .fc-brand{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .fc-topo-acoes{grid-area:acoes}
+  .fc-tabs{grid-area:tabs}
+  .fc-period{grid-area:mes;position:static;min-width:0}
+  .fc-period-pill{height:48px;padding:3px}
+  .fc-period-arrow{width:40px;height:40px;background:transparent}
+  .fc-period-label{padding:0 2px;font-size:15px}
+  .fc-mes-longo{display:none}
+  .fc-mes-curto{display:inline}
+  /* criar o próximo mês continua no menu do mês ("Adicionar …") */
+  .fc-period-add{display:none}
+  .fc-mes-menu{top:60px}
+
+  /* cartão verde mais baixo, Antonio e Joel numa linha */
+  .fc-hero{padding:14px 16px 12px}
+  /* Natal: as luzinhas correm na borda de cima do cartão; o título desce pra não ficar embaixo delas */
+  html[data-epoca="natal"] .fc-hero{padding-top:26px}
+  .fc-hero-eyebrow{margin-bottom:4px;font-size:13px}
+  .fc-hero-number{font-size:36px}
+  .fc-porco3d{right:-10px;top:-4px;width:128px;height:128px}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:30px}
+  /* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa tem enfeite em cima do cartão): cartão e porquinho descem um pouco */
+  html[data-epoca] .fc-hero-resumo:has(.fc-porco3d){padding-top:14px}
+  html[data-epoca] .fc-porco3d{top:10px}
+  .fc-hero-resumo > .fx-enfeite{top:2px}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 100px)}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:104px}
+  .fc-hero-divide{margin:12px 0 8px}
+  .fc-pessoas{column-gap:14px}
+  .fc-pes{display:flex;align-items:center;gap:6px;padding:0;background:transparent}
+  .fc-hero-avatar{display:none}
+  .fc-pes-nome{font-size:12.5px;flex-shrink:0}
+  .fc-hero-chip-value{font-size:14px}
+  .fc-hero .fc-amount-btn{min-height:44px;margin:-10px 0}
+
+  /* lançar: categorias numa faixa que rola, com o ícone; campos com rótulo e um botão grande */
+  .fc-tab-content > .fc-cat-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}
+  .fc-tab-content > .fc-cat-chips::-webkit-scrollbar{display:none}
+  .fc-tab-content > .fc-cat-chips .fc-chip{flex-shrink:0;height:44px;padding:0 14px 0 6px;border-radius:22px}
+  .fc-tab-content > .fc-cat-chips .fc-chip-icon{display:inline-flex;width:32px;height:32px}
+  .fc-add-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px;padding:10px;border-radius:24px;background:var(--o-sf)}
+  .fc-campo{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;height:58px;padding:0 14px;border-radius:17px;background:var(--o-bg);cursor:text}
+  .fc-campo-rot{display:block;font-size:11.5px;font-weight:800;color:var(--o-faint)}
+  .fc-add-row .fc-campo .fc-input{width:100%;height:26px;padding:0;border-radius:0;background:transparent;box-shadow:none;font-size:16px;font-weight:900}
+  .fc-campo:focus-within{box-shadow:0 0 0 2px var(--o-ink)}
+  .fc-add-row .fc-campo .fc-input::placeholder{color:var(--o-faint);opacity:1;font-weight:800}
+  .fc-add-row .fc-lancar-em{grid-column:1 / -1;width:100%;height:50px;padding:0 16px;border-radius:25px;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* cada lançamento: ícone, nome inteiro, valor e os três pontinhos (Editar / Apagar) */
+  .fc-linha-cel{position:relative;gap:10px;min-height:62px;padding:6px 0}
+  .fc-linha-cel .fc-env-icon{width:40px;height:40px;flex-shrink:0}
+  .fc-linha-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .fc-linha-txt b{font-size:15px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+  .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
+  .fc-linha-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
+  @media (max-width:374px){ .fc-pessoas .fc-so-cel{display:none} }
+  .fc-linha-editando .fc-icon-btn-solid{width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
+}
+
+/* três pontinhos (Editar / Apagar): lista do celular e "Últimos lançamentos" do Mac */
+.fc-linha-mais{position:relative;flex-shrink:0;width:44px;height:44px;margin-right:-8px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--o-soft);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.fc-linha-mais[aria-expanded="true"]{background:var(--o-bg);color:var(--o-ink)}
+.fc-linha-menu{position:absolute;right:0;top:calc(100% - 8px);z-index:45;display:flex;flex-direction:column;min-width:172px;padding:6px;border-radius:20px;
+  background:var(--o-branco);box-shadow:var(--o-sombra-flut);transform-origin:100% 0;animation:fc-menu .24s var(--o-chega)}
+.fc-linha-menu button{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:none;border-radius:14px;background:transparent;color:var(--o-ink);font:inherit;font-size:15px;font-weight:800;text-align:left;cursor:pointer}
+.fc-linha-menu button:active{background:var(--o-bg)}
+.fc-linha-menu .fc-linha-apagar{color:var(--neg)}
+
 /* ---------------- Mac (janela larga) ---------------- */
 @media (min-width:1000px){
-  .fc-wrap{padding:24px 28px 28px 12px;font-size:14.5px}
+  .fc-wrap{padding:26px 32px 28px;font-size:14.5px}
   .fc-wrap .fc-so-mac{display:inline}
   .fc-wrap .fc-so-cel{display:none}
-  .fc-header{gap:14px;padding-top:0;margin-bottom:18px}
-  .fc-topo{gap:16px;min-height:52px}
-  .fc-topo-porco, .fc-wrap .fc-cfg-btn{display:none}
-  .fc-brand{flex-direction:row;align-items:baseline;gap:12px}
+  /* proposta de dezembro (etapa 4): uma faixa só — título · mês · sub-abas · olho e Lançar */
+  .fc-header{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px 14px;padding-top:0;margin-bottom:22px}
+  .fc-topo, .fc-barra{display:contents}
+  .fc-brand{order:1;flex-direction:row;align-items:baseline;gap:12px;flex:0 0 auto}
+  .fc-period{order:2}
+  .fc-tabs{order:3;flex:0 0 auto;width:auto;display:flex;height:46px}
+  .fc-topo-acoes{order:4;margin-left:auto;gap:8px}
+  @media (max-width:1359px){ .fc-tabs{order:5} }
+  .fc-topo-porco, .fc-wrap .fc-cfg-btn, .fc-subtitle{display:none}
   .fc-brand-name{flex-shrink:0;font-size:30px;letter-spacing:-.025em;overflow:visible}
-  .fc-subtitle{font-size:13px;white-space:nowrap}
-  .fc-topo-acoes{gap:8px}
-  .fc-wrap .fc-hide-btn{width:48px;height:48px}
-  .fc-wrap .fc-lancar{display:inline-flex;height:48px}
-  .fc-barra{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}
-  .fc-tabs{flex:0 0 auto;width:470px}
-  .fc-tab{height:40px}
+  .fc-wrap .fc-hide-btn{width:46px;height:46px}
+  .fc-wrap .fc-lancar{display:inline-flex;height:46px}
+  .fc-tab{flex:0 0 auto;height:38px;padding:0 20px}
   .fc-tab-long{display:inline}
   .fc-tab-short{display:none}
-  .fc-period{gap:10px}
-  .fc-period-pill{flex:0 0 auto;height:48px;gap:4px;padding:0 5px}
-  .fc-period-arrow{width:38px;height:38px}
-  .fc-period-label{height:38px;font-size:15px}
-  .fc-period-add{width:48px;height:48px}
+  .fc-tabs .fc-tab:last-of-type .fc-tab-long{display:none}
+  .fc-tabs .fc-tab:last-of-type .fc-tab-short{display:inline}
+  .fc-period{gap:8px}
+  .fc-period-pill{flex:0 0 auto;height:46px;gap:2px;padding:0 3px}
+  .fc-period-arrow{width:40px;height:40px}
+  .fc-period-label{height:40px;font-size:15px}
+  .fc-period-add{width:46px;height:46px}
   .fc-mes-menu{right:auto;width:340px}
   .fc-mes-item{min-height:44px}
   .fc-mes-abrir{height:44px;font-size:14.5px}
   .fc-mes-lixo{width:36px;height:36px}
 
-  .fc-hero-resumo{flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:20px}
-  .fc-hero{flex:1 1 360px;max-width:400px;min-width:0;padding:20px 20px 12px}
+  /* Resumo: em cima o cartão verde com o porquinho e as contas fixas; embaixo orçamentos e últimos (1,3 : 1) */
+  .fc-hero-resumo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"hero fixas" "orc ult";gap:20px;align-items:start}
+  .fc-hero-resumo:not(:has(.fc-hero)){grid-template-areas:"orc fixas" "orc ult"}
+  html[data-epoca] .fc-hero-resumo:has(.fc-hero){margin-top:34px}
+  .fc-hero{grid-area:hero;align-self:stretch;position:relative;min-width:0;min-height:256px;padding:22px 26px 14px;border-radius:32px;container-type:inline-size}
+  .fc-hero > .fx-enfeite{top:-42px}
+  .fc-hero.o-heroi::before{display:none}
+  html[data-epoca="natal"] .fc-hero{padding-top:34px}
+  .fc-hero-bola{position:absolute;bottom:26px;right:44px;width:min(214px,34cqw);height:min(214px,34cqw);border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+  .fc-hero-sombra{position:absolute;right:calc(4px + min(292px,46cqw) * .27);bottom:12px;width:calc(min(292px,46cqw) * .46);height:20px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+  .fc-porco-mac{position:absolute;bottom:4px;right:4px;width:min(292px,46cqw);height:min(292px,46cqw);z-index:4;transform-origin:50% 92%}
+  .fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% + 34px - min(292px,46cqw))}
   .fc-hero-eyebrow{margin-bottom:8px}
-  .fc-hero-number{font-size:50px}
-  .fc-hero-porco{display:none}
+  .fc-hero-number{font-size:60px}
+  .fc-porco3d,.fc-hero-resumo > .fx-enfeite{display:none}
   .fc-hero-divide{margin:16px 0 8px}
   .fc-pessoas{display:flex;flex-direction:column;gap:0}
   .fc-pes{grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto;grid-template-areas:"av nome valor" "av nota valor";column-gap:11px;row-gap:0;
@@ -337,31 +432,62 @@ export const CSS_CASA = `
   .fc-hero-avatar{width:34px;height:34px;font-size:15px}
   .fc-pes-nome{align-self:end;font-size:15px;font-weight:800;opacity:1}
   .fc-pes-nota{display:block;grid-area:nota;align-self:start;font-size:12px;font-weight:700;opacity:.75}
+  /* cartão estreito (janela menor): some a notinha e o nome ocupa as duas linhas. Tem que vir DEPOIS das regras acima, senão elas ganham e o nome cai em cima da notinha */
+  @container (max-width:520px){ .fc-hero-number{font-size:48px} .fc-pes-nota{display:none} .fc-pes-nome{align-self:center;grid-row:1 / span 2} }
   .fc-hero-chip-value{justify-self:end;padding-right:12px;font-size:15.5px}
   .fc-hero .fc-amount-btn{justify-self:end;flex-direction:row-reverse;justify-content:center;gap:7px;height:36px;padding:0 12px;border-radius:18px;background:rgba(255,255,255,.14)}
   .fc-hero .fc-amount-btn::after{inset:-4px}
   .fc-hero .fc-input-amount{width:132px;height:36px;margin:0;border-radius:18px;font-size:15.5px}
 
-  .fc-orc{flex:999 1 560px;padding:20px 22px 6px;border-radius:28px;background:var(--o-sf)}
-  .fc-orc-topo{padding:0;margin-bottom:10px}
+  /* Orçamentos do mês: duas colunas, cada categoria com ícone, nome, "resta", barra e "usou de orçamento" */
+  .fc-orc{grid-area:orc;min-width:0;padding:20px 22px 12px;border-radius:30px;background:var(--o-sf)}
+  .fc-orc-topo{padding:0;margin-bottom:8px}
   .fc-orc-topo span{font-size:12.5px}
-  .fc-orc-lista{padding:0;border-radius:0;background:transparent}
-  .fc-orc-cab, .fc-env-card{display:grid;grid-template-columns:40px minmax(0,1.4fr) minmax(0,1.2fr) 110px 150px;column-gap:20px;align-items:center}
-  .fc-orc-cab{padding:4px 0 8px;font-size:12.5px;font-weight:800;color:var(--o-faint)}
-  .fc-orc-cab span:first-child{grid-column:1 / span 2}
-  .fc-orc-cab span:nth-child(n+3){text-align:right}
-  .fc-env-card{min-height:66px}
-  .fc-orc-lista > button:first-of-type{border-top:1px solid var(--o-trilho)}
-  .fc-env-corpo, .fc-env-l1, .fc-env-l2{display:contents}
-  .fc-wrap .fc-env-card .fc-env-icon{grid-column:1;grid-row:1;width:40px;height:40px}
-  .fc-env-txt{grid-column:2;grid-row:1;gap:1px;margin-left:-8px}
-  .fc-env-budget{display:block;font-size:12px;font-weight:700;color:var(--o-faint)}
-  .fc-env-gauge{grid-column:3;grid-row:1;height:8px;border-radius:8px}
-  .fc-env-usou{grid-column:4;grid-row:1;text-align:right;font-size:14.5px;font-weight:900;color:var(--o-ink)}
-  .fc-wrap .fc-env-usou .fc-so-mac{display:block}
-  .fc-env-usou small{display:block;font-size:12px;font-weight:700;color:var(--o-faint)}
-  .fc-env-resta{grid-column:5;grid-row:1;justify-content:flex-end}
-  .fc-env-resta .o-etq{height:26px}
+  .fc-orc-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;padding:0;border-radius:0;background:transparent}
+  @container (max-width:560px){ .fc-orc-lista{grid-template-columns:minmax(0,1fr)} .fc-orc-topo .fc-so-mac{display:none} }
+  .fc-orc{container-type:inline-size}
+  .fc-orc-cab{display:none}
+  .fc-env-card{display:flex;align-items:center;gap:12px;min-height:76px;padding:8px 6px;margin:0 -6px;border-radius:18px;border:none}
+  .fc-orc-lista > button:first-of-type{border-top:none}
+  .fc-wrap .fc-env-card .fc-env-icon{width:42px;height:42px;flex-shrink:0}
+  .fc-env-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .fc-env-l1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .fc-env-l2{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+  .fc-env-txt{min-width:0}
+  .fc-env-name{font-size:15px;font-weight:900}
+  .fc-env-budget{display:none}
+  .fc-env-gauge{display:block;flex:none;width:100%;height:8px;border-radius:8px}
+  .fc-env-usou{text-align:left;font-size:12.5px;font-weight:700;color:var(--o-faint)}
+  .fc-wrap .fc-env-usou .fc-so-mac{display:none}
+  .fc-wrap .fc-env-usou .fc-so-cel{display:inline}
+  .fc-env-resta{flex-shrink:0}
+  .fc-env-resta .o-etq{height:auto;padding:0;background:transparent;font-size:13.5px;font-weight:900}
+  .fc-env-empty{grid-column:1 / -1}
+
+  /* cartões novos do Mac: Contas fixas e Últimos lançamentos */
+  .fc-card-mac{min-width:0;padding:20px 22px 12px;border-radius:30px;background:var(--o-sf)}
+  .fc-fixas-mac{grid-area:fixas;align-self:stretch}
+  .fc-ultimos-mac{grid-area:ult}
+  .fc-card-topo{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .fc-card-topo h2{margin:0;font-size:17px;font-weight:900;letter-spacing:-.01em}
+  .fc-card-topo span{font-size:12.5px;font-weight:800;color:var(--o-faint)}
+  .fc-card-link{height:32px;margin:-6px -10px -6px 0;padding:0 10px;border:none;border-radius:16px;background:transparent;color:var(--o-soft);font:800 12.5px 'Nunito',sans-serif;cursor:pointer}
+  .fc-mac-linha{position:relative;display:flex;align-items:center;gap:10px;min-height:62px;border-top:1px solid var(--o-trilho)}
+  .fc-card-topo + .fc-mac-linha{border-top:none}
+  .fc-mac-linha-bt{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:12px;padding:6px 0;border:none;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:14px}
+  .fc-mac-linha-bt .fc-env-icon{width:42px;height:42px;flex-shrink:0}
+  .fc-mac-linha .fc-linha-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .fc-mac-linha .fc-linha-txt b{font-size:14.5px;font-weight:900;line-height:1.22;overflow-wrap:anywhere}
+  .fc-mac-linha .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
+  .fc-mac-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
+  .fc-fixas-mac .fc-mac-valor{display:inline-flex;align-items:center;height:38px;padding:0 12px;border-radius:13px;background:var(--o-bg)}
+  .fc-fixa-ok, .fc-fixa-falta{flex-shrink:0;width:28px;height:28px;margin:0 2px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .fc-fixa-ok{background:var(--o-lima);color:var(--o-lima-ink)}
+  .fc-fixa-falta{position:relative;border:2px dashed var(--o-faint);background:transparent}
+  button.fc-fixa-falta{cursor:pointer}
+  button.fc-fixa-falta::after{content:"";position:absolute;inset:-9px}
+  .fc-mac-mais{position:relative;flex-shrink:0}
+  .fc-card-mais{width:100%;height:44px;margin:6px 0 6px;border:none;border-radius:22px;background:var(--o-bg);color:var(--o-ink);font:800 13.5px 'Nunito',sans-serif;cursor:pointer}
 
   .fc-cat-chips{gap:8px}
   .fc-chip{height:40px;padding:0 15px 0 6px;border-radius:20px;font-size:14px}
@@ -391,7 +517,9 @@ export const CSS_CASA = `
   .fc-mes-item:not(.on) .fc-mes-abrir:hover{background:var(--o-bg)}
   .fc-mes-lixo:hover, .fc-icon-btn-trash:hover{background:var(--o-er-f);color:var(--o-er-t)}
   .fc-mes-add:hover{background:color-mix(in srgb, var(--o-ink) 6%, var(--o-bg))}
-  .fc-env-card:hover, .fc-env-empty:hover{background:color-mix(in srgb, var(--o-ink) 4%, transparent)}
+  .fc-env-card:hover, .fc-env-empty:hover, .fc-mac-linha-bt:hover{background:color-mix(in srgb, var(--o-ink) 4%, transparent)}
+  button.fc-fixa-falta:hover{border-style:solid;border-color:var(--o-ink)}
+  .fc-card-link:hover, .fc-card-mais:hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-bg));color:var(--o-ink)}
   .fc-chip:not(.fc-chip-active):not(.fc-chip-quickadd):hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-branco))}
   .fc-chip-quickadd:hover{border-color:var(--o-ink);color:var(--o-ink)}
   .fc-amount-btn:hover{background:var(--o-bg)}

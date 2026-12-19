@@ -297,3 +297,14 @@ describe("números na tela", () => {
     for (const t of ["abc", "12abc", "1e3", "0x10", "1,2,3", "--5"]) expect(Number.isNaN(lerNumero(t))).toBe(true);
   });
 });
+
+const { docValido } = await import("../src/invest/logica.js");
+describe("docValido (formato da linha de Investimentos)", () => {
+  it("aceita o formato certo, com ou sem metas", () => {
+    expect(docValido({ investimentos: [] })).toBe(true);
+    expect(docValido({ investimentos: [], metas: [] })).toBe(true);
+  });
+  it("recusa formato estranho", () => {
+    for (const v of [null, [], "x", {}, { investimentos: {} }, { investimentos: [], metas: "x" }]) expect(docValido(v)).toBe(false);
+  });
+});

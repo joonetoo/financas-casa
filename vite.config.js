@@ -40,6 +40,9 @@ function gerarServiceWorker() {
       const html = fs.readFileSync(indexPath, "utf8");
       const achados = new Set();
       for (const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)) achados.add(m[1]);
+      // tudo o que o build pôs em assets/ (pedaços carregados depois, imagens do porquinho): sem internet a tela precisa deles
+      const pastaAssets = path.join(dist, "assets");
+      if (fs.existsSync(pastaAssets)) for (const f of fs.readdirSync(pastaAssets).sort()) achados.add(`./assets/${f}`);
       ["./manifest.json", "./favicon-32.png", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"].forEach((f) => {
         if (fs.existsSync(path.join(dist, f.slice(2)))) achados.add(f);
       });
@@ -67,7 +70,10 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
+  // o carimbo da versão vai sempre direto pra rede (e não enche o cache com um "versao.json?t=" a cada conferida)
+  if (url.pathname.endsWith("/versao.json")) return;
   e.respondWith(
     fetch(req)
       .then((res) => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef, useLayoutEffect } from "react";
+import { esperarTudoSalvo } from "./salvamento.js";
 
 // Identidade do Oink (aprovada em 2026-09-27):
 //  - escuro = paleta "Menta & Chiclete"; claro = paleta "Pistache";
@@ -182,12 +183,11 @@ html[data-tema] .iv-tres span{text-transform:none;letter-spacing:0;font-size:12.
 html[data-tema] .cv-grupo h3{text-transform:none;letter-spacing:0;font-size:13px}
 html[data-tema] .cv-hero{border-radius:20px}
 html[data-tema] .iv-hero .mc-hero-num{font-size:40px;margin:6px 0 10px}
-html[data-tema] .iv-hero .mc-hero-ic{position:absolute;right:18px;top:18px}
 html[data-tema] .cf-sec{text-transform:lowercase;letter-spacing:0;font-size:13px;font-weight:800;padding:16px 8px 8px}
 html[data-tema] .cf-sec::first-letter{text-transform:uppercase}
 html[data-tema] .cf-caixa{border-radius:20px}
 html[data-tema] .cf-modal{border-radius:20px}
-html[data-tema] .cf-larga{left:242px}
+html[data-tema] .cf-larga{left:236px}
 /* Mac: botões ~34px com raio ~11 */
 html:not([data-plat="celular"]) .mc-larga .iv-mac{grid-template-columns:minmax(0,1fr) 380px;gap:16px}
 html:not([data-plat="celular"]) .mc-larga .iv-mac-topo, html:not([data-plat="celular"]) .mc-larga .iv-lado{gap:16px}
@@ -336,4 +336,43 @@ export function SemInternet({ onTentar, titulo: tituloProprio, sub: subProprio }
       </div>
     </div>
   );
+}
+
+// Rede de proteção (2026-12-18): se uma parte do app quebrar por erro de programação,
+// mostra este aviso SÓ no lugar dela (as outras abas continuam), em vez de a tela
+// inteira ficar branca. Não lê nem grava dado. "Tentar de novo" recarrega a página,
+// mas antes espera o que as outras abas ainda estão salvando chegar na nuvem.
+export class Protecao extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { erro: null, aviso: null };
+    this.tentar = this.tentar.bind(this);
+  }
+  static getDerivedStateFromError(erro) {
+    return { erro };
+  }
+  componentDidCatch(erro, info) {
+    console.error(`Oink: ${this.props.onde || "o app"} quebrou`, erro, info?.componentStack);
+  }
+  async tentar() {
+    this.setState({ aviso: "Esperando as outras abas terminarem de salvar…" });
+    if (await esperarTudoSalvo(6000)) window.location.reload();
+    else this.setState({ aviso: "Ainda tem alteração que não chegou na nuvem (sem internet?). Não recarreguei, pra ela não se perder: tente de novo daqui a pouco." });
+  }
+  render() {
+    if (!this.state.erro) return this.props.children;
+    const { onde, cobrir } = this.props;
+    const tela = (
+      <SemInternet
+        titulo={onde ? `Algo deu errado em ${onde}` : "Algo deu errado no app"}
+        sub={this.state.aviso || "Seus dados estão seguros: o que já foi salvo continua na nuvem. Toque em Tentar de novo pra recarregar."}
+        onTentar={this.tentar}
+      />
+    );
+    // a geral (sem `onde`) fica fora do Shell: traz as próprias cores
+    if (!onde) return <><TemaStyles />{tela}</>;
+    // painel que abre por cima (Configurações): o aviso cobre a tela, senão ficaria escondido embaixo
+    if (cobrir) return <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "var(--o-bg)", overflow: "auto" }}>{tela}</div>;
+    return tela;
+  }
 }

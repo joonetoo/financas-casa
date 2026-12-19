@@ -1,31 +1,23 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
-import { Carregando, SemInternet, IconeOink } from "./tema.jsx";
+import { Carregando, SemInternet } from "./tema.jsx";
 import { registrarSalvamento } from "./salvamento.js";
-import { Pisca, LogoPorco } from "./festas/Epoca.jsx";
+import { Pisca, Enfeite, LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
+import Porquinho, { humorDoMes } from "./visual/Porquinho.jsx";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
+import { mudancasCasa } from "./casaMudancas.js";
+import { contasFixasDoMes, ultimosLancamentos } from "./casaResumo.js";
 import {
   comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa,
   idDaCopiaDeConflito, decidirLinhaLida, casaValida, legadoValido, valorDoCampoEditavel,
 } from "./sinc.js";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
 import {
   Plus,
   Trash2,
   ChevronRight,
   ChevronLeft,
   ChevronDown,
-  Home as HomeIcon,
   X,
   Check,
   Eye,
@@ -33,8 +25,11 @@ import {
   CalendarPlus,
   Pencil,
   Settings,
+  TresPontos,
   Lock,
-} from "lucide-react";
+  Icone,
+  nomeCatCasa,
+} from "./visual/Icone.jsx";
 import { supabase } from "./supa.js";
 
 /* ------------------------------------------------------------------ */
@@ -154,8 +149,10 @@ const CATS = [
   { key: "comprasCasa", label: "Compras da casa", color: "#B0417F", icon: "compras", fixed: false },
   { key: "investimentos", label: "Investimentos", color: "#2FA886", icon: "investimentos", fixed: false },
 ];
+const CAT_CONTAS = CATS.find((c) => c.key === "contasCasa");
 
 const VAR_CATS = CATS.filter((c) => !c.fixed);
+const ROTULOS_CATS = Object.fromEntries(CATS.map((c) => [c.key, c.label]));
 
 // Estado de uma categoria no mês, em três faixas: folga, apertado (>=85%) e
 // acima. Arredonda pra centavos antes de comparar — 1200 - 1200 dá
@@ -185,71 +182,13 @@ const semRS = (texto) => String(texto).replace(/^(-?)R\$\s?/, "$1");
 // nome curto das categorias nos chips do celular (o nome inteiro continua no Mac e nas listas)
 const CAT_CURTO = { servicos: "Serviços", feira: "Feira", combustivel: "Combustível", comprasCasa: "Compras" };
 
-const PERSON_COLORS = { joel: "#4CC38A", antonio: "#7FB0B8" };
 
 /* ------------------------------------------------------------------ */
 /* Ícones das categorias (SVG inline, sem dependência externa)         */
 /* ------------------------------------------------------------------ */
 
-const CAT_ICON_PATHS = {
-  contas: (
-    <>
-      <path d="M3 10.5 12 3l9 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-  servicos: (
-    <>
-      <path d="M4 12a8 8 0 0 1 13.66-5.66M20 12a8 8 0 0 1-13.66 5.66" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-      <path d="M17 3v4h-4M7 21v-4h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-  mercado: (
-    <>
-      <path d="M5 8h14l-1.4 9.1a2 2 0 0 1-2 1.9H8.4a2 2 0 0 1-2-1.9L5 8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  feira: (
-    <>
-      <path d="M12 21c-4-2-7-6-7-10a7 7 0 0 1 14 0c0 4-3 8-7 10Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M12 21V9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  combustivel: (
-    <>
-      <path d="M6 20V6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v14" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M4 20h11M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0v-5l-2.5-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M7.5 5.5h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  meusgastos: (
-    <>
-      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" fill="none" />
-      <circle cx="12" cy="12" r="0.8" fill="currentColor" />
-    </>
-  ),
-  compras: (
-    <>
-      <path d="M5 9h14l-1.2 9.4a2 2 0 0 1-2 1.6H8.2a2 2 0 0 1-2-1.6L5 9Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="none" />
-      <path d="M9 9V7a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-    </>
-  ),
-  investimentos: (
-    <>
-      <path d="M4 19V5M4 19h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-      <path d="m7 15 3.5-4 3 2.5L18 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  ),
-};
-
 function CatIcon({ name, size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24">
-      {CAT_ICON_PATHS[name]}
-    </svg>
-  );
+  return <Icone nome={nomeCatCasa(name)} size={size} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -298,66 +237,15 @@ function useSlider() {
   return { registerItem, style, update, sync };
 }
 
-/* ------------------------------------------------------------------ */
-/* Dados semente — extraídos da planilha "Contas do mês - Casa"        */
-/* ------------------------------------------------------------------ */
+/* Primeiro uso de verdade (nenhuma linha existe): começa com um ano vazio,
+   sem meses. A antiga semente com valores reais da planilha saiu (repo público). */
 
-const lump = (valor) => (valor > 0 ? [{ id: uid(), desc: "Total do mês", valor }] : []);
-
+// lançamentos vazios de um mês (uma lista por categoria): usado ao criar mês novo
 const emptyLanc = () =>
   VAR_CATS.reduce((acc, c) => {
     acc[c.key] = [];
     return acc;
   }, {});
-
-function makeMonth({
-  id,
-  label,
-  joel,
-  antonio,
-  contas,
-  servicosArr,
-  variaveis,
-  orcamentos,
-  servicosLancado = true,
-  contasCasaLancado = true,
-}) {
-  const orc = orcamentos || {};
-  const servicosTotal = servicosArr.reduce((acc, [, v]) => acc + v, 0);
-  const contasCasaTotal = contas.reduce((acc, [, v]) => acc + v, 0);
-  return {
-    id,
-    label,
-    joel,
-    antonio,
-    contasCasaItems: contas.map(([name, valor]) => ({ id: uid(), name, valor })),
-    servicosItems: servicosArr.map(([name, valor]) => ({ id: uid(), name, valor })),
-    orcamentos: {
-      servicos: orc.servicos ?? servicosTotal,
-      mercado: orc.mercado ?? variaveis.mercado ?? 0,
-      feira: orc.feira ?? variaveis.feira ?? 0,
-      combustivel: orc.combustivel ?? variaveis.combustivel ?? 0,
-      meusGastos: orc.meusGastos ?? variaveis.meusGastos ?? 0,
-      comprasCasa: orc.comprasCasa ?? variaveis.comprasCasa ?? 0,
-      investimentos: orc.investimentos ?? variaveis.investimentos ?? 0,
-    },
-    lancamentos: {
-      ...emptyLanc(),
-      contasCasa: contasCasaLancado ? lump(contasCasaTotal) : [],
-      servicos: servicosLancado ? lump(servicosTotal) : [],
-      mercado: lump(variaveis.mercado),
-      feira: lump(variaveis.feira),
-      combustivel: lump(variaveis.combustivel),
-      meusGastos: lump(variaveis.meusGastos || 0),
-      comprasCasa: lump(variaveis.comprasCasa || 0),
-      investimentos: lump(variaveis.investimentos || 0),
-    },
-  };
-}
-
-const SEED_MONTHS = []; // os valores de exemplo que ficavam aqui foram retirados do histórico em 2026-12-19
-
-const SEED_DATA = { anos: [{ id: "ano-2026", label: "2026", months: SEED_MONTHS }] };
 // VITE_STORAGE_KEY so vale no servidor de teste local (aponta pra uma COPIA
 // dos dados, "financas-casa-teste"); no app publicado e sempre a linha real.
 // No app BETA (build --mode beta) usa uma cópia própria, "financas-beta-casa".
@@ -396,6 +284,20 @@ async function backupIfNeeded(goodData) {
 }
 
 const yearNow = () => String(new Date().getFullYear());
+// texto da nuvem → documento da Casa, ou null se não for JSON ou não tiver o formato da Casa
+const lerCasa = (texto) => {
+  try {
+    const d = JSON.parse(texto);
+    return casaValida(d) ? d : null;
+  } catch (e) {
+    return null;
+  }
+};
+// data e hora LOCAIS pro nome das cópias de segurança: 2026-12-18-213005
+const carimboDeArquivo = (d = new Date()) => {
+  const p2 = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+};
 
 const blankAno = (label) => ({ id: uid(), label: label || yearNow(), months: [] });
 
@@ -458,28 +360,6 @@ function EditableAmount({ value, onCommit, align = "right", className = "", mask
       {mask ? "••••••" : fmt(value)}
       {lapis && <Pencil size={13} strokeWidth={2.4} aria-hidden="true" className="fc-lapis" />}
     </button>
-  );
-}
-
-// O balão padrão do recharts é branco com texto preto — no tema escuro ele
-// aparece como um retângulo de luz no meio do gráfico. Este usa a superfície
-// elevada do app e lista só as categorias com valor no mês (das oito, quase
-// sempre a metade está zerada).
-function ChartTooltip({ active, payload, label, money }) {
-  if (!active || !payload || payload.length === 0) return null;
-  const itens = payload.filter((p) => Number(p.value) > 0);
-  if (itens.length === 0) return null;
-  return (
-    <div className="fc-chart-tip">
-      <div className="fc-chart-tip-title">{label}</div>
-      {itens.map((p) => (
-        <div className="fc-chart-tip-row" key={p.dataKey}>
-          <span className="fc-chart-tip-dot" style={{ background: p.color }} />
-          <span className="fc-chart-tip-name">{p.dataKey}</span>
-          <span className="fc-chart-tip-val fc-tabular">{money(p.value)}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -561,7 +441,7 @@ function LinhaVer({ nome, valor, mask, icone }) {
   );
 }
 
-export default function FinancasCasa({ ativo = true, soLeitura = false }) {
+export default function FinancasCasa({ ativo = true, soLeitura = false, larga = false }) {
   const soLeituraRef = useRef(soLeitura);
   soLeituraRef.current = soLeitura;
   const [data, setData] = useState(null);
@@ -590,6 +470,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   const [menuAnoId, setMenuAnoId] = useState(null); // ano que o menu do mês está mostrando
   const toastIdRef = useRef(0);
   const importandoRef = useRef(false); // importar em andamento (evita toque duplo)
+  const apagandoRef = useRef(false); // "apagar tudo" guardando a cópia (evita toque duplo)
+  const [apagando, setApagando] = useState(false);
 
   const showToast = useCallback((msg, undoFn) => {
     const id = ++toastIdRef.current;
@@ -624,6 +506,9 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   // botão "+ Lançar" do cabeçalho: leva pra aba Lançamentos e já deixa o
   // cursor no campo Descrição (não grava nada; é só um atalho de tela)
   const lancDescRef = useRef(null);
+  // celular: cada lançamento tem os três pontinhos (Editar / Apagar); "Editar" abre a linha com os campos de sempre
+  const [menuLinha, setMenuLinha] = useState(null);
+  const [linhaEditando, setLinhaEditando] = useState(null);
   const focarLanc = useRef(false);
   useEffect(() => {
     if (activeTab === "lancamentos" && focarLanc.current && lancDescRef.current) lancDescRef.current.focus();
@@ -708,6 +593,17 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   // a próxima mudança de `data` veio da nuvem (carregar/atualizar), não é edição
   const fromServerRef = useRef(false);
   const [conflito, setConflito] = useState(null);
+  // a última versão que está NA NUVEM (lida ou gravada daqui): cada gravação boa
+  // registra no cofre o que mudou desde ela (só pra quem edita, nunca pro "só ver")
+  const ultimoSalvoRef = useRef(null);
+  const registrarMudancas = (antes, depois) => {
+    if (soLeituraRef.current) return;
+    try {
+      for (const m of mudancasCasa(antes, depois, ROTULOS_CATS)) registrar(STORAGE_KEY, m);
+    } catch (e) {
+      console.error("Não consegui montar o registro de atividades da casa", e); // nunca atrapalha a gravação
+    }
+  };
 
   const openAno = (ano) => {
     setActiveAnoId(ano.id);
@@ -770,6 +666,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       if (oQueFazer === "usar") {
         finalData = lido;
         lastSyncedRef.current = res.updatedAt || null;
+        ultimoSalvoRef.current = lido;
         fromServerRef.current = true; // carregar não é editar: não grava nada
         if (!soLeituraRef.current) backupIfNeeded(finalData); // só pra ver: nada de backup nem foto
       } else if (soLeituraRef.current) {
@@ -794,7 +691,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         if (legado === "usar") {
           finalData = { anos: [{ id: uid(), label: yearNow(), months: old.months }] };
         } else {
-          finalData = SEED_DATA; // primeiro uso de verdade: nenhuma das duas linhas existe
+          finalData = { anos: [blankAno()] }; // primeiro uso de verdade: nenhuma das duas linhas existe
         }
       }
       setData(finalData);
@@ -857,6 +754,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         tentativasRef.current = []; // a linha mudou de carimbo: nenhuma antiga chega mais
         idConflitoRef.current = null;
         ok = true;
+        registrarMudancas(ultimoSalvoRef.current, enviado);
+        ultimoSalvoRef.current = enviado;
       }
     } catch (e) {
       console.error("Falha ao salvar", e);
@@ -921,6 +820,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       const minha = acharMinhaGravacao(tentativasRef.current, { updatedAt: linha.updatedAt, value: naNuvem });
       if (minha) {
         lastSyncedRef.current = linha.updatedAt;
+        registrarMudancas(ultimoSalvoRef.current, minha.doc);
+        ultimoSalvoRef.current = minha.doc;
         tentativasRef.current = [];
         idConflitoRef.current = null;
         pendingSaveRef.current = false;
@@ -940,6 +841,10 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     }
     const res = await storage.get(STORAGE_KEY);
     if (res.failed || !res.value) return falhou();
+    // a versão da nuvem precisa ter o formato da Casa: se vier estranha, nada muda aqui
+    // (fica com a daqui, avisa e tenta de novo) — nunca carrega lixo por cima
+    const daNuvem = lerCasa(res.value);
+    if (!daNuvem) return falhou();
     if (dirtyRef.current) {
       // editou durante a resolução: a cópia precisa levar essa edição também.
       // Se não der pra gravar, NÃO segue (senão a edição sumia em silêncio):
@@ -952,7 +857,8 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     dirtyRef.current = false;
     pendingSaveRef.current = false;
     fromServerRef.current = true;
-    setData(JSON.parse(res.value));
+    ultimoSalvoRef.current = daNuvem;
+    setData(daNuvem);
     setSaveError(false);
     setConflito({ quando: `${p2(d.getDate())}/${p2(d.getMonth() + 1)} às ${p2(d.getHours())}:${p2(d.getMinutes())}` });
   };
@@ -969,10 +875,13 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       if (lastSyncedRef.current && Date.parse(s.updatedAt) === Date.parse(lastSyncedRef.current)) return;
       const res = await storage.get(STORAGE_KEY);
       if (res.failed || !res.value) return;
+      const daNuvem = lerCasa(res.value);
+      if (!daNuvem) return; // formato estranho: fica como está (e nada grava por cima sem edição)
       if (dirtyRef.current || savingRef.current) return; // editou enquanto buscava: fica com a daqui
       lastSyncedRef.current = res.updatedAt || null;
       fromServerRef.current = true;
-      setData(JSON.parse(res.value));
+      ultimoSalvoRef.current = daNuvem;
+      setData(daNuvem);
     } finally {
       puxandoRef.current = false;
     }
@@ -1163,6 +1072,47 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     );
   }
 
+  // avisos que valem em qualquer tela da Casa (inclusive no ano sem meses, que é onde
+  // "apagar tudo" deixa a tela: sem isso o Desfazer e o "erro ao salvar" nem apareciam)
+  const avisos = (
+    <>
+      {conflito && (
+        <div className="fc-conflito" role="alert">
+          <span>
+            <b>Este aparelho estava com uma versão antiga</b> — o app foi atualizado em outro
+            aparelho. Carreguei a versão mais nova. A última alteração feita aqui ({conflito.quando})
+            ficou guardada à parte, nada foi perdido: se faltar alguma coisa, dá pra recuperar.
+          </span>
+          <button type="button" onClick={() => setConflito(null)}>Entendi</button>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="fc-save-error" role="alert">
+          <span className="fc-save-error-dot" />
+          Erro ao salvar · tentando de novo…
+        </div>
+      )}
+
+      {toast && (
+        <div className="fc-toast">
+          <span>{toast.msg}</span>
+          {toast.undoFn && (
+            <button
+              className="fc-toast-undo"
+              onClick={() => {
+                toast.undoFn();
+                setToast(null);
+              }}
+            >
+              Desfazer
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   if (!month) {
     return (
       <div className="fc-wrap">
@@ -1201,6 +1151,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
             </button>
           )}
         </div>
+        {avisos}
       </div>
     );
   }
@@ -1316,6 +1267,23 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         [catKey]: [...m.lancamentos[catKey], { id: uid(), desc, valor }],
       },
     }));
+
+  // cartão "Contas fixas" do Mac: lança a conta como os chips "Ainda não lançados" (mesmo formato),
+  // com Desfazer de 10 s porque fica a um clique no Resumo
+  const lancarFixa = (nome, valor) => {
+    const monthId = month.id;
+    const id = uid();
+    updateMonth(monthId, (m) => ({
+      ...m,
+      lancamentos: { ...m.lancamentos, contasCasa: [...m.lancamentos.contasCasa, { id, desc: nome, valor }] },
+    }));
+    showToast(`"${nome}" lançada em Contas da casa.`, () =>
+      updateMonth(monthId, (m) => ({
+        ...m,
+        lancamentos: { ...m.lancamentos, contasCasa: m.lancamentos.contasCasa.filter((i) => i.id !== id) },
+      }))
+    );
+  };
 
   const removeLancamento = (catKey, id) => {
     const monthId = month.id;
@@ -1502,15 +1470,31 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     setAddingAno(false);
   }
 
-  function resetAll() {
-    const previous = data;
+  // Apagar tudo: antes, guarda o que existe hoje numa linha à parte
+  // ("<linha>-antes-apagar-<data>-<hora>"), como o importar. Se a cópia não puder
+  // ser gravada, não apaga nada. Depois ainda tem o Desfazer de 10 s.
+  async function resetAll() {
+    if (apagandoRef.current) return;
+    apagandoRef.current = true;
+    setApagando(true);
+    try {
+      await storage.set(`${STORAGE_KEY}-antes-apagar-${carimboDeArquivo()}`, JSON.stringify(dataRef.current));
+    } catch (e) {
+      setConfirmReset(false);
+      showToast("Não consegui guardar uma cópia de segurança antes de apagar (sem internet?). Nada foi apagado — tente de novo.");
+      return;
+    } finally {
+      apagandoRef.current = false;
+      setApagando(false);
+    }
+    const previous = dataRef.current;
     const previousAnoId = activeAnoId;
     const previousMonthId = activeMonthId;
     const fresh = { anos: [blankAno()] };
     setData(fresh);
     openAno(fresh.anos[0]);
     setConfirmReset(false);
-    showToast("Todos os dados foram apagados.", () => {
+    showToast("Todos os dados foram apagados. Uma cópia de segurança ficou guardada.", () => {
       setData(previous);
       setActiveAnoId(previousAnoId);
       setActiveMonthId(previousMonthId);
@@ -1546,10 +1530,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
     }
     importandoRef.current = true;
     try {
-      const d = new Date();
-      const p2 = (n) => String(n).padStart(2, "0");
-      const quando = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-      await storage.set(`${STORAGE_KEY}-antes-importar-${quando}`, JSON.stringify(dataRef.current));
+      await storage.set(`${STORAGE_KEY}-antes-importar-${carimboDeArquivo()}`, JSON.stringify(dataRef.current));
     } catch (e) {
       setImportError("Não consegui guardar uma cópia de segurança do que existe hoje (sem internet?). Nada foi mudado — tente de novo.");
       return;
@@ -1578,7 +1559,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
           embaixo, as sub-abas e o mês */}
       <header className="fc-header">
         <div className="fc-topo">
-          <span className="fc-topo-porco"><LogoPorco size={40} /></span>
+          <span className="fc-topo-porco">{larga ? <LogoPorco size={40} /> : <LogoTexto />}</span>
           <div className="fc-brand">
             <h1 className="fc-brand-name">Contas da casa</h1>
             <div className="fc-subtitle">Joel &amp; Antonio</div>
@@ -1773,8 +1754,20 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         )}
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
+            {/* celular: o porquinho 3D sai por cima do cartão, na frente das luzinhas (some no Mac) */}
+            {!soLeitura && !larga && <Enfeite />}
+            {!soLeitura && !larga && <Porquinho className="o-porco3d fc-porco3d" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />}
             {!soLeitura && <section className="fc-hero o-heroi">
               <Pisca />
+              {/* Mac: o porquinho grande fica dentro do cartão, à direita (enfeites de época atrás dele) */}
+              {larga && (
+                <>
+                  <Enfeite />
+                  <span className="fc-hero-bola" aria-hidden="true" />
+                  <span className="fc-hero-sombra" aria-hidden="true" />
+                  <Porquinho className="o-porco3d fc-porco-mac" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />
+                </>
+              )}
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">
                   <span className="fc-hero-eyebrow">Total de {month.label}</span>
@@ -1786,7 +1779,6 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
                     </span>
                   </span>
                 </div>
-                <span className="fc-hero-porco"><IconeOink size={46} /></span>
               </div>
               {/* quem paga quanto: Antonio (lima) e Joel (rosa), na proporção de cada um */}
               <div className="fc-hero-divide" aria-hidden="true">
@@ -1821,6 +1813,42 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
                 </div>
               </div>
             </section>}
+            {larga && (() => {
+              const fixas = contasFixasDoMes(month);
+              if (fixas.itens.length === 0) return null;
+              const MAX = 4;
+              const irFixas = () => { setActiveCat("contasCasa"); setActiveTab("lancamentos"); };
+              return (
+                <section className="fc-card-mac fc-fixas-mac" aria-label="Contas fixas">
+                  <div className="fc-card-topo">
+                    <h2>Contas fixas</h2>
+                    <span>{fixas.pagas} de {fixas.itens.length} pagas</span>
+                  </div>
+                  {fixas.itens.slice(0, MAX).map((f) => (
+                    <div className="fc-mac-linha" key={f.id}>
+                      <button className="fc-mac-linha-bt" onClick={irFixas}>
+                        <span className="fc-env-icon o-tile" style={{ "--cat": CAT_CONTAS.color }}><CatIcon name={CAT_CONTAS.icon} size={19} /></span>
+                        <span className="fc-linha-txt">
+                          <b>{f.nome}</b>
+                          <small>{f.pago ? "lançada" : "ainda não lançada"}</small>
+                        </span>
+                        <span className="fc-mac-valor fc-tabular">{hideValues ? "••••" : "−" + semRS(money(f.valor))}</span>
+                      </button>
+                      {f.pago ? (
+                        <span className="fc-fixa-ok" role="img" aria-label="Paga"><Check size={16} strokeWidth={3} /></span>
+                      ) : soLeitura ? (
+                        <span className="fc-fixa-falta" role="img" aria-label="Ainda não paga" />
+                      ) : (
+                        <button className="fc-fixa-falta" aria-label={`Lançar ${f.nome} (${money(f.valor)})`} title={`Lançar ${f.nome}`} onClick={() => lancarFixa(f.nome, f.valor)} />
+                      )}
+                    </div>
+                  ))}
+                  {fixas.itens.length > MAX && (
+                    <button className="fc-card-mais" onClick={irFixas}>Ver as {fixas.itens.length} em Lançamentos</button>
+                  )}
+                </section>
+              );
+            })()}
             <section className="fc-orc" aria-label="Orçamentos do mês">
               <div className="fc-orc-topo">
                 <h2>Orçamentos do mês</h2>
@@ -1894,6 +1922,51 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
               )}
               </div>
             </section>
+            {larga && (() => {
+              const ultimos = ultimosLancamentos(month, CATS);
+              return (
+                <section className="fc-card-mac fc-ultimos-mac" aria-label="Últimos lançamentos">
+                  <div className="fc-card-topo">
+                    <h2>Últimos lançamentos</h2>
+                    <button className="fc-card-link" onClick={() => setActiveTab("lancamentos")}>ver todos</button>
+                  </div>
+                  {ultimos.length === 0 && <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>}
+                  {ultimos.map(({ cat, item }) => (
+                    <div className="fc-mac-linha" key={cat.key + item.id}>
+                      <button className="fc-mac-linha-bt" onClick={() => { setActiveCat(cat.key); setActiveTab("lancamentos"); }}>
+                        <span className="fc-env-icon o-tile" style={{ "--cat": cat.color }}><CatIcon name={cat.icon} size={19} /></span>
+                        <span className="fc-linha-txt">
+                          <b>{item.desc || "Item sem descrição"}</b>
+                          <small>{cat.label}</small>
+                        </span>
+                        <span className="fc-mac-valor fc-tabular">{hideValues ? "••••" : semRS(money(item.valor))}</span>
+                      </button>
+                      {!soLeitura && (
+                        <span className="fc-mac-mais">
+                          <button
+                            className="fc-linha-mais"
+                            aria-label={`Opções de ${item.desc || "lançamento"}`}
+                            aria-expanded={menuLinha === item.id}
+                            onClick={() => setMenuLinha(menuLinha === item.id ? null : item.id)}
+                          >
+                            <TresPontos size={20} />
+                          </button>
+                          {menuLinha === item.id && (
+                            <>
+                              <div className="fc-mes-fundo" onClick={() => setMenuLinha(null)} />
+                              <div className="fc-linha-menu" role="menu">
+                                <button role="menuitem" onClick={() => { setMenuLinha(null); setActiveCat(cat.key); setActiveTab("lancamentos"); }}><Pencil size={18} /> Editar</button>
+                                <button role="menuitem" className="fc-linha-apagar" onClick={() => { setMenuLinha(null); removeLancamento(cat.key, item.id); }}><Trash2 size={18} /> Apagar</button>
+                              </div>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              );
+            })()}
           </div>
         )}
 
@@ -1971,23 +2044,36 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
             <div className="fc-lanc-main">
 
             {!soLeitura && <div className="fc-add-row">
-              <input
-                ref={lancDescRef}
-                className="fc-input fc-input-grow"
-                placeholder="Descrição"
-                value={lancDesc}
-                onChange={(e) => setLancDesc(e.target.value)}
-              />
-              <input
-                className="fc-input"
-                placeholder="R$ 0,00"
-                value={lancValor}
-                onChange={(e) => setLancValor(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addLancamento()}
-              />
-              <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
-                <Plus size={22} strokeWidth={2.4} />
-              </button>
+              <label className="fc-campo fc-campo-desc">
+                <span className="fc-campo-rot">O que foi</span>
+                <input
+                  ref={lancDescRef}
+                  className="fc-input fc-input-grow"
+                  placeholder="Descrição"
+                  value={lancDesc}
+                  onChange={(e) => setLancDesc(e.target.value)}
+                />
+              </label>
+              <label className="fc-campo fc-campo-valor">
+                <span className="fc-campo-rot">Valor</span>
+                <input
+                  className="fc-input"
+                  placeholder="R$ 0,00"
+                  inputMode="decimal"
+                  value={lancValor}
+                  onChange={(e) => setLancValor(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addLancamento()}
+                />
+              </label>
+              {larga ? (
+                <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
+                  <Plus size={22} strokeWidth={2.4} />
+                </button>
+              ) : (
+                <button className="fc-icon-btn fc-icon-btn-solid fc-lancar-em" onClick={addLancamento}>
+                  Lançar em {catAtiva?.label}
+                </button>
+              )}
             </div>}
 
             {!soLeitura && (() => {
@@ -2035,8 +2121,34 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
               {(month.lancamentos[activeCat] || []).length === 0 && (
                 <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>
               )}
-              {(month.lancamentos[activeCat] || []).map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.desc} valor={item.valor} mask={hideValues} /> : (
-                <div className="fc-row fc-ledger-row" key={item.id}>
+              {(month.lancamentos[activeCat] || []).map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.desc} valor={item.valor} mask={hideValues} /> : !larga && linhaEditando !== item.id ? (
+                <div className="fc-row fc-ledger-row fc-linha-cel" key={item.id}>
+                  <span className="fc-env-icon o-tile" style={{ "--cat": catAtiva?.color }}><CatIcon name={catAtiva?.icon} size={18} /></span>
+                  <span className="fc-linha-txt">
+                    <b>{item.desc || "Item sem descrição"}</b>
+                    <small>{catAtiva?.label}</small>
+                  </span>
+                  <span className="fc-linha-valor fc-tabular">{hideValues ? "••••" : semRS(money(item.valor))}</span>
+                  <button
+                    className="fc-linha-mais"
+                    aria-label={`Opções de ${item.desc || "lançamento"}`}
+                    aria-expanded={menuLinha === item.id}
+                    onClick={() => setMenuLinha(menuLinha === item.id ? null : item.id)}
+                  >
+                    <TresPontos size={20} />
+                  </button>
+                  {menuLinha === item.id && (
+                    <>
+                      <div className="fc-mes-fundo" onClick={() => setMenuLinha(null)} />
+                      <div className="fc-linha-menu" role="menu">
+                        <button role="menuitem" onClick={() => { setMenuLinha(null); setLinhaEditando(item.id); }}><Pencil size={18} /> Editar</button>
+                        <button role="menuitem" className="fc-linha-apagar" onClick={() => { setMenuLinha(null); removeLancamento(activeCat, item.id); }}><Trash2 size={18} /> Apagar</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className={"fc-row fc-ledger-row" + (larga ? "" : " fc-linha-editando")} key={item.id}>
                   <input
                     className="fc-input fc-input-plain"
                     value={item.desc}
@@ -2048,13 +2160,19 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
                       onCommit={(v) => editLancamento(activeCat, item.id, "valor", v)}
                       mask={hideValues}
                     />
-                    <button
-                      className="fc-icon-btn fc-icon-btn-trash"
-                      aria-label={`Excluir ${item.desc || "lançamento"}`}
-                      onClick={() => removeLancamento(activeCat, item.id)}
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                    {larga ? (
+                      <button
+                        className="fc-icon-btn fc-icon-btn-trash"
+                        aria-label={`Excluir ${item.desc || "lançamento"}`}
+                        onClick={() => removeLancamento(activeCat, item.id)}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    ) : (
+                      <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Pronto" onClick={() => setLinhaEditando(null)}>
+                        <Check size={19} strokeWidth={2.6} />
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}
@@ -2300,10 +2418,11 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         {confirmReset ? (
           <span className="fc-confirm-inline fc-confirm-inline-center">
             <span className="fc-confirm-text">
-              Apagar TODOS os anos, meses e lançamentos salvos? Não dá pra desfazer.
+              Apagar TODOS os anos, meses e lançamentos salvos? Antes eu guardo uma cópia de
+              segurança, e dá pra desfazer por 10 segundos.
             </span>
-            <button className="fc-danger-btn" onClick={resetAll}>
-              Sim, apagar tudo
+            <button className="fc-danger-btn" onClick={resetAll} disabled={apagando}>
+              {apagando ? "Guardando a cópia…" : "Sim, apagar tudo"}
             </button>
             <button className="fc-icon-btn" onClick={() => setConfirmReset(false)}>
               Cancelar
@@ -2317,40 +2436,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
       </div>
       </>}
 
-      {conflito && (
-        <div className="fc-conflito" role="alert">
-          <span>
-            <b>Este aparelho estava com uma versão antiga</b> — o app foi atualizado em outro
-            aparelho. Carreguei a versão mais nova. A última alteração feita aqui ({conflito.quando})
-            ficou guardada à parte, nada foi perdido: se faltar alguma coisa, dá pra recuperar.
-          </span>
-          <button type="button" onClick={() => setConflito(null)}>Entendi</button>
-        </div>
-      )}
-
-      {saveError && (
-        <div className="fc-save-error" role="alert">
-          <span className="fc-save-error-dot" />
-          Erro ao salvar · tentando de novo…
-        </div>
-      )}
-
-      {toast && (
-        <div className="fc-toast">
-          <span>{toast.msg}</span>
-          {toast.undoFn && (
-            <button
-              className="fc-toast-undo"
-              onClick={() => {
-                toast.undoFn();
-                setToast(null);
-              }}
-            >
-              Desfazer
-            </button>
-          )}
-        </div>
-      )}
+      {avisos}
     </div>
   );
 }

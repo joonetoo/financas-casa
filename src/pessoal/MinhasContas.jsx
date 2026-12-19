@@ -2,19 +2,22 @@ import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useR
 import { createPortal } from "react-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
-  LayoutGrid, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
+  Tags, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-} from "lucide-react";
+  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe,
+} from "../visual/Icone.jsx";
+import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
-  uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
-  proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
-  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
+  uid, hojeISO, ymHoje, somaYm, criarLancamentos, totais, aplicarNasProximas,
+  proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
+  periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
+  podeVoltar, aPagarDoPeriodo, diaCurto,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
-import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
+import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 
 const OLHO_KEY = "fc-hide-values";
@@ -98,11 +101,9 @@ function BalaoObs({ texto, aberto, onAlternar }) {
 
 export function CatIcone({ cat, size = 38 }) {
   const cor = cat?.cor || "#8C959B";
-  const svg = ICONES[cat?.icone] || ICONES.lista;
   return (
     <span className="mc-ic o-tile" style={{ width: size, height: size, "--cat": cor }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={Math.round(size * 0.5)} height={Math.round(size * 0.5)}
-        dangerouslySetInnerHTML={{ __html: svg }} />
+      <Icone nome={nomeCat(cat?.icone)} size={Math.round(size * 0.56)} />
     </span>
   );
 }
@@ -112,7 +113,7 @@ const nomeCompleto = (l) =>
   l.desc + (l.serie?.tipo === "parcela" ? ` ${l.serie.n}/${l.serie.total}` : "");
 
 export default function MinhasContas({ chave, ativo = true, larga: largaProp }) {
-  const nv = useDocNuvem(chave, { vazio, normalizar });
+  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
   const largaInterna = useLarga();
   const larga = largaProp ?? largaInterna;
@@ -129,6 +130,14 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [sel, setSel] = useState(() => new Set());
   const [escolhendoCatSel, setEscolhendoCatSel] = useState(false);
   const [moedaCaindo, setMoedaCaindo] = useState(0);
+  const [festa, setFesta] = useState(0); // o porquinho comemora: lançou ou marcou pago/recebido
+  const [festejando, setFestejando] = useState(false); // cara feliz por 1,5 s depois de comemorar
+  useEffect(() => {
+    if (!festa) return undefined;
+    setFestejando(true);
+    const t = setTimeout(() => setFestejando(false), 1500);
+    return () => clearTimeout(t);
+  }, [festa]);
   const [novoId, setNovoId] = useState(null); // linha recém-lançada: pisca uma vez (só aparência)
   useEffect(() => {
     if (!novoId) return undefined;
@@ -178,6 +187,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const doMesTodos = useMemo(() => doPeriodo(lancs, periodo, prefs.ordem), [lancs, periodo, prefs.ordem]);
   const tot = useMemo(() => totais(doMesTodos), [doMesTodos]);
   const aPagar = useMemo(() => totais(doMesTodos.filter((l) => !l.pago)).saidas, [doMesTodos]);
+  // quantas contas formam o "A pagar" (mesma regra do total: saídas não pagas que contam na soma)
+  const nAPagar = useMemo(() => doMesTodos.filter((l) => !l.pago && l.tipo !== "receita" && !l.foraSoma).length, [doMesTodos]);
   const visiveis = useMemo(
     () => doMesTodos.filter((l) =>
       (estado === "todas" || (estado === "receitas" ? l.tipo === "receita" : estado === "pagas" ? l.pago : !l.pago)) &&
@@ -200,7 +211,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const abrirFiltroCat = () => { setBusca(null); setEscolhendoFiltro(true); };
   // "Para onde foi" (só no Mac): as saídas do período por categoria. Mesma base
   // do cartão do saldo (o período inteiro, sem os filtros da lista). Só lê.
-  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos)), [doMesTodos]);
+  // (etapa 4: as 4 maiores e "Outras", pra caber ao lado do cartão verde)
+  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos), 4), [doMesTodos]);
+  // cartão "A pagar" (Mac): o que ainda falta pagar no período, por data
+  const contasAPagar = useMemo(() => aPagarDoPeriodo(doMesTodos), [doMesTodos]);
   const filtroEh = (ids) => catsFiltro.size === ids.length && ids.every((id) => catsFiltro.has(id));
   // tocar numa categoria liga o MESMO filtro de categorias da lista; tocar de novo tira
   const filtrarPorCats = (ids) => { setBusca(null); setCatsFiltro(filtroEh(ids) ? new Set() : new Set(ids)); };
@@ -244,13 +258,15 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     irPara(p.data);
     setNovoId(p.id);
     setMoedaCaindo((n) => n + 1);
+    setFesta((n) => n + 1);
     mostrarToast(`${p.desc} lançado`, () => {
       trocar(novos, []);
       registrarLanc("desfez", `Você desfez o lançamento de ${p.desc}`, novos, []);
     });
   };
 
-  const salvarEdicao = (antigo, form) => {
+  // escopo só vem da folha de trocar o valor (celular): "esta" ou "proximas" já escolhido lá, com Desfazer na hora
+  const salvarEdicao = (antigo, form, escopo) => {
     const valor = lerValor(form.valorTxt);
     const novo = {
       ...antigo, tipo: form.tipo, desc: form.desc.trim() || antigo.desc, valor,
@@ -277,6 +293,19 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     registrarLanc("mudou", mudouSoma && !levaveis ? txtSoma : `Você mudou ${nomeCompleto(antigo)}`, [antigo], [novo]);
     irPara(novo.data);
     const temProximas = antigo.serie && proximasDaSerie(lancs, antigo).length;
+    if (escopo) {
+      let antes = [antigo], depois = [novo];
+      if (escopo === "proximas" && temProximas && levaveis) {
+        const prox = aplicarProximas(novo, true);
+        antes = antes.concat(prox.antes); depois = depois.concat(prox.depois);
+      }
+      const txt = depois.length > 1 ? `${novo.desc} e os próximos (${depois.length - 1})` : nomeCompleto(antigo);
+      mostrarToast(depois.length > 1 ? `Trocado em ${depois.length} meses: ${fmtReais(novo.valor)}` : `Valor trocado: ${fmtReais(novo.valor)}`, () => {
+        trocar(depois, antes);
+        registrarLanc("desfez", `Você desfez a troca de valor de ${txt}`, depois, antes);
+      });
+      return;
+    }
     if (temProximas && levaveis) setPerguntaProximas(novo);
     else if (temProximas && mudouSoma) setPerguntaSoma(novo);
   };
@@ -294,13 +323,15 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     });
   };
 
-  const aplicarProximas = (editado) => {
+  // junto = parte de outra mudança (troca de valor): devolve antes/depois e quem chamou mostra o Desfazer
+  const aplicarProximas = (editado, junto) => {
     const antes = proximasDaSerie(lancs, editado);
     const novoLista = aplicarNasProximas(lancs, editado);
     const idsAntes = new Set(antes.map((l) => l.id));
     const depois = novoLista.filter((l) => idsAntes.has(l.id));
     editar((d) => ({ ...d, lancamentos: aplicarNasProximas(d.lancamentos, editado) }));
     registrarLanc("mudou", `Você mudou os próximos de ${editado.desc} (${antes.length})`, antes, depois);
+    if (junto) return { antes, depois };
     mostrarToast(`${antes.length} próximos atualizados`, () => {
       trocar(depois, antes);
       registrarLanc("desfez", `Você desfez a mudança nos próximos de ${editado.desc}`, depois, antes);
@@ -330,6 +361,14 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const verbo = item.tipo === "receita" ? (novo.pago ? "marcou como recebido" : "desmarcou o recebido de")
       : (novo.pago ? "marcou como pago" : "desmarcou o pago de");
     registrarLanc(novo.pago ? "pagou" : "despagou", `Você ${verbo} ${nomeCompleto(item)}`, [item], [novo]);
+    if (novo.pago) setFesta((n) => n + 1);
+    // desmarcar costuma ser toque sem querer: dá 10 s pra voltar
+    if (!novo.pago) {
+      mostrarToast(`${item.tipo === "receita" ? "Recebido desmarcado" : "Pago desmarcado"}: ${item.desc}`, () => {
+        trocar([novo], [item]);
+        registrarLanc("desfez", `Você voltou a marcar ${nomeCompleto(item)}`, [novo], [item]);
+      });
+    }
   };
 
   const moverProxMes = (item) => {
@@ -357,6 +396,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   // "Voltar como estava" (registro de atividades)
   const voltarComoEstava = (ev) => {
+    if (!podeVoltar(ev)) return; // nada guardado pra trocar: não finge que voltou
     const [alvo] = String(ev.acao).split(":");
     const antes = Array.isArray(ev.antes) ? ev.antes : [];
     const depois = Array.isArray(ev.depois) ? ev.depois : [];
@@ -479,9 +519,26 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     return <div className="mc-wrap"><MCStyles /><Carregando texto="Abrindo suas contas…" /></div>;
   }
 
-  const editando = painel?.modo === "editar" ? lancs.find((l) => l.id === painel.id) : null;
+  const editando = painel?.modo === "editar" || painel?.modo === "valor" ? lancs.find((l) => l.id === painel.id) : null;
   const painelAberto = painel && (painel.modo === "novo" || editando);
-  const form = painelAberto && (
+  // tocar no valor da linha (celular): folha só com o valor; salva pelo mesmo salvarEdicao da edição inteira
+  const form = painelAberto && painel.modo === "valor" ? (
+    <FormValor
+      key={"v" + painel.id}
+      item={editando}
+      cat={catPorId[editando.catId]}
+      temProximas={!!(editando.serie && proximasDaSerie(lancs, editando).length)}
+      onSalvar={(valorTxt, escopo) => {
+        salvarEdicao(editando, {
+          tipo: editando.tipo, desc: editando.desc, valorTxt, data: editando.data, catId: editando.catId,
+          pago: !!editando.pago, obs: editando.obs || "", repetir: null, foraSoma: !!editando.foraSoma,
+        }, escopo);
+        setPainel(null);
+      }}
+      onAbrirTudo={() => setPainel({ modo: "editar", id: editando.id })}
+      onFechar={() => setPainel(null)}
+    />
+  ) : painelAberto && (
     <FormLancamento
       key={painel.modo === "novo" ? "novo" + painel.n : painel.id}
       modo={painel.modo}
@@ -511,8 +568,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   const hoje = hojeISO();
   const res = tot.resultado;
+  const mesHero = MESES[Number(periodo.de.slice(5, 7)) - 1].toLowerCase();
   const rotHero = periodo.tipo === "mes"
-    ? (res < 0 ? "Faltam pra fechar o mês" : "Sobra no mês")
+    ? (res < 0 ? `Faltam pra fechar ${mesHero}` : `Sobra em ${mesHero}`)
     : (res < 0 ? "Faltam no período" : "Sobra no período");
   const [inteiro, centavos] = fmtValor(Math.abs(res)).split(",");
   const comSinal = (n) => (n < 0 ? "−" : n > 0 ? "+" : "") + v(Math.abs(n));
@@ -522,12 +580,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       {oculto ? <EyeOff size={17} /> : <Eye size={17} />}
     </button>
   );
-  // o porquinho do cartão: a moeda cai nele ao lançar, e ele dá um aperto leve (sem quicar)
-  const porquinho = (
-    <span className={"mc-hero-ic" + (moedaCaindo > 0 ? " aperta" : "")} key={moedaCaindo}>
-      <IconeOink size={larga ? 54 : 48} moedaCaindo={moedaCaindo > 0} />
-    </span>
-  );
   // número grande do cartão: os algarismos rolam até o valor novo; escondido, vira bolinhas
   const numeroHero = (sinal, int, cent) => (
     <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
@@ -536,33 +588,56 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       {!oculto && <NumeroRola texto={"," + cent} className="mc-hero-cent" />}
     </div>
   );
-  const mini = (cls, rotulo, valor) => (
-    <span className={"mc-mini " + cls}>
-      <small><i aria-hidden="true" />{rotulo}</small>
-      <b className="mc-vl" key={oculto ? "o" : "v"}>{valor}</b>
-    </span>
-  );
-  const hero = larga && somaCats ? (
-    <div className="mc-hero o-heroi">
+  const pil = (icone, txt) => <span className="mc-heroi3-pil">{icone}{txt}</span>;
+  const hero = larga ? (
+    // Mac (proposta de dezembro): o mesmo cartão do celular, mais largo, com o porquinho grande à direita.
+    // Com categorias no filtro, mostra a soma delas (pago e a pagar), como antes.
+    <section className={"mc-heroi3 mc-heroi-mac" + (somaCats ? "" : res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
-      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotSoma}</span>{olho}</div>
-      <div className="mc-hero-meio">{numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)}{porquinho}</div>
-      <div className="mc-hero-es dois">
-        {mini("e", "Pago", comSinal(somaCats.pago))}
-        {mini("a", "A pagar", comSinal(somaCats.apagar))}
+      <Enfeite />
+      <span className="mc-heroi3-bola" aria-hidden="true" />
+      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
+      <div className="mc-heroi3-txt">
+        <div className="mc-hero-topo2"><span className="mc-hero-rot">{somaCats ? rotSoma : rotHero}</span>{olho}</div>
+        {somaCats
+          ? numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)
+          : numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
+        <div className="mc-heroi-pils mc-vl" key={oculto ? "po" : "pv"}>
+          {somaCats ? (
+            <>
+              {pil(null, `Pago ${comSinal(somaCats.pago)}`)}
+              {pil(<Relogio size={16} />, `A pagar ${comSinal(somaCats.apagar)}`)}
+            </>
+          ) : (
+            <>
+              {pil(<Sobe size={16} />, `Entrou ${v(tot.entradas)}`)}
+              {pil(null, `Saiu ${v(tot.saidas)}`)}
+              {pil(<Relogio size={16} />, `A pagar ${v(aPagar)}${nAPagar > 0 ? ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}` : ""}`)}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   ) : (
-    <div className={"mc-hero o-heroi" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
+    // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
+    <section className={"mc-heroi3" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
-      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
-      <div className="mc-hero-meio">{numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}{porquinho}</div>
-      <div className="mc-hero-es">
-        {mini("e", "Entrou", v(tot.entradas))}
-        {mini("s", "Saiu", v(tot.saidas))}
-        {mini("a", "A pagar", v(aPagar))}
+      <Enfeite />
+      <span className="mc-heroi3-bola" aria-hidden="true" />
+      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
+      <div className="mc-heroi3-txt">
+        <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
+        {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
+        <div className="mc-heroi3-linha mc-vl" key={oculto ? "lo" : "lv"}><span>Entrou {v(tot.entradas)}</span> <span>· Saiu {v(tot.saidas)}</span></div>
+        <span className="mc-heroi3-pil mc-vl" key={oculto ? "po" : "pv"}>
+          <Relogio size={16} /> A pagar {v(aPagar)}{nAPagar > 0 && ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}`}
+        </span>
       </div>
-    </div>
+    </section>
   );
 
   // cartão "Para onde foi" (coluna da direita, só no Mac)
@@ -589,7 +664,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     <section className="mc-onde" aria-label="Para onde foi">
       <div className="mc-onde-topo">
         <h2>Para onde foi</h2>
-        {ondeFoi.maiores.length > 0 && <span>toque pra filtrar a lista</span>}
+        {ondeFoi.maiores.length > 0 && <span>toque pra filtrar</span>}
       </div>
       {ondeFoi.maiores.length === 0 && <div className="mc-onde-vazio">Nada saiu neste período</div>}
       {ondeFoi.maiores.map((x, i) => linhaOnde(String(x.catId), [x.catId], nomeCat(x.catId), x.total, <CatIcone cat={catPorId[x.catId]} size={36} />, false, catPorId[x.catId]?.cor || "#8C959B", i))}
@@ -661,6 +736,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const c = catPorId[l.catId];
     const sele = sel.has(l.id);
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
+    // o valor vira um botão próprio, separado da linha: um toque troca só o valor (no Selecionar fica dentro dela)
+    const valorSolto = !selecionando;
+    const valor = (
+      <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
+        {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
+      </span>
+    );
     return (
       <div key={l.id}
         className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "")}
@@ -671,12 +753,12 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
           </button>
         )}
         <button className="mc-linha-bt" onClick={aoTocar}>
-          <CatIcone cat={c} size={larga ? 38 : 44} />
+          <CatIcone cat={c} size={larga ? 38 : 42} />
           <span className="mc-nm">
             <span className="mc-t">{l.desc}</span>
             <span className="mc-s">
               <span className="mc-s-txt">
-                {comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
+                {comData === "curta" ? `${diaCurto(l.data)} · ` : comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
                 {l.serie?.tipo === "fixo" && " · todo mês"}
                 {l.serie?.tipo === "parcela" && ` · ${l.serie.n} de ${l.serie.total}`}
               </span>
@@ -692,10 +774,11 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               />
             </span>
           )}
-          <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
-            {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
-          </span>
+          {valorSolto ? null : valor}
         </button>
+        {valorSolto && (
+          <button className="mc-val-bt" aria-label={`Trocar o valor de ${l.desc}`} onClick={() => setPainel({ modo: "valor", id: l.id })}>{valor}</button>
+        )}
         {!selecionando && (
           <button
             className="mc-moeda-bt"
@@ -709,6 +792,27 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       </div>
     );
   };
+
+  // cartão "A pagar" (coluna da direita, só no Mac): as próximas contas, com o valor a um clique e o pago ao lado
+  const MAX_APAGAR = 6;
+  const cartaoAPagar = larga && (
+    <section className="mc-onde mc-apagar" aria-label="A pagar">
+      <div className="mc-onde-topo">
+        <h2>A pagar</h2>
+        {contasAPagar.itens.length > 0 && (
+          <span className="mc-vl" key={oculto ? "o" : "v"}>{v(contasAPagar.total)} até dia {contasAPagar.ate.slice(8, 10)}</span>
+        )}
+      </div>
+      {contasAPagar.itens.length === 0
+        ? <div className="mc-onde-vazio">Nada pra pagar neste período</div>
+        : <div className="mc-apagar-lista">{contasAPagar.itens.slice(0, MAX_APAGAR).map((l) => linha(l, "curta"))}</div>}
+      {contasAPagar.itens.length > MAX_APAGAR && (
+        <button className="mc-apagar-mais" onClick={() => { setBusca(null); setCatsFiltro(new Set()); setEstado("apagar"); }}>
+          Ver as {contasAPagar.itens.length} na lista
+        </button>
+      )}
+    </section>
+  );
 
   const abrirBusca = () => {
     setBusca("");
@@ -726,17 +830,16 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         {larga ? (
           <div className="mc-cab-esq">
             <h1 className="mc-cab-tit">Minhas contas</h1>
-            <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>
           </div>
         ) : (
-          <span className="mc-cab-porco"><LogoPorco size={40} /></span>
+          <span className="mc-cab-logo"><LogoTexto /></span>
         )}
         <div className="mc-periodo">
           <button className="mc-ib" aria-label="Período anterior" onClick={() => setPeriodo(andarPeriodo(periodo, -1))}><ChevronLeft size={18} /></button>
           <div className="mc-per-centro">
             <button className={"mc-per-bt" + (menuPeriodo ? " on" : "")} aria-expanded={menuPeriodo} onClick={() => setMenuPeriodo((o) => !o)}
               aria-label={`${nomePeriodo(periodo)}, ${doMesTodos.length} ${doMesTodos.length === 1 ? "lançamento" : "lançamentos"}`}>
-              <span className="mc-per-nome">{nomePeriodo(periodo)}</span>
+              <span className="mc-per-nome">{!larga && periodo.tipo === "mes" && periodo.de.startsWith(String(new Date().getFullYear())) ? mesHero : nomePeriodo(periodo)}</span>
               {!larga && <span className="mc-per-n">· {doMesTodos.length}</span>}
               <ChevronDown size={14} strokeWidth={2.6} />
             </button>
@@ -761,18 +864,21 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         </div>
         {!selecionando && (
           <div className="mc-fbusca">
+            {/* Mac: o campo fica sempre à vista (clicar já começa a busca) */}
+            {larga && <Search size={19} className="mc-fbusca-lupa" />}
             <input
               ref={buscaRef}
               value={busca ?? ""}
-              tabIndex={busca === null ? -1 : 0}
-              placeholder="Buscar por descrição"
+              tabIndex={busca === null && !larga ? -1 : 0}
+              placeholder={larga ? "Buscar em todos os meses" : "Buscar por descrição"}
               aria-label="Buscar em todos os meses"
+              onFocus={larga ? () => { if (busca === null) setBusca(""); } : undefined}
               onChange={(e) => setBusca(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setBusca(null)}
               onBlur={() => { if (!(busca || "").trim()) setBusca(null); }}
             />
             {busca === null ? (
-              <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={19} /></button>
+              !larga && <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={19} /></button>
             ) : (
               <button className="mc-fbusca-bt" aria-label="Fechar busca" title="Fechar busca" onMouseDown={(e) => e.preventDefault()} onClick={() => setBusca(null)}><X size={19} /></button>
             )}
@@ -787,6 +893,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       </header>
 
       {!larga && hero}
+      {larga && <div className="mc-mac-topo">{hero}{paraOndeFoi}</div>}
 
       <div className="mc-corpo">
         <section className="mc-lista-card">
@@ -812,7 +919,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               ) : (
                 <>
                   <button className={"mc-fred" + (catsEscolhidas.length ? " on" : "")} title="Filtrar por categoria" onClick={abrirFiltroCat}>
-                    <LayoutGrid size={18} /><span className="mc-fred-txt">Categoria</span>
+                    <Filtro size={18} /><span className="mc-fred-txt">Categoria</span>
                     {catsEscolhidas.length > 0 && <span className="mc-fred-n" aria-label={`${catsEscolhidas.length} no filtro`}>{catsEscolhidas.length}</span>}
                   </button>
                   <button className="mc-fred" title="Selecionar vários" onClick={() => { setBusca(null); setSelecionando(true); }}>
@@ -922,12 +1029,11 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
         {larga && (
           <aside className="mc-lado">
-            {hero}
-            {/* com um lançamento aberto, o painel dele fica no lugar do "Para onde foi" */}
+            {/* com um lançamento aberto, o painel dele fica no lugar do "A pagar" */}
             {form || (
               <>
-                {paraOndeFoi}
-                <div className="mc-lado-dica">Toque num lançamento pra ver, mudar ou apagar.</div>
+                {cartaoAPagar}
+                <div className="mc-lado-dica">Clique num lançamento pra ver, mudar ou apagar; no valor, troca só o valor.</div>
               </>
             )}
           </aside>
@@ -1045,7 +1151,7 @@ function Selo({ pago, size = 28 }) {
 
 // Calendário no estilo Oink (no lugar do calendário cinza do sistema)
 const SEMANA_CURTA = ["D", "S", "T", "Q", "Q", "S", "S"];
-export function CampoData({ value, onChange, rotulo = "Data" }) {
+export function CampoData({ value, onChange, rotulo = "Data", texto, className = "" }) {
   const [aberto, setAberto] = useState(false);
   const [ym, setYmCal] = useState((value || hojeISO()).slice(0, 7));
   useEffect(() => { if (aberto) setYmCal((value || hojeISO()).slice(0, 7)); }, [aberto]);
@@ -1060,8 +1166,8 @@ export function CampoData({ value, onChange, rotulo = "Data" }) {
   const txt = value ? value.split("-").reverse().join("/") : "Escolher";
   return (
     <div className="mc-data">
-      <button type="button" className="mc-inp mc-data-bt" aria-label={`${rotulo}: ${txt}`} aria-expanded={aberto} onClick={() => setAberto((o) => !o)}>
-        <span>{txt}</span>
+      <button type="button" className={"mc-inp mc-data-bt " + className} aria-label={`${rotulo}: ${txt}`} aria-expanded={aberto} onClick={() => setAberto((o) => !o)}>
+        <span>{texto || txt}</span>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
       </button>
       {aberto && (
@@ -1144,7 +1250,8 @@ function avaliarCalc(expr) {
   return Number.isFinite(r) ? Math.round(r * 100) / 100 : NaN;
 }
 
-function CalcValor({ inicial, onUsar, onFechar }) {
+// a conta da calculadora (mesma lógica na calculadora do campo Valor e no teclado de valor do celular)
+function useConta(inicial) {
   const ini = lerValor(inicial);
   // fresh = o 1º número digitado troca o valor que já estava (operador continua a conta a partir dele)
   const [st, setSt] = useState(() => (Number.isFinite(ini) && ini > 0
@@ -1154,30 +1261,37 @@ function CalcValor({ inicial, onUsar, onFechar }) {
   const temOp = /[+−×÷]/.test(expr);
   const res = avaliarCalc(expr);
   const ok = Number.isFinite(res) && res > 0;
-
   const dig = (d) => setSt(({ expr: e, fresh }) => {
-    if (fresh) return { expr: d === "," ? "0," : d, fresh: false };
+    if (fresh) return { expr: d === "," ? "0," : d === "00" ? "0" : d, fresh: false };
     const ult = e.split(/[+−×÷]/).pop();
     if (d === ",") return { expr: ult.includes(",") ? e : e + (ult === "" ? "0," : ","), fresh: false };
-    return { expr: e + d, fresh: false };
+    const cents = ult.includes(",") ? ult.split(",")[1].length : -1; // no máximo 2 casas de centavos
+    if (cents >= 2) return { expr: e, fresh: false };
+    return { expr: e + (d === "00" && cents === 1 ? "0" : d), fresh: false };
   });
   const op = (o) => setSt(({ expr: e }) => ({
     expr: !e ? e : OPS.includes(e.slice(-1)) ? e.slice(0, -1) + o : e + o, fresh: false,
   }));
   const apagar = () => setSt(({ expr: e }) => ({ expr: e.slice(0, -1), fresh: false }));
   const limpar = () => setSt({ expr: "", fresh: false });
-  const usar = () => { if (ok) onUsar(fmtValor(res)); };
+  const igual = () => { if (Number.isFinite(res)) setSt({ expr: String(res).replace(".", ","), fresh: false }); };
+  return { expr, fresh: st.fresh, ini, temOp, res, ok, dig, op, apagar, limpar, igual };
+}
 
+// teclado físico (Mac ou teclado ligado no celular) para a conta; só onde não há campo de texto aberto
+function useTecladoConta(acoes) {
   const ref = useRef({});
-  ref.current = { dig, op, apagar, usar, onFechar };
+  ref.current = acoes;
   useEffect(() => {
     const tecla = (e) => {
       const k = e.key;
       const c = ref.current;
+      // escrevendo num campo (descrição, observação), as teclas são do campo
+      if (c.ativo === false || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) return;
       const mapa = { "*": "×", "/": "÷", "-": "−", "+": "+" };
       if (/^\d$/.test(k)) c.dig(k);
       else if (k === "," || k === ".") c.dig(",");
-      else if (mapa[k]) c.op(mapa[k]);
+      else if (mapa[k] && c.op) c.op(mapa[k]);
       else if (k === "Backspace") c.apagar();
       else if (k === "Enter") c.usar();
       else if (k === "Escape") c.onFechar();
@@ -1188,7 +1302,88 @@ function CalcValor({ inicial, onUsar, onFechar }) {
     window.addEventListener("keydown", tecla, true);
     return () => window.removeEventListener("keydown", tecla, true);
   }, []);
+}
 
+// o número grande do teclado: a conta em cima (quando tem) e o valor embaixo
+function ValorGrande({ conta }) {
+  const { expr, fresh, ini, temOp, res } = conta;
+  // enquanto digita: milhar com ponto e ",00" apagadinho até a vírgula ser digitada
+  const pontos = (n) => n.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const txt = temOp ? (Number.isFinite(res) ? fmtValor(res) : "—") : fresh ? fmtValor(ini)
+    : (() => { const [i, c] = (expr || "0").split(","); return pontos(String(Number(i) || 0)) + "," + (c === undefined ? "00" : c); })();
+  const [int, cent] = txt.includes(",") ? [txt.slice(0, txt.indexOf(",")), txt.slice(txt.indexOf(","))] : [txt, ""];
+  return (
+    <div className="mc-vgrande" aria-live="polite">
+      <div className="mc-vgrande-conta">{temOp ? expr.replace(/([+−×÷])/g, " $1 ") : "\u00A0"}</div>
+      <div className="mc-vgrande-num"><small>R$</small><b>{int}</b>{cent && <span>{cent}</span>}</div>
+    </div>
+  );
+}
+
+// teclado de números do celular (1 2 3 ⌫ / 4 5 6 + / 7 8 9 − / , 0 00 =), com a conta da calculadora
+function TecladoValor({ conta }) {
+  const k = (txt, onClick, cls = "", rot) => (
+    <button type="button" className={"mc-tk" + cls} aria-label={rot} onClick={onClick}>{txt}</button>
+  );
+  return (
+    <div className="mc-teclado">
+      {k("1", () => conta.dig("1"))}{k("2", () => conta.dig("2"))}{k("3", () => conta.dig("3"))}
+      {k(<Icone nome="apagar" size={24} />, conta.apagar, " op", "Apagar")}
+      {k("4", () => conta.dig("4"))}{k("5", () => conta.dig("5"))}{k("6", () => conta.dig("6"))}
+      {k("+", () => conta.op("+"), " op", "Mais")}
+      {k("7", () => conta.dig("7"))}{k("8", () => conta.dig("8"))}{k("9", () => conta.dig("9"))}
+      {k("−", () => conta.op("−"), " op", "Menos")}
+      {k(",", () => conta.dig(","), "", "Vírgula")}{k("0", () => conta.dig("0"))}{k("00", () => conta.dig("00"))}
+      {k("=", conta.igual, " op", "Fazer a conta")}
+    </div>
+  );
+}
+
+// o valor que o teclado está mostrando agora (a conta feita, o que já estava ou o que foi digitado)
+const valorDaConta = (c) => (c.temOp ? c.res : c.fresh ? c.ini : lerValor(c.expr));
+
+// trocar só o valor de um lançamento (celular). Salva pelo MESMO caminho da edição completa.
+function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) {
+  const conta = useConta(fmtValor(item.valor));
+  const valor = valorDaConta(conta);
+  const ok = Number.isFinite(valor) && valor > 0;
+  const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
+  const [escopo, setEscopo] = useState(temProximas ? "proximas" : "esta");
+  const mes = MESES[Number(item.data.slice(5, 7)) - 1];
+  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? escopo : "esta"); };
+  useTecladoConta({ dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: salvar, onFechar });
+  const meta = [cat ? cat.nome : "Sem categoria",
+    item.serie?.tipo === "fixo" ? `todo mês, dia ${item.data.slice(8)}` : item.serie?.tipo === "parcela" ? `${item.serie.n} de ${item.serie.total}` : null,
+    `era ${fmtValor(item.valor)}`].filter(Boolean).join(" · ");
+  return (
+    <div className="mc-form mc-form-valor" role="dialog" aria-label={`Trocar o valor de ${item.desc}`}>
+      <div className="mc-fv-topo">
+        <CatIcone cat={cat} size={42} />
+        <span className="mc-nm">
+          <span className="mc-fv-tit">{item.desc}</span>
+          <span className="mc-fv-meta">{meta}</span>
+        </span>
+        <button className="mc-ib mc-fv-abrir" aria-label="Abrir o lançamento inteiro" title="Abrir o lançamento inteiro" onClick={onAbrirTudo}><Caneta2 size={20} /></button>
+      </div>
+      <ValorGrande conta={conta} />
+      {temProximas && (
+        <div className="mc-seg mc-fv-seg">
+          <button className={escopo === "esta" ? "on" : ""} aria-pressed={escopo === "esta"} onClick={() => setEscopo("esta")}>Só {mes.toLowerCase()}</button>
+          <button className={escopo === "proximas" ? "on" : ""} aria-pressed={escopo === "proximas"} onClick={() => setEscopo("proximas")}>{mes} em diante</button>
+        </div>
+      )}
+      <TecladoValor conta={conta} />
+      <button className="mc-btn-p mc-fv-salvar" disabled={!ok} onClick={salvar}>
+        {!ok ? "Coloque um valor" : mudou ? `Salvar ${fmtValor(valor)}` : "Salvar"}
+      </button>
+    </div>
+  );
+}
+
+function CalcValor({ inicial, onUsar, onFechar }) {
+  const { expr, temOp, res, ok, dig, op, apagar, limpar } = useConta(inicial);
+  const usar = () => { if (ok) onUsar(fmtValor(res)); };
+  useTecladoConta({ dig, op, apagar, usar, onFechar });
   const mostra = expr ? expr.replace(/([+−×÷])/g, " $1 ") : "";
   // vai pro body (fora do formulário), dentro de um mc-wrap pra herdar cores e tema
   return createPortal(
@@ -1237,9 +1432,16 @@ function FormLancamento({
   const [erro, setErro] = useState("");
   const [calc, setCalc] = useState(false);
   const set = (k, val) => setF((o) => ({ ...o, [k]: val }));
+  // lançar no celular começa pelo valor: teclado de números aberto, o resto embaixo (o Mac e o editar ficam como eram)
+  const novoCel = modo === "novo" && !larga;
+  const conta = useConta("");
+  const [teclado, setTeclado] = useState(true);
+  useTecladoConta({ ativo: novoCel && teclado, dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: () => setTeclado(false), onFechar });
+  const vConta = valorDaConta(conta);
+  const valorTxt = novoCel ? (Number.isFinite(vConta) && vConta > 0 ? fmtValor(vConta) : "") : f.valorTxt;
 
   const cat = catPorId[f.catId];
-  const valor = lerValor(f.valorTxt);
+  const valor = lerValor(valorTxt);
   const serieItens = item?.serie
     ? lancs.filter((l) => l.serie && l.serie.id === item.serie.id).sort((a, b) => (a.data < b.data ? -1 : 1))
     : [];
@@ -1261,7 +1463,7 @@ function FormLancamento({
     if (!(valor > 0)) return setErro("Coloque um valor maior que zero.");
     if (!f.data) return setErro("Escolha a data.");
     setErro("");
-    const pronto = { ...f, valor, parcelas: parcelasN };
+    const pronto = { ...f, valorTxt, valor, parcelas: parcelasN };
     if (modo === "novo") onSalvarNovo(pronto, deNovo);
     else onSalvarEdicao(pronto);
   };
@@ -1271,6 +1473,95 @@ function FormLancamento({
   // o bloco "Repetir" só existe ao lançar ou num avulso (igual a antes); aberto mostra as opções
   const podeRepetir = modo === "novo" || !item?.serie;
   const repAberto = !!(verRepetir || f.repetir);
+
+  const hoje = hojeISO();
+  const ontem = (() => { const [a, m, d] = hoje.split("-").map(Number); return hojeISO(new Date(a, m - 1, d - 1)); })();
+  let topCats = novoCel ? maisUsadas(lancs, cats, f.tipo, hoje, 7) : [];
+  if (novoCel && cat && cat.tipo === f.tipo && !topCats.some((c) => c.id === cat.id)) topCats = [cat, ...topCats.slice(0, 6)];
+  const sugs = novoCel ? sugestoesDesc(lancs, f.tipo, f.desc, hoje, 6) : [];
+  const fechaTeclado = () => setTeclado(false);
+
+  const blocoTipo = (
+    <div className="mc-seg mc-seg-tipo">
+      {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
+        <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
+      ))}
+    </div>
+  );
+  const blocoParcelas = f.repetir === "parcela" && (
+    <div className="mc-rep-linha">
+      <div className="mc-campo">
+        <span className="mc-rot">Parcelas</span>
+        <div className="mc-passo">
+          <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
+          <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} onFocus={fechaTeclado} aria-label="Número de parcelas" />
+          <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
+        </div>
+      </div>
+      <div className="mc-campo">
+        <span className="mc-rot">O valor que digitei é</span>
+        <div className="mc-seg">
+          <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
+          <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
+        </div>
+      </div>
+    </div>
+  );
+  const outroDia = f.data !== hoje && f.data !== ontem;
+  const miolCel = novoCel && (
+    <>
+      {blocoTipo}
+      <button type="button" className={"mc-lv-valor" + (teclado ? " on" : "")} aria-expanded={teclado}
+        aria-label={`Valor: ${valorTxt || "0,00"}. ${teclado ? "Fechar" : "Abrir"} o teclado`} onClick={() => setTeclado((x) => !x)}>
+        {f.repetir === "parcela" && <span className="mc-lv-rot">{f.modoValor === "parcela" ? "Valor da parcela" : "Valor total"}</span>}
+        <ValorGrande conta={conta} />
+      </button>
+      {teclado && <TecladoValor conta={conta} />}
+      <label className="mc-lv-desc">
+        <Pencil size={19} />
+        <input value={f.desc} placeholder="O que foi?" aria-label="Descrição" enterKeyHint="done"
+          onFocus={fechaTeclado} onChange={(e) => set("desc", e.target.value)} />
+      </label>
+      {sugs.length > 0 && (
+        <div className="mc-lv-sugs" aria-label="Sugestões de descrição">
+          {sugs.map((t) => <button key={t} type="button" onClick={() => { fechaTeclado(); set("desc", t); }}>{t}</button>)}
+        </div>
+      )}
+      <div className="mc-campo">
+        <span className="mc-rot">Categoria · as que você mais usa</span>
+        <div className="mc-lv-cats">
+          {topCats.map((c) => (
+            <button key={c.id} type="button" className={"mc-lv-cat" + (f.catId === c.id ? " on" : "")} aria-pressed={f.catId === c.id}
+              onClick={() => { fechaTeclado(); set("catId", f.catId === c.id ? null : c.id); }}>
+              <CatIcone cat={c} size={40} /><span>{c.nome}</span>
+            </button>
+          ))}
+          <button type="button" className="mc-lv-cat mc-lv-todas" onClick={() => { fechaTeclado(); setEscolhendoCat(true); }}>
+            <span className="mc-lv-todas-ic" aria-hidden="true"><LayoutGrid size={22} /></span><span>Todas</span>
+          </button>
+        </div>
+      </div>
+      <div className="mc-lv-chips">
+        <button type="button" className={"mc-lv-chip" + (f.data === hoje ? " on" : "")} aria-pressed={f.data === hoje} onClick={() => { fechaTeclado(); set("data", hoje); }}>Hoje</button>
+        <button type="button" className={"mc-lv-chip" + (f.data === ontem ? " on" : "")} aria-pressed={f.data === ontem} onClick={() => { fechaTeclado(); set("data", ontem); }}>Ontem</button>
+        <CampoData value={f.data} onChange={(v) => set("data", v)} rotulo={f.repetir === "parcela" ? "Data da 1ª parcela" : "Data"}
+          texto={outroDia ? f.data.split("-").reverse().join("/") : "Outro dia"} className={"mc-lv-chip" + (outroDia ? " on" : "")} />
+      </div>
+      <div className="mc-lv-chips mc-lv-rep">
+        <button type="button" className={"mc-lv-chip" + (f.repetir === "fixo" ? " on" : "")} aria-pressed={f.repetir === "fixo"}
+          onClick={() => { fechaTeclado(); set("repetir", f.repetir === "fixo" ? null : "fixo"); }}><Repeat size={17} /> Repetir</button>
+        <button type="button" className={"mc-lv-chip" + (f.repetir === "parcela" ? " on" : "")} aria-pressed={f.repetir === "parcela"}
+          onClick={() => { fechaTeclado(); set("repetir", f.repetir === "parcela" ? null : "parcela"); }}><Icone nome="card" size={17} /> Parcelar</button>
+        <label className="mc-chave mc-lv-pago">
+          <span>{f.tipo === "receita" ? "Já recebi" : "Já paguei"}</span>
+          <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
+          <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
+        </label>
+      </div>
+      {blocoParcelas}
+      {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
+    </>
+  );
 
   return (
     <div className="mc-form mc-form-lanc">
@@ -1292,11 +1583,9 @@ function FormLancamento({
           </div>
         )}
 
-        <div className="mc-seg mc-seg-tipo">
-          {[["despesa", "Despesa"], ["receita", "Receita"]].map(([k, t]) => (
-            <button key={k} className={f.tipo === k ? "on " + k : ""} onClick={() => setF((o) => ({ ...o, tipo: k, catId: catPorId[o.catId]?.tipo === k ? o.catId : null }))}>{t}</button>
-          ))}
-        </div>
+        {miolCel}
+        {!novoCel && <>
+        {blocoTipo}
 
         <label className="mc-campo">
           <span className="mc-rot">Descrição</span>
@@ -1337,25 +1626,7 @@ function FormLancamento({
                     </button>
                   ))}
                 </div>
-                {f.repetir === "parcela" && (
-                  <div className="mc-rep-linha">
-                    <div className="mc-campo">
-                      <span className="mc-rot">Parcelas</span>
-                      <div className="mc-passo">
-                        <button aria-label="Menos parcelas" onClick={() => set("parcelas", Math.max(2, parcelasN - 1))}>−</button>
-                        <input inputMode="numeric" value={f.parcelas} onChange={(e) => set("parcelas", e.target.value.replace(/\D/g, "").slice(0, 3))} aria-label="Número de parcelas" />
-                        <button aria-label="Mais parcelas" onClick={() => set("parcelas", Math.min(120, parcelasN + 1))}>+</button>
-                      </div>
-                    </div>
-                    <div className="mc-campo">
-                      <span className="mc-rot">O valor que digitei é</span>
-                      <div className="mc-seg">
-                        <button className={f.modoValor === "total" ? "on" : ""} onClick={() => set("modoValor", "total")}>O total</button>
-                        <button className={f.modoValor === "parcela" ? "on" : ""} onClick={() => set("modoValor", "parcela")}>De cada parcela</button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {blocoParcelas}
                 {aviso && <div className="mc-info"><Info size={17} /> <span>{aviso}</span></div>}
               </>
             )}
@@ -1375,6 +1646,7 @@ function FormLancamento({
           <input type="checkbox" checked={f.pago} onChange={(e) => set("pago", e.target.checked)} />
           <span className="mc-chave-trilho" aria-hidden="true"><span /></span>
         </label>
+        </>}
 
         {modo === "editar" && (
           <label className={"mc-chave" + (f.foraSoma ? " mc-chave-fora" : "")}>
@@ -1411,7 +1683,7 @@ function FormLancamento({
         {erro && <div className="mc-erro">{erro}</div>}
         <div className="mc-form-bts">
           {modo === "novo" && <button className="mc-btn-s" onClick={() => salvar(true)}>Salvar e lançar outra</button>}
-          <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={19} strokeWidth={2.6} /> Salvar</button>
+          <button className="mc-btn-p" onClick={() => salvar(false)}><Check size={19} strokeWidth={2.6} /> {novoCel ? (valor > 0 ? `Lançar ${fmtValor(valor)}` : "Lançar") : "Salvar"}</button>
         </div>
       </div>
 
@@ -1557,7 +1829,7 @@ function NovaCategoriaRapida({ nomeInicial, onVoltar, onFechar, onCriar }) {
           <div className="mc-grade-ic">
             {Object.keys(ICONES).map((k) => (
               <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
-                <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
+                <Icone nome={nomeCat(k)} size={22} />
               </button>
             ))}
           </div>
@@ -1735,7 +2007,7 @@ function EditarCategoria({ cat, tipo, usos, onSalvar, onExcluir, onFechar }) {
           <div className="mc-grade-ic">
             {Object.keys(ICONES).map((k) => (
               <button key={k} className={icone === k ? "on" : ""} style={icone === k ? { "--cat": cor } : undefined} aria-label={`Desenho ${k}`} onClick={() => setIcone(k)}>
-                <svg viewBox="0 0 24 24" width="22" height="22" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
+                <Icone nome={nomeCat(k)} size={22} />
               </button>
             ))}
           </div>
@@ -1864,7 +2136,7 @@ function TelaAtividades({ chave, catPorId, oculto, onVoltar, onFechar }) {
                       })}
                     </div>
                   )}
-                  {acao !== "foto" && (
+                  {podeVoltar(e) && (
                     feitos[chaveEv]
                       ? <div className="mc-fraco mc-peq"><Check size={14} /> Voltou como estava</div>
                       : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { onVoltar(e); setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>

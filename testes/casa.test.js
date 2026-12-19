@@ -44,15 +44,26 @@ const conflitos = () => nuvem.ids(`${CHAVE}-conflito-`);
 const todosLancamentos = (doc) =>
   doc.anos.flatMap((a) => a.months.flatMap((m) => Object.values(m.lancamentos || {}).flat()));
 
-// um documento válido e pequeno, do jeito que o app grava (pega a semente do próprio app)
-let BASE;
+// um documento válido e pequeno, do jeito que o app grava (valores inventados;
+// desde 2026-12-18 o app começa com um ano vazio, sem semente)
+const lancVazio = () => ({ contasCasa: [], servicos: [], mercado: [], feira: [], combustivel: [], meusGastos: [], comprasCasa: [], investimentos: [] });
+const BASE = {
+  anos: [{
+    id: "ano-t", label: "2026",
+    months: [
+      { id: "mes-out", label: "Outubro", joel: 0, antonio: 900,
+        contasCasaItems: [{ id: "c1", name: "Luz", valor: 150 }], servicosItems: [{ id: "s1", name: "Internet", valor: 100 }],
+        orcamentos: { servicos: 100, mercado: 600, feira: 200, combustivel: 300, meusGastos: 400, comprasCasa: 0, investimentos: 0 },
+        lancamentos: { ...lancVazio(), mercado: [{ id: "l1", desc: "Feira grande", valor: 80 }] } },
+      { id: "mes-nov", label: "Novembro", joel: 0, antonio: 1000,
+        contasCasaItems: [{ id: "c2", name: "Luz", valor: 160 }, { id: "c3", name: "Água", valor: 90 }],
+        servicosItems: [{ id: "s2", name: "Internet", valor: 100 }],
+        orcamentos: { servicos: 100, mercado: 600, feira: 200, combustivel: 300, meusGastos: 400, comprasCasa: 0, investimentos: 0 },
+        lancamentos: { ...lancVazio(), mercado: [{ id: "l2", desc: "Mercado do mês", valor: 120 }] } },
+    ],
+  }],
+};
 async function docBase() {
-  if (BASE) return JSON.parse(JSON.stringify(BASE));
-  nuvem = criarNuvemFalsa();
-  globalThis.__nuvemFalsa = nuvem;
-  await abrir();
-  await fechar();
-  BASE = nuvem.ler(CHAVE);
   return JSON.parse(JSON.stringify(BASE));
 }
 async function abrirComLinha() {
@@ -89,11 +100,14 @@ it("servidor de teste sem variável usa a CÓPIA de teste, nunca a linha real", 
 });
 
 describe("abrir a Casa", () => {
-  it("primeiro uso (nenhuma linha existe): entra a semente, criada só com INSERIR", async () => {
+  it("primeiro uso (nenhuma linha existe): começa com um ano vazio, criado só com INSERIR", async () => {
     await abrir();
-    expect(naTela()).toBe(true);
+    expect(caixa.querySelector(".fc-empty-year").textContent).toContain("O ano 2026 ainda não tem nenhum mês.");
     expect(nuvem.gravacoes(CHAVE).map((p) => p.tipo)).toEqual(["inserir"]);
-    expect(nuvem.ler(CHAVE).anos.length).toBeGreaterThan(0);
+    const doc = nuvem.ler(CHAVE);
+    expect(doc.anos).toHaveLength(1);
+    expect(doc.anos[0].label).toBe("2026");
+    expect(doc.anos[0].months).toEqual([]); // nada de semente com valores (repo público)
   });
 
   it("linha boa: abre e não grava nada na linha (nem depois de um tempo)", async () => {
@@ -414,5 +428,219 @@ describe("importar dados (troca tudo)", () => {
     await importar("isso não é json");
     expect(antes()).toHaveLength(0);
     expect(nuvem.ler(CHAVE)).toEqual(doc);
+  });
+});
+
+describe("apagar todos os dados (começar do zero)", () => {
+  async function apagarTudo() {
+    await clicar(botao("Apagar todos os dados"));
+    await clicar(botao("Sim, apagar tudo"));
+    await andar(50);
+  }
+  const copias = () => nuvem.ids(`${CHAVE}-antes-apagar-`);
+
+  it("guarda uma cópia do que existia ANTES de apagar, e o Desfazer devolve tudo", async () => {
+    const doc = await abrirComLinha();
+    await apagarTudo();
+    expect(copias()).toHaveLength(1);
+    expect(nuvem.ler(copias()[0])).toEqual(doc);
+    expect(todosLancamentos(nuvem.ler(CHAVE))).toHaveLength(0);
+    expect(caixa.textContent).toContain("cópia de segurança ficou guardada");
+    await clicar(botao("Desfazer"));
+    await andar(50);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+  });
+
+  it("se a cópia não puder ser gravada, NÃO apaga nada e avisa", async () => {
+    const doc = await abrirComLinha();
+    nuvem.quando((op) => (op.tipo === "upsert" && op.id.includes("-antes-apagar-") ? "falha" : "ok"));
+    await apagarTudo();
+    await andar(6000);
+    expect(copias()).toHaveLength(0);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+    expect(nuvem.gravacoes(CHAVE)).toHaveLength(0);
+    expect(caixa.textContent).toContain("Nada foi apagado");
+  });
+
+  it("o texto do aviso não diz mais que não dá pra desfazer", async () => {
+    await abrirComLinha();
+    await clicar(botao("Apagar todos os dados"));
+    expect(caixa.textContent).not.toContain("Não dá pra desfazer");
+    expect(caixa.textContent).toContain("cópia de");
+  });
+});
+
+describe("registro de atividades da Casa (cofre)", () => {
+  const daCasa = () => nuvem.historico.filter((e) => String(e.acao).startsWith("casa:"));
+
+  it("cada gravação boa registra no cofre o que mudou, sem o documento inteiro", async () => {
+    await abrirComLinha();
+    await lancar("84,30", "Feira do sábado");
+    await andar(100);
+    expect(daCasa()).toHaveLength(1);
+    expect(daCasa()[0].resumo).toContain('lançou "Feira do sábado" de 84,30');
+    expect(daCasa()[0].chave).toBe(CHAVE);
+    expect(daCasa()[0].depois.anos).toBeUndefined();
+  });
+
+  it("gravação que falhou não registra; registra quando finalmente grava", async () => {
+    await abrirComLinha();
+    nuvem.quando((op) => (op.tipo === "atualizar" ? "falha" : "ok"));
+    await lancar("10", "um");
+    await andar(100);
+    expect(daCasa()).toHaveLength(0);
+    nuvem.semRegra();
+    await andar(6000);
+    expect(daCasa()).toHaveLength(1);
+  });
+
+  it("abrir e atualizar com a versão de outro aparelho NÃO registra nada", async () => {
+    const doc = await abrirComLinha();
+    const outro = JSON.parse(JSON.stringify(doc));
+    outro.anos[0].months[0].antonio = 999;
+    nuvem.por(CHAVE, outro, "2026-11-13T13:00:00.000Z");
+    await andar(31000);
+    expect(daCasa()).toHaveLength(0);
+  });
+
+  it("só pra ver (Antonio): nunca registra", async () => {
+    const doc = await docBase();
+    nuvem = criarNuvemFalsa();
+    globalThis.__nuvemFalsa = nuvem;
+    nuvem.por(CHAVE, doc, T0);
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    raiz = createRoot(caixa);
+    await act(async () => { raiz.render(React.createElement(FinancasCasa, { soLeitura: true })); });
+    await andar(31000);
+    expect(nuvem.historico).toHaveLength(0);
+  });
+});
+
+describe("versão da nuvem em formato estranho depois de aberto", () => {
+  it("ao atualizar sozinho: fica como estava e não grava por cima", async () => {
+    await abrirComLinha();
+    const estranho = { anos: "quebrado" };
+    nuvem.por(CHAVE, estranho, "2026-11-13T13:00:00.000Z");
+    await andar(31000);
+    expect(naTela()).toBe(true);
+    expect(nuvem.ler(CHAVE)).toEqual(estranho);
+  });
+
+  it("no conflito: guarda a versão daqui à parte e NÃO carrega a estranha", async () => {
+    await abrirComLinha();
+    const estranho = { anos: [] };
+    nuvem.por(CHAVE, estranho, "2026-11-13T13:00:00.000Z");
+    await lancar("5", "daqui");
+    await andar(100);
+    expect(nuvem.ler(CHAVE)).toEqual(estranho);
+    expect(conflitos()).toHaveLength(1);
+    expect(naTela()).toBe(true);
+    expect(caixa.textContent).toContain("Erro ao salvar");
+  });
+});
+
+// 2026-12-18: o commit da semente vazia apagou junto a `emptyLanc`, que cria os
+// lançamentos vazios do mês novo — criar mês quebrava com ReferenceError.
+describe("criar mês novo", () => {
+  const CHAVES_LANC = ["contasCasa", "servicos", "mercado", "feira", "combustivel", "meusGastos", "comprasCasa", "investimentos"];
+  const conferirMesNovo = (m) => {
+    expect(m.joel).toBe(0);
+    expect(m.antonio).toBe(0);
+    expect(Object.keys(m.lancamentos).sort()).toEqual([...CHAVES_LANC].sort());
+    for (const k of CHAVES_LANC) expect(m.lancamentos[k]).toEqual([]);
+  };
+
+  it("com mês anterior: Dezembro vem com as fixas e orçamentos de Novembro, sem lançamentos, e é salvo", async () => {
+    const doc = await abrirComLinha();
+    await clicar(caixa.querySelector('[aria-label="Adicionar Dezembro"]'));
+    await andar(1500);
+    expect(naTela()).toBe(true);
+    const salvo = nuvem.ler(CHAVE);
+    const meses = salvo.anos[0].months;
+    expect(meses.map((m) => m.label)).toEqual(["Outubro", "Novembro", "Dezembro"]);
+    const dez = meses[2];
+    conferirMesNovo(dez);
+    expect(dez.contasCasaItems.map((i) => i.name)).toEqual(["Luz", "Água"]);
+    expect(dez.servicosItems.map((i) => i.name)).toEqual(["Internet"]);
+    expect(dez.orcamentos).toEqual(doc.anos[0].months[1].orcamentos);
+    // os meses que já existiam não mudaram
+    expect(meses.slice(0, 2)).toEqual(doc.anos[0].months);
+  });
+
+  it("sem mês anterior (ano vazio do primeiro uso): o primeiro mês nasce zerado e é salvo", async () => {
+    await abrir();
+    await clicar(botao("primeiro mês"));
+    await digitar(caixa.querySelector('input[placeholder="Nome do mês"]'), "Dezembro");
+    await clicar(caixa.querySelector('.fc-empty-year button[title="Adicionar"]'));
+    await andar(1500);
+    expect(naTela()).toBe(true);
+    const meses = nuvem.ler(CHAVE).anos[0].months;
+    expect(meses).toHaveLength(1);
+    expect(meses[0].label).toBe("Dezembro");
+    conferirMesNovo(meses[0]);
+    expect(meses[0].contasCasaItems).toEqual([]);
+    expect(meses[0].servicosItems).toEqual([]);
+  });
+});
+
+describe("celular: um botão de lançar e os três pontinhos em cada lançamento (proposta de dezembro)", () => {
+  async function irMercado() {
+    await clicar(botao("Lançamentos"));
+    await clicar([...caixa.querySelectorAll(".fc-cat-chips .fc-chip")].find((b) => b.textContent.includes("Mercado")));
+  }
+  const linha = (txt) => [...caixa.querySelectorAll(".fc-linha-cel")].find((r) => r.textContent.includes(txt));
+
+  it("lança pelo botão grande com o nome da categoria", async () => {
+    await abrirComLinha();
+    await irMercado();
+    expect(caixa.querySelector(".fc-icon-btn-trash")).toBe(null); // a lixeira foi pro menu
+    await digitar(caixa.querySelector('input[placeholder="Descrição"]'), "Padaria");
+    await digitar(caixa.querySelector('input[placeholder="R$ 0,00"]'), "12,50");
+    await clicar(botao("Lançar em Mercado"));
+    await andar(1500);
+    const mer = nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado;
+    expect(mer.map((l) => [l.desc, l.valor])).toEqual([["Mercado do mês", 120], ["Padaria", 12.5]]);
+  });
+
+  it("Editar abre a linha com os campos de sempre; Pronto fecha", async () => {
+    const doc = await abrirComLinha();
+    await irMercado();
+    await clicar(linha("Mercado do mês").querySelector(".fc-linha-mais"));
+    await clicar(botao("Editar"));
+    const campo = caixa.querySelector(".fc-linha-editando input.fc-input-plain");
+    await digitar(campo, "Mercado grande");
+    await clicar(caixa.querySelector('.fc-linha-editando [aria-label="Pronto"]'));
+    await andar(1500);
+    expect(caixa.querySelector(".fc-linha-editando")).toBe(null);
+    expect(linha("Mercado grande")).toBeTruthy();
+    const mer = nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado;
+    expect(mer).toEqual([{ ...doc.anos[0].months[1].lancamentos.mercado[0], desc: "Mercado grande" }]);
+  });
+
+  it("Apagar tira a linha e o Desfazer devolve", async () => {
+    const doc = await abrirComLinha();
+    await irMercado();
+    await clicar(linha("Mercado do mês").querySelector(".fc-linha-mais"));
+    await clicar(botao("Apagar"));
+    await andar(1500);
+    expect(nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado).toEqual([]);
+    await clicar(caixa.querySelector(".fc-toast-undo"));
+    await andar(1500);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+  });
+
+  it("no Mac continua como era (lixeira e valor que se edita no lugar, sem três pontinhos)", async () => {
+    await abrirComLinha();
+    await fechar();
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    raiz = createRoot(caixa);
+    await act(async () => { raiz.render(React.createElement(FinancasCasa, { larga: true })); });
+    await andar(50);
+    await irMercado();
+    expect(caixa.querySelector(".fc-linha-mais")).toBe(null);
+    expect(caixa.querySelector(".fc-icon-btn-trash")).toBeTruthy();
+    expect(caixa.querySelector('.fc-add-row [aria-label="Lançar"]')).toBeTruthy();
   });
 });

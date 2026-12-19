@@ -164,14 +164,15 @@ describe("no app", () => {
     expect(localStorage.getItem("oink-festa-ano-2027")).toBe(null);
   });
 
-  it("vem antes das Novidades: elas só aparecem depois de fechar o aviso", async () => {
+  it("vem antes das Novidades (nesta versão, o tutorial de boas-vindas): ele só aparece depois de fechar o aviso", async () => {
     localStorage.removeItem("oink-novidades-vista");
     await montar(dia(2026, 12, 25, 9));
     expect(document.querySelector(".fx-aviso")).toBeTruthy();
-    expect(document.querySelector(".nv-card")).toBe(null);
+    expect(document.querySelector(".bv")).toBe(null);
     await act(async () => { botao("Ver minhas contas").click(); });
     await andar(400);
-    expect(document.querySelector(".nv-card")).toBeTruthy();
+    expect(document.querySelector(".bv [role=dialog]")).toBeTruthy();
+    expect(document.querySelector(".nv-card")).toBe(null);
   });
 
   it("fora das festas nada aparece", async () => {
@@ -188,7 +189,13 @@ describe("aparência da época", () => {
     localStorage.setItem("oink-festa-natal-2026", "visto");
     await montar(dia(2026, 12, 10, 9));
     expect(document.documentElement.dataset.epoca).toBe("natal");
-    expect(document.querySelector(".mc-hero [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    expect(document.querySelector(".mc-heroi3 [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    // o porquinho 3D vem depois das luzinhas e fica na frente delas (pedido do Joel), sem texto pro leitor de tela
+    const porco = document.querySelector(".mc-heroi3 .mc-porco3d");
+    expect(porco.getAttribute("aria-hidden")).toBe("true");
+    expect([...porco.querySelectorAll("img")].every((i) => i.getAttribute("alt") === "")).toBe(true);
+    expect(porco.querySelector('img[src*="chapeu-natal"]')).toBeTruthy(); // no Natal ele usa gorro
+    expect(document.querySelector(".mc-heroi3 [data-pisca]").compareDocumentPosition(porco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector(".fx-logo-gorro")).toBeTruthy();
     expect(document.querySelector(".fx-fundo-ano")).toBe(null);
     await desmontar();

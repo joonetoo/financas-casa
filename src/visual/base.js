@@ -3,7 +3,6 @@
 // As cores vêm das variáveis --o-* do tema (tema.jsx); as curvas, de --o-chega / --o-muda / --o-sai.
 export const CSS_BASE = `
 /* card, botão redondo e botão em pílula */
-.o-card{background:var(--o-sf);border-radius:26px}
 .o-red{width:44px;height:44px;border-radius:50%;border:none;background:var(--o-branco);color:var(--o-ink);display:inline-flex;align-items:center;justify-content:center;
   padding:0;cursor:pointer;flex-shrink:0;transition:transform .14s ease-out}
 .o-red:active,.o-cta:active{transform:scale(.95)}

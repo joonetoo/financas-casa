@@ -2,7 +2,8 @@
 // Lote de 2026-12-09, com a nuvem de mentira (nenhum dado de verdade):
 //  2 · arquivar várias categorias: só muda o campo "arquivada" delas, vai pro cofre, tem Desfazer;
 //  3 · criar categoria na hora de lançar: cria uma vez só, não duplica nome que já existe;
-//  4 · novidades: o cartão aparece uma vez por aparelho e volta por Configurações → Novidades.
+//  4 · novidades: o cartão aparece uma vez por aparelho (desde 19/12 o tutorial de boas-vindas entra no lugar dele
+//      nesta versão: ver testes/boas-vindas.test.js).
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -22,6 +23,7 @@ vi.mock("../src/supa.js", () => ({
 }));
 const { default: Shell } = await import("../src/Shell.jsx");
 const { VERSAO } = await import("../src/Novidades.jsx");
+const { CHAVE_BOAS, VERSAO_BOAS } = await import("../src/BoasVindas.jsx");
 
 // montar o Shell inteiro é pesado: com a suíte toda rodando junto, 5 s às vezes não bastam
 vi.setConfig({ testTimeout: 20000 });
@@ -146,7 +148,7 @@ describe("3 · criar categoria na hora de lançar", () => {
   async function abrirSeletor() {
     await act(async () => { window.dispatchEvent(new Event("oink-novo")); });
     await andar(100);
-    await clicar(caixa.querySelector(".mc-cat-bt"));
+    await clicar(caixa.querySelector(".mc-lv-todas")); // no celular o lançar mostra as mais usadas + "Todas"
     expect(document.querySelector(".mc-modal-lista")).toBeTruthy();
   }
 
@@ -165,7 +167,7 @@ describe("3 · criar categoria na hora de lançar", () => {
     expect(farm.length).toBe(1);
     expect(farm[0].tipo).toBe("despesa");
     expect(farm[0].arquivada).toBe(false);
-    expect(caixa.querySelector(".mc-cat-bt").textContent).toContain("Farmácia");
+    expect(caixa.querySelector(".mc-lv-cat.on").textContent).toContain("Farmácia");
     expect(document.querySelector(".mc-modal-lista")).toBe(null);
     // as outras categorias e os lançamentos ficaram como estavam
     expect(doc().categorias.filter((c) => c.nome !== "Farmácia")).toEqual(DOC.categorias);
@@ -184,7 +186,7 @@ describe("3 · criar categoria na hora de lançar", () => {
     await clicar(botao("Criar e usar"));
     await andar(3000);
     expect(doc().categorias).toEqual(DOC.categorias);
-    expect(caixa.querySelector(".mc-cat-bt").textContent).toContain("Mercado");
+    expect(caixa.querySelector(".mc-lv-cat.on").textContent).toContain("Mercado");
   });
 
   it("desistir do lançamento depois de criar não apaga a categoria nem lança nada", async () => {
@@ -201,11 +203,12 @@ describe("3 · criar categoria na hora de lançar", () => {
 });
 
 describe("4 · novidades", () => {
-  it("aparece uma vez por aparelho e volta por Configurações → Novidades", async () => {
+  it("aparece uma vez por aparelho (com o tutorial desta versão já visto) e Configurações → Novidades abre o tutorial", async () => {
     localStorage.removeItem("oink-novidades-vista");
+    localStorage.setItem(CHAVE_BOAS, VERSAO_BOAS);
     await montar();
     expect(document.querySelector(".nv-card")).toBeTruthy();
-    expect(document.querySelector(".nv-card").textContent).toContain("O Antonio vê as Contas da casa");
+    expect(document.querySelector(".nv-card").textContent).toContain("Seus dados mais protegidos");
     await clicar(botao("Entendi"));
     expect(document.querySelector(".nv-card")).toBe(null);
     expect(localStorage.getItem("oink-novidades-vista")).toBe(VERSAO);
@@ -214,22 +217,24 @@ describe("4 · novidades", () => {
     caixa.remove();
     await montar();
     expect(document.querySelector(".nv-card")).toBe(null);
-    // Configurações → Novidades
+    // Configurações → Novidades: nesta versão abre o tutorial de boas-vindas
     await act(async () => { window.dispatchEvent(new Event("oink-novidades")); });
-    expect(document.querySelector(".nv-card")).toBeTruthy();
+    expect(document.querySelector(".bv [role=dialog]")).toBeTruthy();
     // nenhum dado foi gravado por causa disso
     expect(doc()).toEqual(DOC);
   });
 
   it("cada um vê só a novidade da conta dele", async () => {
     localStorage.removeItem("oink-novidades-vista");
+    localStorage.setItem(CHAVE_BOAS, VERSAO_BOAS);
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
     raiz = createRoot(caixa);
     await act(async () => { raiz.render(React.createElement(Shell, { perfil: "antonio" })); });
     await andar(3000);
     const card = document.querySelector(".nv-card");
-    expect(card.textContent).toContain("Contas da casa pra acompanhar");
-    expect(card.textContent).not.toContain("O Antonio vê");
+    expect(card.textContent).toContain("Ícones novos");
+    expect(card.textContent).not.toContain("Na Casa, um botão");
+    expect(card.textContent).not.toContain("Seus dados mais protegidos");
   });
 });

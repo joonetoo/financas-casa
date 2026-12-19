@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { Info, Plus, X, Trash2, Save, Check } from "lucide-react";
+import { Info, Plus, X, Trash2, Save, Check } from "../visual/Icone.jsx";
 import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
 import { registrarSalvamento } from "../salvamento.js";
 import { uid } from "../pessoal/logica.js";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import {
-  PRESETS, NOMES_PRESETS, vazioCalc, normalizarCalc, limparNumeros, contas, mesHoje, mesDoK, kDoMes, mesAno, dur,
+  PRESETS, NOMES_PRESETS, vazioCalc, normalizarCalc, calcValido, limparNumeros, contas, mesHoje, mesDoK, kDoMes, mesAno, dur,
   brl, big, curto, tira, p0, degraus, aporteEm, mediasMinhasContas, mediaAportes, presetOink,
 } from "./calc.js";
 
@@ -180,7 +180,7 @@ function Grafico({ s, c, modo, base, larga }) {
 /* ------------------------------------------------------------------ */
 
 export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio, larga, ativo }) {
-  const nv = useDocNuvem(chave, { vazio: vazioCalc, normalizar: normalizarCalc });
+  const nv = useDocNuvem(chave, { vazio: vazioCalc, normalizar: normalizarCalc, valido: calcValido });
   const { doc, editar } = nv;
 
   const [modo, setModo] = useState(() => {
