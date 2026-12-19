@@ -6,7 +6,7 @@ import {
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
   Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid,
 } from "../visual/Icone.jsx";
-import Porquinho from "../visual/Porquinho.jsx";
+import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
@@ -131,6 +131,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [escolhendoCatSel, setEscolhendoCatSel] = useState(false);
   const [moedaCaindo, setMoedaCaindo] = useState(0);
   const [festa, setFesta] = useState(0); // o porquinho comemora: lançou ou marcou pago/recebido
+  const [festejando, setFestejando] = useState(false); // cara feliz por 1,5 s depois de comemorar
+  useEffect(() => {
+    if (!festa) return undefined;
+    setFestejando(true);
+    const t = setTimeout(() => setFestejando(false), 1500);
+    return () => clearTimeout(t);
+  }, [festa]);
   const [novoId, setNovoId] = useState(null); // linha recém-lançada: pisca uma vez (só aparência)
   useEffect(() => {
     if (!novoId) return undefined;
@@ -618,7 +625,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
-      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} />
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
         {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}

@@ -42,6 +42,18 @@ export function pecasDoPorquinho(epoca, humor) {
   };
 }
 
+// a cara do mês (função pura, testada):
+//  festejando (acabou de lançar ou marcar pago) = feliz;
+//  Minhas contas com o saldo do mês negativo = susto;
+//  Casa com o total usado passando do previsto do mês = susto;
+//  o resto = parado.
+export function humorDoMes({ saldo, usado, orcado, festejando } = {}) {
+  if (festejando) return "feliz";
+  if (Number.isFinite(saldo) && saldo < 0) return "susto";
+  if (Number.isFinite(usado) && Number.isFinite(orcado) && orcado > 0 && usado > orcado) return "susto";
+  return "parado";
+}
+
 const Peca = ({ src, className = "" }) => (
   <img className={className} src={src} alt="" width="640" height="640" decoding="async" draggable="false" />
 );
@@ -55,6 +67,8 @@ const MUDA = "cubic-bezier(.65,0,.35,1)";
 // pulo: um número; cada vez que ele muda, o porquinho dá um pulinho curto (pagou, lançou).
 export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, className = "" }) {
   const daTela = useEpocaAtual();
+  // só na prévia (nunca no app publicado): ?humor=feliz|susto pra conferir as caras
+  if (import.meta.env.DEV && typeof location !== "undefined") humor = new URLSearchParams(location.search).get("humor") || humor;
   const p = pecasDoPorquinho(epoca !== undefined ? epoca : daTela, humor);
   const raiz = useRef(null);
   const corpo = useRef(null);
