@@ -590,40 +590,73 @@ html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, va
 .mc-toast-tempo{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--o-lima);transform-origin:left center;animation:mc-tempo 10s linear both}
 
 /* ====================== Mac / tela larga ====================== */
-.mc-larga.mc-wrap{padding:24px 28px 28px 12px}
-.mc-larga .mc-cab{gap:8px;min-height:52px;margin-bottom:18px}
-.mc-larga .mc-periodo{flex:0 0 auto;height:48px;padding:0 5px;border-radius:24px;gap:4px;margin-left:10px}
-.mc-larga .mc-per-bt{min-width:150px;padding:0 10px;font-size:15px;gap:6px}
-.mc-larga .mc-fbusca{width:48px;height:48px;border-radius:24px;margin-left:auto}
-.mc-larga .mc-fbusca-bt{width:48px;height:48px}
-.mc-larga .mc-cab.buscando .mc-fbusca{flex:0 0 auto;width:280px}
+/* proposta de dezembro (etapa 4): topo título · mês · busca · Lançar; em cima o cartão verde com o porquinho e o
+   "Para onde foi"; embaixo a lista e, ao lado, o "A pagar" (ou o lançamento aberto). Colunas 1,3 : 1. */
+.mc-larga.mc-wrap{padding:26px 32px 28px}
+.mc-larga .mc-cab{gap:14px;min-height:46px;margin-bottom:22px}
+.mc-larga .mc-periodo{flex:0 0 auto;height:46px;padding:0 3px;border-radius:23px;gap:2px}
+.mc-larga .mc-periodo > .mc-ib{width:40px;height:40px;background:transparent}
+.mc-larga .mc-per-bt{min-width:140px;padding:0 8px;font-size:15px;gap:6px}
+.mc-larga .mc-cab-esq{flex-shrink:0}
+.mc-larga .mc-fbusca{flex:0 1 270px;min-width:150px;width:auto;height:46px;border-radius:23px;margin-left:auto;padding-left:16px;gap:10px}
+.mc-larga .mc-fbusca-lupa{flex-shrink:0;color:var(--o-faint)}
+.mc-larga .mc-fbusca input,.mc-larga .mc-cab.buscando .mc-fbusca input{opacity:1;padding:0;font-size:14px;font-weight:700;animation:none}
+.mc-larga .mc-fbusca:focus-within{box-shadow:0 0 0 2px var(--o-ink)}
+.mc-larga .mc-fbusca:focus-within .mc-fbusca-lupa{color:var(--o-ink)}
+.mc-larga .mc-fbusca-bt{width:46px;height:46px}
+.mc-larga .mc-cab.buscando .mc-fbusca{flex:0 1 270px;width:auto}
 .mc-larga .mc-cab:not(:has(.mc-fbusca)) .mc-btn-rosa{margin-left:auto}
+.mc-larga .mc-cab .mc-btn-rosa{height:46px}
+@media (max-width:1199px){.mc-larga .mc-per-bt{min-width:118px}.mc-larga .mc-fbusca{min-width:212px}}
+.mc-mac-topo{display:flex;align-items:stretch;gap:20px;margin-bottom:20px}
+/* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa o enfeite fica em cima do cartão): a fileira desce */
+html[data-epoca] .mc-mac-topo{margin-top:34px}
+.mc-mac-topo > .mc-onde{flex:1 1 0;min-width:0}
+.mc-wrap.mc-larga .mc-heroi-mac{flex:1.3 1 0;min-width:0;min-height:256px;margin-top:0;padding:22px 26px;border-radius:32px;container-type:inline-size}
+.mc-heroi-mac .mc-heroi3-bola{top:auto;bottom:26px;right:44px;width:min(214px,34cqw);height:min(214px,34cqw)}
+.mc-heroi-mac .mc-heroi3-sombra{right:calc(4px + min(292px,46cqw) * .27);bottom:12px;width:calc(min(292px,46cqw) * .46);height:20px}
+.mc-heroi-mac .mc-porco3d,html[data-epoca] .mc-heroi-mac .mc-porco3d{top:auto;bottom:4px;right:4px;width:min(292px,46cqw);height:min(292px,46cqw)}
+.mc-heroi-mac .mc-moeda3d{top:auto;bottom:calc(min(292px,46cqw) * .78);right:calc(4px + min(292px,46cqw) * .25)}
+.mc-heroi-mac > .fx-enfeite{top:-42px}
+.mc-heroi-mac .mc-heroi3-txt{max-width:calc(100% + 34px - min(292px,46cqw))}
+.mc-heroi-mac .mc-hero-rot{font-size:14.5px}
+.mc-heroi-mac.mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
+.mc-heroi-mac.mc-hero-falta .mc-hero-num{color:var(--o-rosa)}
+.mc-heroi-mac .mc-hero-num{margin-top:12px}
+.mc-heroi-mac .mc-hero-rs{font-size:22px;margin-bottom:10px}
+.mc-heroi-mac .mc-hero-int{font-size:60px}
+.mc-heroi-mac .mc-hero-cent{font-size:28px;margin-bottom:7px}
+.mc-heroi-mac .mc-hero-num.longo .mc-hero-int{font-size:44px}
+.mc-heroi-mac .mc-hero-num.longo .mc-hero-cent{font-size:22px;margin-bottom:5px}
+@container (max-width:520px){
+  .mc-heroi-mac .mc-hero-int{font-size:48px}
+  .mc-heroi-mac .mc-hero-cent{font-size:24px}
+  .mc-heroi-mac .mc-hero-num.longo .mc-hero-int{font-size:36px}
+}
+.mc-heroi-pils{display:flex;flex-wrap:wrap;gap:8px;max-width:340px;margin-top:18px}
+.mc-heroi-pils .mc-heroi3-pil{margin-top:0;padding:0 14px}
+.mc-heroi-pils .mc-heroi3-pil:has(svg){padding-left:11px}
 .mc-larga .mc-corpo{display:flex;gap:20px;align-items:flex-start}
-.mc-larga .mc-lista-card{flex:1 1 0}
-.mc-lado{width:400px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;max-height:calc(100vh - 112px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
+.mc-larga .mc-lista-card{flex:1.3 1 0}
+.mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
 .mc-lado::-webkit-scrollbar{display:none}
-@media (max-width:1180px){.mc-lado{width:340px}}
-.mc-lado .mc-hero{margin-top:0;padding:18px 20px;flex-shrink:0}
-.mc-lado .mc-hero-rs{font-size:22px;margin-bottom:9px}
-.mc-lado .mc-hero-int{font-size:52px}
-.mc-lado .mc-hero-cent{font-size:26px;margin-bottom:6px}
-.mc-lado .mc-hero-num.longo .mc-hero-int{font-size:40px}
-.mc-lado .mc-hero-num.longo .mc-hero-cent{font-size:20px;margin-bottom:5px}
-.mc-lado .mc-hero-es{gap:8px;margin-top:14px}
-.mc-lado .mc-mini{padding:10px 12px;border-radius:18px}
-.mc-lado .mc-mini b{font-size:15.5px}
+.mc-apagar .mc-onde-topo{margin-bottom:4px}
+.mc-apagar .mc-linha-bt{gap:12px;padding:6px 0}
+.mc-larga .mc-t{font-size:14.5px;line-height:1.22;white-space:normal;overflow-wrap:anywhere}
+.mc-apagar-mais{width:100%;height:44px;margin-top:4px;border:none;border-radius:22px;background:var(--o-bg);color:var(--o-ink);font:800 13.5px 'Nunito',sans-serif;cursor:pointer}
+.mc-apagar-mais:hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-bg))}
 .mc-lado-dica{color:var(--o-faint);font-size:12.5px;font-weight:700;text-align:center;padding:0 12px}
 .mc-lado .mc-form-lanc{flex:1 1 auto;min-height:320px;background:var(--o-sf);border-radius:28px;overflow:hidden}
 .mc-lado .mc-form-lanc > .mc-form-topo{padding:18px 20px 12px}
 .mc-lado .mc-form-miolo{padding:2px 20px 16px}
 .mc-lado .mc-form-pe{padding:12px 20px 18px}
-.mc-larga .mc-fbar{margin-top:0;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.mc-larga .mc-fpill{flex:0 1 auto;border-radius:23px}
-.mc-larga .mc-fpill > .mc-chip[data-f]{flex:0 0 auto;height:38px;padding:0 15px;border-radius:19px;font-size:13.5px}
+.mc-larga .mc-fbar{margin-top:0;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+.mc-larga .mc-fpill{flex:0 1 420px;border-radius:23px}
+.mc-larga .mc-fpill > .mc-chip[data-f]{flex:1 1 0;height:36px;padding:0 10px;border-radius:18px;font-size:13.5px}
 .mc-larga .mc-fpill > .mc-chip::after{display:none}
 .mc-larga .mc-sel-conta{height:38px}
-.mc-larga .mc-fred{width:auto;padding:0 16px}
-.mc-larga .mc-fred-txt{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+.mc-larga .mc-fred:not(.txt):hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-branco))}
+.mc-larga .mc-val-bt:hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-bg))}
 .mc-larga .mc-dia{padding:16px 8px 8px}
 .mc-larga .mc-linha{min-height:56px}
 .mc-larga .mc-linha{position:relative}
@@ -631,7 +664,7 @@ html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, va
 .mc-larga .mc-linha:hover:not(.sel):not(.marcada){background:color-mix(in srgb, var(--o-ink) 4%, transparent)}
 .mc-larga .mc-sel-barra button{flex-direction:row;gap:8px;min-height:44px;border-radius:22px;font-size:13.5px;background:var(--o-bg)}
 .mc-larga .mc-sel-barra{border-radius:28px}
-.mc-larga .mc-toast{left:242px;right:0;bottom:24px;width:max-content;max-width:min(540px,calc(100vw - 290px))}
+.mc-larga .mc-toast{left:236px;right:0;bottom:24px;width:max-content;max-width:min(540px,calc(100vw - 290px))}
 /* "Para onde foi": saídas do período por categoria */
 .mc-onde{border-radius:28px;padding:18px 20px 14px;background:var(--o-sf);flex-shrink:0}
 .mc-onde-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}

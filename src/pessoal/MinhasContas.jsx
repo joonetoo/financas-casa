@@ -4,7 +4,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid,
+  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe,
 } from "../visual/Icone.jsx";
 import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -13,10 +13,10 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
-  podeVoltar,
+  podeVoltar, aPagarDoPeriodo, diaCurto,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
-import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
+import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 
@@ -211,7 +211,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const abrirFiltroCat = () => { setBusca(null); setEscolhendoFiltro(true); };
   // "Para onde foi" (só no Mac): as saídas do período por categoria. Mesma base
   // do cartão do saldo (o período inteiro, sem os filtros da lista). Só lê.
-  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos)), [doMesTodos]);
+  // (etapa 4: as 4 maiores e "Outras", pra caber ao lado do cartão verde)
+  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos), 4), [doMesTodos]);
+  // cartão "A pagar" (Mac): o que ainda falta pagar no período, por data
+  const contasAPagar = useMemo(() => aPagarDoPeriodo(doMesTodos), [doMesTodos]);
   const filtroEh = (ids) => catsFiltro.size === ids.length && ids.every((id) => catsFiltro.has(id));
   // tocar numa categoria liga o MESMO filtro de categorias da lista; tocar de novo tira
   const filtrarPorCats = (ids) => { setBusca(null); setCatsFiltro(filtroEh(ids) ? new Set() : new Set(ids)); };
@@ -577,12 +580,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       {oculto ? <EyeOff size={17} /> : <Eye size={17} />}
     </button>
   );
-  // o porquinho do cartão: a moeda cai nele ao lançar, e ele dá um aperto leve (sem quicar)
-  const porquinho = (
-    <span className={"mc-hero-ic" + (moedaCaindo > 0 ? " aperta" : "")} key={moedaCaindo}>
-      <IconeOink size={larga ? 54 : 48} moedaCaindo={moedaCaindo > 0} />
-    </span>
-  );
   // número grande do cartão: os algarismos rolam até o valor novo; escondido, vira bolinhas
   const numeroHero = (sinal, int, cent) => (
     <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
@@ -591,33 +588,38 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       {!oculto && <NumeroRola texto={"," + cent} className="mc-hero-cent" />}
     </div>
   );
-  const mini = (cls, rotulo, valor) => (
-    <span className={"mc-mini " + cls}>
-      <small><i aria-hidden="true" />{rotulo}</small>
-      <b className="mc-vl" key={oculto ? "o" : "v"}>{valor}</b>
-    </span>
-  );
-  const hero = larga && somaCats ? (
-    <div className="mc-hero o-heroi">
+  const pil = (icone, txt) => <span className="mc-heroi3-pil">{icone}{txt}</span>;
+  const hero = larga ? (
+    // Mac (proposta de dezembro): o mesmo cartão do celular, mais largo, com o porquinho grande à direita.
+    // Com categorias no filtro, mostra a soma delas (pago e a pagar), como antes.
+    <section className={"mc-heroi3 mc-heroi-mac" + (somaCats ? "" : res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
-      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotSoma}</span>{olho}</div>
-      <div className="mc-hero-meio">{numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)}{porquinho}</div>
-      <div className="mc-hero-es dois">
-        {mini("e", "Pago", comSinal(somaCats.pago))}
-        {mini("a", "A pagar", comSinal(somaCats.apagar))}
+      <Enfeite />
+      <span className="mc-heroi3-bola" aria-hidden="true" />
+      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
+      <div className="mc-heroi3-txt">
+        <div className="mc-hero-topo2"><span className="mc-hero-rot">{somaCats ? rotSoma : rotHero}</span>{olho}</div>
+        {somaCats
+          ? numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)
+          : numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
+        <div className="mc-heroi-pils mc-vl" key={oculto ? "po" : "pv"}>
+          {somaCats ? (
+            <>
+              {pil(null, `Pago ${comSinal(somaCats.pago)}`)}
+              {pil(<Relogio size={16} />, `A pagar ${comSinal(somaCats.apagar)}`)}
+            </>
+          ) : (
+            <>
+              {pil(<Sobe size={16} />, `Entrou ${v(tot.entradas)}`)}
+              {pil(null, `Saiu ${v(tot.saidas)}`)}
+              {pil(<Relogio size={16} />, `A pagar ${v(aPagar)}${nAPagar > 0 ? ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}` : ""}`)}
+            </>
+          )}
+        </div>
       </div>
-    </div>
-  ) : larga ? (
-    <div className={"mc-hero o-heroi" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
-      <Pisca />
-      <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
-      <div className="mc-hero-meio">{numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}{porquinho}</div>
-      <div className="mc-hero-es">
-        {mini("e", "Entrou", v(tot.entradas))}
-        {mini("s", "Saiu", v(tot.saidas))}
-        {mini("a", "A pagar", v(aPagar))}
-      </div>
-    </div>
+    </section>
   ) : (
     // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
     <section className={"mc-heroi3" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
@@ -662,7 +664,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     <section className="mc-onde" aria-label="Para onde foi">
       <div className="mc-onde-topo">
         <h2>Para onde foi</h2>
-        {ondeFoi.maiores.length > 0 && <span>toque pra filtrar a lista</span>}
+        {ondeFoi.maiores.length > 0 && <span>toque pra filtrar</span>}
       </div>
       {ondeFoi.maiores.length === 0 && <div className="mc-onde-vazio">Nada saiu neste período</div>}
       {ondeFoi.maiores.map((x, i) => linhaOnde(String(x.catId), [x.catId], nomeCat(x.catId), x.total, <CatIcone cat={catPorId[x.catId]} size={36} />, false, catPorId[x.catId]?.cor || "#8C959B", i))}
@@ -734,8 +736,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const c = catPorId[l.catId];
     const sele = sel.has(l.id);
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
-    // celular: o valor vira um botão próprio, separado da linha (no Mac e no Selecionar fica dentro dela)
-    const valorSolto = !larga && !selecionando;
+    // o valor vira um botão próprio, separado da linha: um toque troca só o valor (no Selecionar fica dentro dela)
+    const valorSolto = !selecionando;
     const valor = (
       <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
         {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
@@ -756,7 +758,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
             <span className="mc-t">{l.desc}</span>
             <span className="mc-s">
               <span className="mc-s-txt">
-                {comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
+                {comData === "curta" ? `${diaCurto(l.data)} · ` : comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
                 {l.serie?.tipo === "fixo" && " · todo mês"}
                 {l.serie?.tipo === "parcela" && ` · ${l.serie.n} de ${l.serie.total}`}
               </span>
@@ -791,6 +793,27 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     );
   };
 
+  // cartão "A pagar" (coluna da direita, só no Mac): as próximas contas, com o valor a um clique e o pago ao lado
+  const MAX_APAGAR = 6;
+  const cartaoAPagar = larga && (
+    <section className="mc-onde mc-apagar" aria-label="A pagar">
+      <div className="mc-onde-topo">
+        <h2>A pagar</h2>
+        {contasAPagar.itens.length > 0 && (
+          <span className="mc-vl" key={oculto ? "o" : "v"}>{v(contasAPagar.total)} até dia {contasAPagar.ate.slice(8, 10)}</span>
+        )}
+      </div>
+      {contasAPagar.itens.length === 0
+        ? <div className="mc-onde-vazio">Nada pra pagar neste período</div>
+        : <div className="mc-apagar-lista">{contasAPagar.itens.slice(0, MAX_APAGAR).map((l) => linha(l, "curta"))}</div>}
+      {contasAPagar.itens.length > MAX_APAGAR && (
+        <button className="mc-apagar-mais" onClick={() => { setBusca(null); setCatsFiltro(new Set()); setEstado("apagar"); }}>
+          Ver as {contasAPagar.itens.length} na lista
+        </button>
+      )}
+    </section>
+  );
+
   const abrirBusca = () => {
     setBusca("");
     requestAnimationFrame(() => buscaRef.current?.focus());
@@ -807,7 +830,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         {larga ? (
           <div className="mc-cab-esq">
             <h1 className="mc-cab-tit">Minhas contas</h1>
-            <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>
           </div>
         ) : (
           <span className="mc-cab-logo"><LogoTexto /></span>
@@ -842,18 +864,21 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         </div>
         {!selecionando && (
           <div className="mc-fbusca">
+            {/* Mac: o campo fica sempre à vista (clicar já começa a busca) */}
+            {larga && <Search size={19} className="mc-fbusca-lupa" />}
             <input
               ref={buscaRef}
               value={busca ?? ""}
-              tabIndex={busca === null ? -1 : 0}
-              placeholder="Buscar por descrição"
+              tabIndex={busca === null && !larga ? -1 : 0}
+              placeholder={larga ? "Buscar em todos os meses" : "Buscar por descrição"}
               aria-label="Buscar em todos os meses"
+              onFocus={larga ? () => { if (busca === null) setBusca(""); } : undefined}
               onChange={(e) => setBusca(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setBusca(null)}
               onBlur={() => { if (!(busca || "").trim()) setBusca(null); }}
             />
             {busca === null ? (
-              <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={19} /></button>
+              !larga && <button className="mc-fbusca-bt" aria-label="Buscar" title="Buscar" onClick={abrirBusca}><Search size={19} /></button>
             ) : (
               <button className="mc-fbusca-bt" aria-label="Fechar busca" title="Fechar busca" onMouseDown={(e) => e.preventDefault()} onClick={() => setBusca(null)}><X size={19} /></button>
             )}
@@ -868,6 +893,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       </header>
 
       {!larga && hero}
+      {larga && <div className="mc-mac-topo">{hero}{paraOndeFoi}</div>}
 
       <div className="mc-corpo">
         <section className="mc-lista-card">
@@ -1003,12 +1029,11 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
         {larga && (
           <aside className="mc-lado">
-            {hero}
-            {/* com um lançamento aberto, o painel dele fica no lugar do "Para onde foi" */}
+            {/* com um lançamento aberto, o painel dele fica no lugar do "A pagar" */}
             {form || (
               <>
-                {paraOndeFoi}
-                <div className="mc-lado-dica">Toque num lançamento pra ver, mudar ou apagar.</div>
+                {cartaoAPagar}
+                <div className="mc-lado-dica">Clique num lançamento pra ver, mudar ou apagar; no valor, troca só o valor.</div>
               </>
             )}
           </aside>
