@@ -300,66 +300,8 @@ function useSlider() {
   return { registerItem, style, update, sync };
 }
 
-/* ------------------------------------------------------------------ */
-/* Dados semente — extraídos da planilha "Contas do mês - Casa"        */
-/* ------------------------------------------------------------------ */
-
-const lump = (valor) => (valor > 0 ? [{ id: uid(), desc: "Total do mês", valor }] : []);
-
-const emptyLanc = () =>
-  VAR_CATS.reduce((acc, c) => {
-    acc[c.key] = [];
-    return acc;
-  }, {});
-
-function makeMonth({
-  id,
-  label,
-  joel,
-  antonio,
-  contas,
-  servicosArr,
-  variaveis,
-  orcamentos,
-  servicosLancado = true,
-  contasCasaLancado = true,
-}) {
-  const orc = orcamentos || {};
-  const servicosTotal = servicosArr.reduce((acc, [, v]) => acc + v, 0);
-  const contasCasaTotal = contas.reduce((acc, [, v]) => acc + v, 0);
-  return {
-    id,
-    label,
-    joel,
-    antonio,
-    contasCasaItems: contas.map(([name, valor]) => ({ id: uid(), name, valor })),
-    servicosItems: servicosArr.map(([name, valor]) => ({ id: uid(), name, valor })),
-    orcamentos: {
-      servicos: orc.servicos ?? servicosTotal,
-      mercado: orc.mercado ?? variaveis.mercado ?? 0,
-      feira: orc.feira ?? variaveis.feira ?? 0,
-      combustivel: orc.combustivel ?? variaveis.combustivel ?? 0,
-      meusGastos: orc.meusGastos ?? variaveis.meusGastos ?? 0,
-      comprasCasa: orc.comprasCasa ?? variaveis.comprasCasa ?? 0,
-      investimentos: orc.investimentos ?? variaveis.investimentos ?? 0,
-    },
-    lancamentos: {
-      ...emptyLanc(),
-      contasCasa: contasCasaLancado ? lump(contasCasaTotal) : [],
-      servicos: servicosLancado ? lump(servicosTotal) : [],
-      mercado: lump(variaveis.mercado),
-      feira: lump(variaveis.feira),
-      combustivel: lump(variaveis.combustivel),
-      meusGastos: lump(variaveis.meusGastos || 0),
-      comprasCasa: lump(variaveis.comprasCasa || 0),
-      investimentos: lump(variaveis.investimentos || 0),
-    },
-  };
-}
-
-const SEED_MONTHS = []; // os valores de exemplo que ficavam aqui foram retirados do histórico em 2026-12-19
-
-const SEED_DATA = { anos: [{ id: "ano-2026", label: "2026", months: SEED_MONTHS }] };
+/* Primeiro uso de verdade (nenhuma linha existe): começa com um ano vazio,
+   sem meses. A antiga semente com valores reais da planilha saiu (repo público). */
 // VITE_STORAGE_KEY so vale no servidor de teste local (aponta pra uma COPIA
 // dos dados, "financas-casa-teste"); no app publicado e sempre a linha real.
 // No app BETA (build --mode beta) usa uma cópia própria, "financas-beta-casa".
@@ -824,7 +766,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
         if (legado === "usar") {
           finalData = { anos: [{ id: uid(), label: yearNow(), months: old.months }] };
         } else {
-          finalData = SEED_DATA; // primeiro uso de verdade: nenhuma das duas linhas existe
+          finalData = { anos: [blankAno()] }; // primeiro uso de verdade: nenhuma das duas linhas existe
         }
       }
       setData(finalData);

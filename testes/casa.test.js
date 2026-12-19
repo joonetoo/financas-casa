@@ -44,15 +44,26 @@ const conflitos = () => nuvem.ids(`${CHAVE}-conflito-`);
 const todosLancamentos = (doc) =>
   doc.anos.flatMap((a) => a.months.flatMap((m) => Object.values(m.lancamentos || {}).flat()));
 
-// um documento válido e pequeno, do jeito que o app grava (pega a semente do próprio app)
-let BASE;
+// um documento válido e pequeno, do jeito que o app grava (valores inventados;
+// desde 2026-12-18 o app começa com um ano vazio, sem semente)
+const lancVazio = () => ({ contasCasa: [], servicos: [], mercado: [], feira: [], combustivel: [], meusGastos: [], comprasCasa: [], investimentos: [] });
+const BASE = {
+  anos: [{
+    id: "ano-t", label: "2026",
+    months: [
+      { id: "mes-out", label: "Outubro", joel: 0, antonio: 900,
+        contasCasaItems: [{ id: "c1", name: "Luz", valor: 150 }], servicosItems: [{ id: "s1", name: "Internet", valor: 100 }],
+        orcamentos: { servicos: 100, mercado: 600, feira: 200, combustivel: 300, meusGastos: 400, comprasCasa: 0, investimentos: 0 },
+        lancamentos: { ...lancVazio(), mercado: [{ id: "l1", desc: "Feira grande", valor: 80 }] } },
+      { id: "mes-nov", label: "Novembro", joel: 0, antonio: 1000,
+        contasCasaItems: [{ id: "c2", name: "Luz", valor: 160 }, { id: "c3", name: "Água", valor: 90 }],
+        servicosItems: [{ id: "s2", name: "Internet", valor: 100 }],
+        orcamentos: { servicos: 100, mercado: 600, feira: 200, combustivel: 300, meusGastos: 400, comprasCasa: 0, investimentos: 0 },
+        lancamentos: { ...lancVazio(), mercado: [{ id: "l2", desc: "Mercado do mês", valor: 120 }] } },
+    ],
+  }],
+};
 async function docBase() {
-  if (BASE) return JSON.parse(JSON.stringify(BASE));
-  nuvem = criarNuvemFalsa();
-  globalThis.__nuvemFalsa = nuvem;
-  await abrir();
-  await fechar();
-  BASE = nuvem.ler(CHAVE);
   return JSON.parse(JSON.stringify(BASE));
 }
 async function abrirComLinha() {
@@ -89,11 +100,14 @@ it("servidor de teste sem variável usa a CÓPIA de teste, nunca a linha real", 
 });
 
 describe("abrir a Casa", () => {
-  it("primeiro uso (nenhuma linha existe): entra a semente, criada só com INSERIR", async () => {
+  it("primeiro uso (nenhuma linha existe): começa com um ano vazio, criado só com INSERIR", async () => {
     await abrir();
-    expect(naTela()).toBe(true);
+    expect(caixa.querySelector(".fc-empty-year").textContent).toContain("O ano 2026 ainda não tem nenhum mês.");
     expect(nuvem.gravacoes(CHAVE).map((p) => p.tipo)).toEqual(["inserir"]);
-    expect(nuvem.ler(CHAVE).anos.length).toBeGreaterThan(0);
+    const doc = nuvem.ler(CHAVE);
+    expect(doc.anos).toHaveLength(1);
+    expect(doc.anos[0].label).toBe("2026");
+    expect(doc.anos[0].months).toEqual([]); // nada de semente com valores (repo público)
   });
 
   it("linha boa: abre e não grava nada na linha (nem depois de um tempo)", async () => {
