@@ -7,6 +7,7 @@ import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
 import { mudancasCasa } from "./casaMudancas.js";
+import { contasFixasDoMes, ultimosLancamentos } from "./casaResumo.js";
 import {
   comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa,
   idDaCopiaDeConflito, decidirLinhaLida, casaValida, legadoValido, valorDoCampoEditavel,
@@ -159,6 +160,7 @@ const CATS = [
   { key: "comprasCasa", label: "Compras da casa", color: "#B0417F", icon: "compras", fixed: false },
   { key: "investimentos", label: "Investimentos", color: "#2FA886", icon: "investimentos", fixed: false },
 ];
+const CAT_CONTAS = CATS.find((c) => c.key === "contasCasa");
 
 const VAR_CATS = CATS.filter((c) => !c.fixed);
 const ROTULOS_CATS = Object.fromEntries(CATS.map((c) => [c.key, c.label]));
@@ -1300,6 +1302,23 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
       },
     }));
 
+  // cartão "Contas fixas" do Mac: lança a conta como os chips "Ainda não lançados" (mesmo formato),
+  // com Desfazer de 10 s porque fica a um clique no Resumo
+  const lancarFixa = (nome, valor) => {
+    const monthId = month.id;
+    const id = uid();
+    updateMonth(monthId, (m) => ({
+      ...m,
+      lancamentos: { ...m.lancamentos, contasCasa: [...m.lancamentos.contasCasa, { id, desc: nome, valor }] },
+    }));
+    showToast(`"${nome}" lançada em Contas da casa.`, () =>
+      updateMonth(monthId, (m) => ({
+        ...m,
+        lancamentos: { ...m.lancamentos, contasCasa: m.lancamentos.contasCasa.filter((i) => i.id !== id) },
+      }))
+    );
+  };
+
   const removeLancamento = (catKey, id) => {
     const monthId = month.id;
     const idx = month.lancamentos[catKey].findIndex((i) => i.id === id);
@@ -1770,10 +1789,19 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
             {/* celular: o porquinho 3D sai por cima do cartão, na frente das luzinhas (some no Mac) */}
-            {!soLeitura && <Enfeite />}
-            {!soLeitura && <Porquinho className="o-porco3d fc-porco3d" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />}
+            {!soLeitura && !larga && <Enfeite />}
+            {!soLeitura && !larga && <Porquinho className="o-porco3d fc-porco3d" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />}
             {!soLeitura && <section className="fc-hero o-heroi">
               <Pisca />
+              {/* Mac: o porquinho grande fica dentro do cartão, à direita (enfeites de época atrás dele) */}
+              {larga && (
+                <>
+                  <Enfeite />
+                  <span className="fc-hero-bola" aria-hidden="true" />
+                  <span className="fc-hero-sombra" aria-hidden="true" />
+                  <Porquinho className="o-porco3d fc-porco-mac" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />
+                </>
+              )}
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">
                   <span className="fc-hero-eyebrow">Total de {month.label}</span>
@@ -1819,6 +1847,42 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
                 </div>
               </div>
             </section>}
+            {larga && (() => {
+              const fixas = contasFixasDoMes(month);
+              if (fixas.itens.length === 0) return null;
+              const MAX = 4;
+              const irFixas = () => { setActiveCat("contasCasa"); setActiveTab("lancamentos"); };
+              return (
+                <section className="fc-card-mac fc-fixas-mac" aria-label="Contas fixas">
+                  <div className="fc-card-topo">
+                    <h2>Contas fixas</h2>
+                    <span>{fixas.pagas} de {fixas.itens.length} pagas</span>
+                  </div>
+                  {fixas.itens.slice(0, MAX).map((f) => (
+                    <div className="fc-mac-linha" key={f.id}>
+                      <button className="fc-mac-linha-bt" onClick={irFixas}>
+                        <span className="fc-env-icon o-tile" style={{ "--cat": CAT_CONTAS.color }}><CatIcon name={CAT_CONTAS.icon} size={19} /></span>
+                        <span className="fc-linha-txt">
+                          <b>{f.nome}</b>
+                          <small>{f.pago ? "lançada" : "ainda não lançada"}</small>
+                        </span>
+                        <span className="fc-mac-valor fc-tabular">{hideValues ? "••••" : "−" + semRS(money(f.valor))}</span>
+                      </button>
+                      {f.pago ? (
+                        <span className="fc-fixa-ok" role="img" aria-label="Paga"><Check size={16} strokeWidth={3} /></span>
+                      ) : soLeitura ? (
+                        <span className="fc-fixa-falta" role="img" aria-label="Ainda não paga" />
+                      ) : (
+                        <button className="fc-fixa-falta" aria-label={`Lançar ${f.nome} (${money(f.valor)})`} title={`Lançar ${f.nome}`} onClick={() => lancarFixa(f.nome, f.valor)} />
+                      )}
+                    </div>
+                  ))}
+                  {fixas.itens.length > MAX && (
+                    <button className="fc-card-mais" onClick={irFixas}>Ver as {fixas.itens.length} em Lançamentos</button>
+                  )}
+                </section>
+              );
+            })()}
             <section className="fc-orc" aria-label="Orçamentos do mês">
               <div className="fc-orc-topo">
                 <h2>Orçamentos do mês</h2>
@@ -1892,6 +1956,51 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
               )}
               </div>
             </section>
+            {larga && (() => {
+              const ultimos = ultimosLancamentos(month, CATS);
+              return (
+                <section className="fc-card-mac fc-ultimos-mac" aria-label="Últimos lançamentos">
+                  <div className="fc-card-topo">
+                    <h2>Últimos lançamentos</h2>
+                    <button className="fc-card-link" onClick={() => setActiveTab("lancamentos")}>ver todos</button>
+                  </div>
+                  {ultimos.length === 0 && <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>}
+                  {ultimos.map(({ cat, item }) => (
+                    <div className="fc-mac-linha" key={cat.key + item.id}>
+                      <button className="fc-mac-linha-bt" onClick={() => { setActiveCat(cat.key); setActiveTab("lancamentos"); }}>
+                        <span className="fc-env-icon o-tile" style={{ "--cat": cat.color }}><CatIcon name={cat.icon} size={19} /></span>
+                        <span className="fc-linha-txt">
+                          <b>{item.desc || "Item sem descrição"}</b>
+                          <small>{cat.label}</small>
+                        </span>
+                        <span className="fc-mac-valor fc-tabular">{hideValues ? "••••" : semRS(money(item.valor))}</span>
+                      </button>
+                      {!soLeitura && (
+                        <span className="fc-mac-mais">
+                          <button
+                            className="fc-linha-mais"
+                            aria-label={`Opções de ${item.desc || "lançamento"}`}
+                            aria-expanded={menuLinha === item.id}
+                            onClick={() => setMenuLinha(menuLinha === item.id ? null : item.id)}
+                          >
+                            <TresPontos size={20} />
+                          </button>
+                          {menuLinha === item.id && (
+                            <>
+                              <div className="fc-mes-fundo" onClick={() => setMenuLinha(null)} />
+                              <div className="fc-linha-menu" role="menu">
+                                <button role="menuitem" onClick={() => { setMenuLinha(null); setActiveCat(cat.key); setActiveTab("lancamentos"); }}><Pencil size={18} /> Editar</button>
+                                <button role="menuitem" className="fc-linha-apagar" onClick={() => { setMenuLinha(null); removeLancamento(cat.key, item.id); }}><Trash2 size={18} /> Apagar</button>
+                              </div>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              );
+            })()}
           </div>
         )}
 
