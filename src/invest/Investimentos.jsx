@@ -346,7 +346,7 @@ export default function Investimentos({ chave, ativo = true, larga }) {
             <button type="button" className="iv-gr-cab" aria-expanded={!fechado} onClick={() => setFechados((f) => (fechado ? f.filter((x) => x !== g.id) : [...f, g.id]))}>
               <i className={"iv-bol iv-g-" + g.id} aria-hidden="true" />
               <b>{GRUPOS[g.id].nome}</b>
-              <span>{GRUPOS[g.id].desc} · {Math.round(g.pct * 100)}%</span>
+              <span><span>{GRUPOS[g.id].desc}</span><span> · {Math.round(g.pct * 100)}%</span></span>
               <em>{v(g.bruto)}</em>
               <ChevronDown size={16} />
             </button>

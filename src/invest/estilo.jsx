@@ -108,7 +108,10 @@ button.iv-ml{cursor:pointer}
 .iv-gr-cab{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;border:none;background:none;color:var(--o-ink);text-align:left;cursor:pointer}
 .iv-bol{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .iv-gr-cab b{font-size:14px;font-weight:900;white-space:nowrap}
-.iv-gr-cab span{flex:1;min-width:0;font-size:12.5px;font-weight:800;color:var(--o-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iv-gr-cab > span{flex:1;min-width:0;display:flex;font-size:12.5px;font-weight:800;color:var(--o-faint);white-space:pre}
+/* sem espaço, corta a descrição; a % do grupo nunca some */
+.iv-gr-cab > span > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.iv-gr-cab > span > span:last-child{flex-shrink:0}
 .iv-gr-cab em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
 .iv-gr-cab svg{color:var(--o-faint);flex-shrink:0;transition:transform .35s var(--o-muda)}
 .iv-gr.aberto .iv-gr-cab svg{transform:rotate(180deg)}
