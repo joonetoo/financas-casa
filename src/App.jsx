@@ -302,6 +302,13 @@ function useSlider() {
 
 /* Primeiro uso de verdade (nenhuma linha existe): começa com um ano vazio,
    sem meses. A antiga semente com valores reais da planilha saiu (repo público). */
+
+// lançamentos vazios de um mês (uma lista por categoria): usado ao criar mês novo
+const emptyLanc = () =>
+  VAR_CATS.reduce((acc, c) => {
+    acc[c.key] = [];
+    return acc;
+  }, {});
 // VITE_STORAGE_KEY so vale no servidor de teste local (aponta pra uma COPIA
 // dos dados, "financas-casa-teste"); no app publicado e sempre a linha real.
 // No app BETA (build --mode beta) usa uma cópia própria, "financas-beta-casa".

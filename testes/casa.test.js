@@ -539,3 +539,47 @@ describe("versão da nuvem em formato estranho depois de aberto", () => {
     expect(caixa.textContent).toContain("Erro ao salvar");
   });
 });
+
+// 2026-12-18: o commit da semente vazia apagou junto a `emptyLanc`, que cria os
+// lançamentos vazios do mês novo — criar mês quebrava com ReferenceError.
+describe("criar mês novo", () => {
+  const CHAVES_LANC = ["contasCasa", "servicos", "mercado", "feira", "combustivel", "meusGastos", "comprasCasa", "investimentos"];
+  const conferirMesNovo = (m) => {
+    expect(m.joel).toBe(0);
+    expect(m.antonio).toBe(0);
+    expect(Object.keys(m.lancamentos).sort()).toEqual([...CHAVES_LANC].sort());
+    for (const k of CHAVES_LANC) expect(m.lancamentos[k]).toEqual([]);
+  };
+
+  it("com mês anterior: Dezembro vem com as fixas e orçamentos de Novembro, sem lançamentos, e é salvo", async () => {
+    const doc = await abrirComLinha();
+    await clicar(caixa.querySelector('[aria-label="Adicionar Dezembro"]'));
+    await andar(1500);
+    expect(naTela()).toBe(true);
+    const salvo = nuvem.ler(CHAVE);
+    const meses = salvo.anos[0].months;
+    expect(meses.map((m) => m.label)).toEqual(["Outubro", "Novembro", "Dezembro"]);
+    const dez = meses[2];
+    conferirMesNovo(dez);
+    expect(dez.contasCasaItems.map((i) => i.name)).toEqual(["Luz", "Água"]);
+    expect(dez.servicosItems.map((i) => i.name)).toEqual(["Internet"]);
+    expect(dez.orcamentos).toEqual(doc.anos[0].months[1].orcamentos);
+    // os meses que já existiam não mudaram
+    expect(meses.slice(0, 2)).toEqual(doc.anos[0].months);
+  });
+
+  it("sem mês anterior (ano vazio do primeiro uso): o primeiro mês nasce zerado e é salvo", async () => {
+    await abrir();
+    await clicar(botao("primeiro mês"));
+    await digitar(caixa.querySelector('input[placeholder="Nome do mês"]'), "Dezembro");
+    await clicar(caixa.querySelector('.fc-empty-year button[title="Adicionar"]'));
+    await andar(1500);
+    expect(naTela()).toBe(true);
+    const meses = nuvem.ler(CHAVE).anos[0].months;
+    expect(meses).toHaveLength(1);
+    expect(meses[0].label).toBe("Dezembro");
+    conferirMesNovo(meses[0]);
+    expect(meses[0].contasCasaItems).toEqual([]);
+    expect(meses[0].servicosItems).toEqual([]);
+  });
+});
