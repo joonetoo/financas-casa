@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useR
 import { Carregando, SemInternet } from "./tema.jsx";
 import { registrarSalvamento } from "./salvamento.js";
 import { Pisca, LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
-import PORCO_PARADO from "./visual/img/porquinho-parado.webp";
+import Porquinho from "./visual/Porquinho.jsx";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
 import { lerValor } from "./pessoal/logica.js";
@@ -1770,7 +1770,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
             {/* celular: o porquinho 3D sai por cima do cartão, na frente das luzinhas (some no Mac) */}
-            {!soLeitura && <img className="o-porco3d fc-porco3d" src={PORCO_PARADO} alt="" width="156" height="156" decoding="async" />}
+            {!soLeitura && <Porquinho className="o-porco3d fc-porco3d" />}
             {!soLeitura && <section className="fc-hero o-heroi">
               <Pisca />
               <div className="fc-hero-topo">

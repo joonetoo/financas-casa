@@ -147,6 +147,9 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-heroi3-sombra{position:absolute;right:38px;bottom:16px;width:104px;height:16px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
 .o-porco3d{display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .mc-porco3d{position:absolute;right:-22px;top:-42px;width:216px;height:216px;z-index:4;transform-origin:50% 92%}
+/* nas épocas ele usa chapéu: o cartão desce um pouco e o porquinho também, pro chapéu não encostar no topo */
+html[data-epoca] .mc-heroi3{margin-top:46px}
+html[data-epoca] .mc-porco3d{top:-30px}
 .mc-porco3d.aperta{animation:mc-aperta .5s var(--o-chega) .2s}
 /* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 3) */
 .mc-moeda3d{position:absolute;right:86px;top:-62px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
@@ -165,6 +168,7 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
   font-size:13px;font-weight:800;white-space:nowrap}
 @media (max-width:374px){
   .mc-porco3d{width:184px;height:184px;right:-24px;top:-30px}
+  html[data-epoca] .mc-porco3d{top:-22px}
   .mc-heroi3-txt{max-width:calc(100% - 108px)}
   .mc-heroi3-bola{width:136px;height:136px;right:14px;top:14px}
   .mc-heroi3-sombra{right:34px;width:88px}

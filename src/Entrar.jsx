@@ -3,7 +3,8 @@ import { Mail, Lock, Hourglass, Ban } from "./visual/Icone.jsx";
 import { supabase, erroDoLinkNaChegada } from "./supa.js";
 import { perfilDoEmail, emailPodeEntrar } from "./perfil.js";
 import { TemaStyles, useTemaNoDocumento, lerPrefs } from "./tema.jsx";
-import PORCO_PARADO from "./visual/img/porquinho-parado.webp";
+import Porquinho from "./visual/Porquinho.jsx";
+import { aparenciaDoDia } from "./festas.js";
 
 // Tela de entrada (login) — mockup aprovado em 2026-10-06.
 // Link no e-mail OU código de 6 números (o código é o caminho garantido no
@@ -233,7 +234,7 @@ export default function TelaEntrada({ estadoFixo }) {
         {est === "entrar" && (
           <div className="oe-marca">
             <div className="oe-porco-caixa" aria-hidden="true">
-              <img className="oe-porco" src={PORCO_PARADO} alt="" width="340" height="340" decoding="async" />
+              <Porquinho className="oe-porco" epoca={aparenciaDoDia()} />
             </div>
             <div className="oe-logo oink-logo">oink<i>.</i></div>
             <div className="oe-frase">suas contas sem susto</div>

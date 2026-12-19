@@ -6,7 +6,7 @@ import {
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
   Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid,
 } from "../visual/Icone.jsx";
-import PORCO_PARADO from "../visual/img/porquinho-parado.webp";
+import Porquinho from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
@@ -615,7 +615,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
-      <img key={moedaCaindo} className={"o-porco3d mc-porco3d" + (moedaCaindo > 0 ? " aperta" : "")} src={PORCO_PARADO} alt="" width="216" height="216" decoding="async" />
+      <Porquinho className="o-porco3d mc-porco3d" />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
         {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
