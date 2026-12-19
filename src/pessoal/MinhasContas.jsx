@@ -637,7 +637,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   );
   // número grande do cartão: os algarismos rolam até o valor novo; escondido, vira bolinhas
   const numeroHero = (sinal, int, cent) => (
-    <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
+    <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= (larga ? 7 : 6) ? " longo" : "")} key={oculto ? "o" : "v"}>
       <span className="mc-hero-rs">{oculto ? "" : sinal}R$</span>
       <NumeroRola texto={oculto ? "••••" : int} className="mc-hero-int" />
       {!oculto && <NumeroRola texto={"," + cent} className="mc-hero-cent" />}

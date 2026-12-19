@@ -284,7 +284,7 @@ export default function Investimentos({ chave, ativo = true, larga }) {
       <Porquinho className="o-porco3d mc-porco3d" pulo={pulo} humor={humorDoMes({ saldo: carteira.esteMes })} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">Minha carteira</span>{!larga && olho}</div>
-        <div className={"mc-hero-num mc-vl" + (!oculto && inteiro.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
+        <div className={"mc-hero-num mc-vl" + (!oculto && inteiro.length >= (larga ? 7 : 6) ? " longo" : "")} key={oculto ? "o" : "v"}>
           <span className="mc-hero-rs">R$</span>
           <NumeroRola texto={oculto ? "••••" : inteiro} className="mc-hero-int" />
           {!oculto && <NumeroRola texto={"," + centavos} className="mc-hero-cent" />}

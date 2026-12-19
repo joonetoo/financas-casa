@@ -123,10 +123,11 @@ export const CSS_CASA = `
 .fc-hero-resumo{position:relative}
 /* o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base); o texto ocupa a coluna da esquerda */
 .fc-hero.o-heroi::before{display:none}
-.fc-hero-bola{position:absolute;right:10px;bottom:18px;width:128px;height:128px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-.fc-hero-sombra{position:absolute;right:30px;bottom:6px;width:88px;height:14px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
-.fc-porco-mac{position:absolute;right:0;bottom:4px;width:148px;height:148px;z-index:4;transform-origin:50% 92%}
-.fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% - 132px)}
+.fc-hero-bola{position:absolute;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+.fc-hero-sombra{position:absolute;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+/* celular: ele ocupa quase a altura toda do cartão (cresce com o cartão), até onde não encosta no texto */
+.fc-porco-mac{position:absolute;right:-16px;bottom:4px;height:min(calc(100% + 12px),206px,calc(100vw - 196px));width:auto;aspect-ratio:1;z-index:4;transform-origin:50% 92%}
+.fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% - 145px)}
 .fc-hero-divide{display:flex;gap:4px;height:8px;margin:14px 0 10px}
 .fc-hero-divide i{display:block;height:100%;min-width:8px;border-radius:4px;transform-origin:left center;animation:fc-cresce .7s var(--o-chega) .1s backwards}
 .fc-div-a{background:var(--o-lima-base)}
@@ -362,13 +363,11 @@ export const CSS_CASA = `
   .fc-linha-txt b{font-size:15px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
   .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
   .fc-linha-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
-  @media (max-width:374px){
-    .fc-hero-number{font-size:32px}
-    .fc-porco-mac{width:128px;height:128px}
-    .fc-hero-bola{width:110px;height:110px;right:9px}
-    .fc-hero-sombra{right:26px;width:76px}
-    .fc-hero-topo, .fc-hero-divide, .fc-pessoas{max-width:calc(100% - 112px)}
-  }
+  @media (max-width:374px){ .fc-pessoas .fc-so-cel{display:none} }
+  /* no celular a bola e a sombra são desenhadas pelo próprio porquinho (acompanham o tamanho dele); as peças soltas ficam só no Mac */
+  .fc-hero-bola, .fc-hero-sombra{display:none}
+  .fc-porco-mac::before{content:"";position:absolute;z-index:-1;left:11%;top:14%;width:78%;height:78%;border-radius:50%;background:var(--o-heroi2)}
+  .fc-porco-mac::after{content:"";position:absolute;z-index:-1;left:24%;bottom:1.5%;width:52%;height:8%;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px)}
   .fc-linha-editando .fc-icon-btn-solid{width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
 }
 

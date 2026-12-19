@@ -121,33 +121,38 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 /* celular: o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base, como no Mac), nunca solto no alto.
    Ele fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
 .mc-heroi3{position:relative;margin-top:12px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
-.mc-heroi3-bola{position:absolute;right:6px;bottom:22px;width:144px;height:144px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-.mc-heroi3-sombra{position:absolute;right:30px;bottom:8px;width:96px;height:14px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+.mc-heroi3-bola{position:absolute;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+.mc-heroi3-sombra{position:absolute;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+/* no celular a bola e a sombra são desenhadas pelo próprio porquinho (acompanham o tamanho dele); as peças soltas ficam só no Mac */
+.mc-heroi3:not(.mc-heroi-mac) > .mc-heroi3-bola, .mc-heroi3:not(.mc-heroi-mac) > .mc-heroi3-sombra{display:none}
+.mc-heroi3:not(.mc-heroi-mac) > .mc-porco3d::before{content:"";position:absolute;z-index:-1;left:11%;top:14%;width:78%;height:78%;border-radius:50%;background:var(--o-heroi2)}
+.mc-heroi3:not(.mc-heroi-mac) > .mc-porco3d::after{content:"";position:absolute;z-index:-1;left:24%;bottom:1.5%;width:52%;height:8%;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px)}
 .o-porco3d{display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
-.mc-porco3d{position:absolute;right:-6px;bottom:6px;width:168px;height:168px;z-index:4;transform-origin:50% 92%}
+/* celular: ele ocupa quase a altura toda do cartão (cresce com o cartão), até onde não encosta no texto */
+.mc-porco3d{position:absolute;right:-18px;bottom:4px;height:min(calc(100% + 12px),210px,calc(100vw - 204px));width:auto;aspect-ratio:1;z-index:4;transform-origin:50% 92%}
 /* Carnaval e Páscoa têm enfeite em cima do cartão: ele desce pra dar lugar */
 .mc-heroi3:has(> .fx-enfeite){margin-top:46px}
 /* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 4) */
-.mc-moeda3d{position:absolute;right:66px;top:-34px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
+.mc-moeda3d{position:absolute;right:67px;top:-44px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
   background:radial-gradient(circle at 36% 30%,#F7DA78,#D29E22 62%,#A87512);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);animation:mc-moeda3d .62s cubic-bezier(.5,0,.75,0)}
 @keyframes mc-moeda3d{0%{opacity:0;transform:translateY(-14px)}18%{opacity:1}100%{opacity:1;transform:translateY(46px)}}
-.mc-heroi3-txt{position:relative;z-index:5;max-width:min(198px,calc(100% - 124px))}
+/* a coluna do texto acaba onde a cabeça do porquinho começa (ele cresce com a largura da tela) */
+.mc-heroi3-txt{position:relative;z-index:5;max-width:min(198px,calc(25.5vw + 84px))}
 .mc-hero-topo2{display:flex;align-items:center;gap:8px;min-height:34px}
 .mc-hero-topo2 .mc-hero-rot{font-size:13.5px;opacity:.9}
 .mc-heroi3 .mc-olho{position:relative;width:34px;height:34px;background:rgba(255,255,255,.14);color:inherit}
 .mc-heroi3 .mc-olho::after{content:"";position:absolute;inset:-5px}
 .mc-heroi3 .mc-olho:focus-visible{outline-color:var(--o-sobre)}
 .mc-heroi3 .mc-hero-num{display:flex;align-items:flex-end;gap:6px;margin-top:6px;line-height:1;color:var(--o-sobre)}
+/* sobrou = verdinho, faltou = vermelhinho leve (no celular também; a regra de cima deixava tudo branco) */
+.mc-heroi3.mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
+.mc-heroi3.mc-hero-falta .mc-hero-num{color:var(--o-rosa)}
 .mc-heroi3-linha{display:flex;flex-wrap:wrap;column-gap:4px;margin-top:9px;font-size:12.5px;font-weight:700;opacity:.86}
 .mc-heroi3-linha span{white-space:nowrap}
 .mc-heroi3-pil{display:inline-flex;align-items:center;gap:7px;height:36px;margin-top:12px;padding:0 14px 0 11px;border-radius:18px;background:rgba(255,255,255,.13);
   font-size:13px;font-weight:800;white-space:nowrap}
 @media (max-width:374px){
-  .mc-porco3d{width:146px;height:146px}
-  .mc-heroi3-txt{max-width:calc(100% - 108px)}
-  .mc-heroi3-bola{width:126px;height:126px;right:4px}
-  .mc-heroi3-sombra{right:25px;width:84px}
-  .mc-moeda3d{right:55px}
+  .mc-moeda3d{right:50px}
 }
 @media (prefers-reduced-motion:reduce){.mc-moeda3d{display:none}}
 
