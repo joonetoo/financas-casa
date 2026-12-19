@@ -99,7 +99,7 @@ html[data-tema] .cf-tela .cf-msg button:focus-visible{outline-color:var(--o-bg)}
 /* rodapé com o porquinho */
 html[data-tema] .cf-fim{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:32px 0 8px}
 html[data-tema] .cf-fim .oink-logo{font-size:30px;margin-top:6px;color:var(--o-ink)}
-html[data-tema] .cf-fim .cf-icone{display:block;border-radius:16px}
+html[data-tema] .cf-fim svg{display:block}
 html[data-tema] .cf-fim div{font-size:13px;color:var(--o-faint);font-weight:700}
 html[data-tema] .cf-fim .cf-credito{font-size:12px;color:var(--o-faint);font-weight:700;margin-top:6px}
 

@@ -131,7 +131,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [sel, setSel] = useState(() => new Set());
   const [escolhendoCatSel, setEscolhendoCatSel] = useState(false);
   const [moedaCaindo, setMoedaCaindo] = useState(0);
-  const [festa, setFesta] = useState(0); // o porquinho comemora: lançou ou marcou pago/recebido
+  const [festa, setFesta] = useState(0); // o porquinho comemora: marcou pago/recebido (ao lançar, ele gira a moeda: moedaCaindo)
   const [festejando, setFestejando] = useState(false); // cara feliz por 1,5 s depois de comemorar
   useEffect(() => {
     if (!festa) return undefined;
@@ -267,7 +267,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     irPara(p.data);
     setNovoId(p.id);
     setMoedaCaindo((n) => n + 1);
-    setFesta((n) => n + 1);
     mostrarToast(`${p.desc} lançado`, () => {
       trocar(novos, []);
       registrarLanc("desfez", `Você desfez o lançamento de ${p.desc}`, novos, []);
@@ -654,7 +653,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
-      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} moeda={moedaCaindo} humor={humorDoMes({ saldo: res, festejando })} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{somaCats ? rotSoma : rotHero}</span>{olho}</div>
         {somaCats
@@ -684,7 +683,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
-      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} humor={humorDoMes({ saldo: res, festejando })} />
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} moeda={moedaCaindo} humor={humorDoMes({ saldo: res, festejando })} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
         {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}

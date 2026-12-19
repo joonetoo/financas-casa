@@ -1,49 +1,19 @@
-// O porquinho 3D do Oink (proposta de dezembro, etapa 3): peças empilhadas no mesmo enquadramento
-// (corpo, braço com a moeda, cabeça, chapéu da época), renderizadas no Blender
-// (producao-de-videos/animacao-3d/projetos/004. porquinho-oink). Só aparência: não lê nem grava dado.
-// As peças têm a câmera mais aberta que a imagem parada antiga (o boneco ocupa 87,5%), então o palco
-// é 1/0,875 maior que a caixa, com o mesmo centro: o boneco fica do tamanho e no lugar de antes.
-import React, { useEffect, useRef, useState } from "react";
+// O porquinho do Oink, desenhado (2D com contorno; escolhido pelo Joel em 19/12/2026). Só aparência: não lê nem grava dado.
+// O desenho vem de porquinhoArte.js (gerado por design/geradores-dos-mockups/oink2/porquinho2d_para_app.py);
+// aqui ficam a roupa da época, a cara do mês e os movimentos, feitos só com transform e opacity.
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useEpocaAtual } from "../festas/Epoca.jsx";
-import corpoComum from "./img/vivo/corpo-largo.webp";
-import corpoNatal from "./img/vivo/corpo-natal.webp";
-import corpoAno from "./img/vivo/corpo-anonovo.webp";
-import corpoCarnaval from "./img/vivo/corpo-carnaval.webp";
-import corpoPascoa from "./img/vivo/corpo-pascoa.webp";
-import braco from "./img/vivo/braco.webp";
-import cabParado from "./img/vivo/cabeca-parado.webp";
-import cabPisca from "./img/vivo/cabeca-pisca.webp";
-import cabFeliz from "./img/vivo/cabeca-feliz.webp";
-import cabSusto from "./img/vivo/cabeca-susto.webp";
-import chapeuNatal from "./img/vivo/chapeu-natal.webp";
-import chapeuAno from "./img/vivo/chapeu-anonovo.webp";
-import chapeuCarnaval from "./img/vivo/chapeu-carnaval.webp";
-import chapeuPascoa from "./img/vivo/chapeu-pascoa.webp";
+import { VB, PORCO } from "./porquinhoArte.js";
 
-// a época do app (src/festas.js) → a roupa do porquinho
-const ROUPA = {
-  natal: { corpo: corpoNatal, chapeu: chapeuNatal },
-  ano: { corpo: corpoAno, chapeu: chapeuAno },
-  carnaval: { corpo: corpoCarnaval, chapeu: chapeuCarnaval },
-  pascoa: { corpo: corpoPascoa, chapeu: chapeuPascoa },
-};
-export const CABECAS = { parado: cabParado, feliz: cabFeliz, susto: cabSusto };
+const HUMORES = ["parado", "feliz", "susto"];
 
-// as peças que vão na tela pra uma época e um humor (função pura, testada)
+// a roupa e a cara que vão na tela pra uma época (src/festas.js) e um humor (função pura, testada)
 export function pecasDoPorquinho(epoca, humor) {
-  const roupa = ROUPA[epoca] || null;
-  const h = CABECAS[humor] ? humor : "parado";
-  return {
-    corpo: roupa ? roupa.corpo : corpoComum,
-    braco,
-    cabeca: CABECAS[h],
-    humor: h,
-    chapeu: roupa ? roupa.chapeu : null,
-  };
+  return { roupa: PORCO[epoca] ? epoca : "comum", humor: HUMORES.includes(humor) ? humor : "parado" };
 }
 
 // a cara do mês (função pura, testada):
-//  festejando (acabou de lançar ou marcar pago) = feliz;
+//  festejando (acabou de marcar pago) = feliz;
 //  Minhas contas com o saldo do mês negativo = susto;
 //  Casa com o total usado passando do previsto do mês = susto;
 //  o resto = parado.
@@ -54,29 +24,32 @@ export function humorDoMes({ saldo, usado, orcado, festejando } = {}) {
   return "parado";
 }
 
-const Peca = ({ src, className = "" }) => (
-  <img className={className} src={src} alt="" width="640" height="640" decoding="async" draggable="false" />
-);
-
 const semMovimento = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-// as curvas do app (tema.jsx: --o-chega e --o-muda), sem quique
+// as curvas do app (tema.jsx: --o-chega, --o-muda e --o-sai), sem quique
 const CHEGA = "cubic-bezier(.16,1,.3,1)";
 const MUDA = "cubic-bezier(.65,0,.35,1)";
+const SAI = "cubic-bezier(.7,0,.84,0)";
+
+// ele dá oi uma vez por abertura do app (quem monta nos primeiros segundos acena; depois, só com a prop oi)
+let jaDeuOi = false;
 
 // tam (px) é opcional: sem ele, quem usa dá o tamanho pelo CSS (className).
-// pulo: um número; cada vez que ele muda, o porquinho dá um pulinho curto (pagou, lançou).
-export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, className = "" }) {
+// pulo: um número; cada vez que muda, ele comemora com um pulinho (marcou como pago).
+// moeda: um número; cada vez que muda, a moeda da mão gira e brilha (lançou).
+// oi: true força o aceno ao aparecer (boas-vindas).
+export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moeda = 0, oi, className = "" }) {
   const daTela = useEpocaAtual();
   // só na prévia (nunca no app publicado): ?humor=feliz|susto pra conferir as caras
   if (import.meta.env.DEV && typeof location !== "undefined") humor = new URLSearchParams(location.search).get("humor") || humor;
   const p = pecasDoPorquinho(epoca !== undefined ? epoca : daTela, humor);
+  const id = useId().replace(/:/g, "");
+  // cada porquinho da tela precisa de um nome próprio pro recorte do braço (dois iguais na página se atrapalham)
+  const arte = useMemo(() => PORCO[p.roupa].replaceAll("fora-corpo", "fc" + id), [p.roupa, id]);
   const raiz = useRef(null);
-  const corpo = useRef(null);
   const [ativo, setAtivo] = useState(true); // na tela e com o app aberto
-  const [piscando, setPiscando] = useState(false);
-  const [todas, setTodas] = useState(false); // as outras caras, buscadas depois que a tela abriu
+  const [acenando, setAcenando] = useState(() => oi ?? !jaDeuOi);
 
-  // fora da tela ou com o app escondido: tudo para (CSS pausado e sem piscar)
+  // fora da tela ou com o app escondido: tudo para (CSS pausado)
   useEffect(() => {
     const el = raiz.current;
     let visivel = true;
@@ -90,85 +63,101 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, clas
       io.observe(el);
     }
     vis();
-    const t = setTimeout(() => setTodas(true), 1500);
+    // o aceno dura uns 4 s; depois disso ninguém mais acena sozinho nesta abertura
+    const t = setTimeout(() => { jaDeuOi = true; setAcenando(false); }, 4200);
     return () => { document.removeEventListener("visibilitychange", vis); io?.disconnect(); clearTimeout(t); };
   }, []);
 
-  // pisca de vez em quando: a cada 4 a 7 s, sorteado, por uns 120 ms
-  useEffect(() => {
-    if (!ativo || p.humor !== "parado" || semMovimento()) return undefined;
-    let t;
-    const proximo = () => {
-      t = setTimeout(() => {
-        setPiscando(true);
-        t = setTimeout(() => { setPiscando(false); proximo(); }, 120);
-      }, 4000 + Math.random() * 3000);
-    };
-    proximo();
-    return () => { clearTimeout(t); setPiscando(false); };
-  }, [ativo, p.humor]);
+  // um gesto de uma vez só numa peça do desenho (o jsdom dos testes não tem animate: lá não faz nada)
+  const mexe = (seletor, quadros, opcoes) => {
+    if (semMovimento()) return;
+    raiz.current?.querySelectorAll(seletor).forEach((el, i) => el.animate?.(quadros, { ...opcoes, delay: (opcoes.delay || 0) + i * (opcoes.cascata || 0) }));
+  };
 
-  // pulinho: sobe rápido e desce macio, sem quicar (só transform)
+  // comemorar: pulinho, um segundo menor, e o braço sobe (sem quicar)
   const primeiroPulo = useRef(pulo);
   useEffect(() => {
-    if (pulo === primeiroPulo.current || semMovimento() || !corpo.current?.animate) return;
-    corpo.current.animate([
+    if (pulo === primeiroPulo.current) return;
+    mexe(".p-tudo", [
       { transform: "translateY(0)", easing: CHEGA },
-      { transform: "translateY(-7%)", offset: 0.42, easing: MUDA },
+      { transform: "translateY(-34px)", offset: 0.27, easing: SAI },
+      { transform: "translateY(0)", offset: 0.5, easing: CHEGA },
+      { transform: "translateY(-16px)", offset: 0.7, easing: SAI },
+      { transform: "translateY(0)", offset: 0.86 },
       { transform: "translateY(0)" },
-    ], { duration: 640, delay: 160 });
+    ], { duration: 1500, delay: 120 });
+    mexe(".p-aceno", [
+      { transform: "rotate(55deg)", easing: CHEGA },
+      { transform: "rotate(-58deg)", offset: 0.24 },
+      { transform: "rotate(-58deg)", offset: 0.72, easing: MUDA },
+      { transform: "rotate(55deg)" },
+    ], { duration: 1700, delay: 120 });
   }, [pulo]);
 
-  // susto: treme um instante quando a cara muda pra susto
+  // lançou: a mão levanta a moeda, ela gira duas vezes e brilha
+  const primeiraMoeda = useRef(moeda);
   useEffect(() => {
-    if (p.humor !== "susto" || semMovimento() || !corpo.current?.animate) return;
-    corpo.current.animate([
-      { transform: "translateX(0)" }, { transform: "translateX(-1.2%)" }, { transform: "translateX(1.2%)" },
-      { transform: "translateX(-.8%)" }, { transform: "translateX(.6%)" }, { transform: "translateX(0)" },
-    ], { duration: 460, easing: "linear" });
+    if (moeda === primeiraMoeda.current) return;
+    mexe(".p-moeda", [
+      { transform: "translateY(0)", easing: CHEGA },
+      { transform: "translateY(-12px)", offset: 0.2 },
+      { transform: "translateY(-12px)", offset: 0.72, easing: MUDA },
+      { transform: "translateY(0)" },
+    ], { duration: 1800 });
+    mexe(".p-moedinha", [
+      { transform: "scaleX(1)" }, { transform: "scaleX(.06)" }, { transform: "scaleX(1)" }, { transform: "scaleX(.06)" }, { transform: "scaleX(1)" },
+    ], { duration: 900, delay: 220, easing: "linear" });
+    mexe(".p-brilho", [
+      { opacity: 0, transform: "scale(.3)" },
+      { opacity: 1, transform: "scale(1)", offset: 0.35 },
+      { opacity: 0, transform: "scale(1.25)" },
+    ], { duration: 800, delay: 900, cascata: 110, easing: "ease-out" });
+  }, [moeda]);
+
+  // susto: treme um instante quando a cara muda pra susto (a gotinha fica por conta do CSS)
+  useEffect(() => {
+    if (p.humor !== "susto") return;
+    mexe(".p-tudo", [
+      { transform: "translateX(0)" }, { transform: "translateX(-3px)" }, { transform: "translateX(3px)" },
+      { transform: "translateX(-2px)" }, { transform: "translateX(2px)" }, { transform: "translateX(0)" },
+    ], { duration: 520, easing: "linear" });
   }, [p.humor]);
 
-  const cara = (h) => (h === p.humor || todas) && (
-    <Peca key={h} src={CABECAS[h]} className={"pq-cara" + (h === p.humor && !(h === "parado" && piscando) ? " on" : "")} />
-  );
   return (
-    <span ref={raiz} className={"pq " + className} aria-hidden="true" data-humor={p.humor} data-quieto={ativo ? undefined : ""}
-      style={tam ? { width: tam, height: tam } : undefined}>
+    <span ref={raiz} className={"pq " + className} aria-hidden="true" data-humor={p.humor} data-roupa={p.roupa}
+      data-oi={acenando ? "" : undefined} data-quieto={ativo ? undefined : ""} style={tam ? { width: tam, height: tam } : undefined}>
       <style>{CSS_PQ}</style>
-      <span className="pq-palco" ref={corpo}>
-        <span className="pq-resp">
-          <Peca src={p.corpo} />
-          <span className="pq-braco"><Peca src={p.braco} /></span>
-          <span className="pq-cab">
-            {cara("parado")}
-            {p.humor === "parado" && <Peca src={cabPisca} className={"pq-cara" + (piscando ? " on" : "")} />}
-            {cara("feliz")}
-            {cara("susto")}
-            {p.chapeu && <Peca src={p.chapeu} />}
-          </span>
-        </span>
-      </span>
+      <svg viewBox={VB} preserveAspectRatio="xMidYMax meet" focusable="false" dangerouslySetInnerHTML={{ __html: arte }} />
     </span>
   );
 }
 
-// movimento só com transform e opacity (nada mexe no layout). Respira devagar, a cabeça acompanha,
-// o braço com a moeda balança de leve. Com "reduzir movimento" ele fica parado; fora da tela, pausa.
+// O palco é um pouco maior que a caixa (o desenho guarda um vão em cima pros chapéus) e os pés ficam a 95,4% dela, como antes:
+// a cabeça ocupa a mesma largura do boneco antigo, pra não avançar sobre os números do cartão. Parado ele respira, mexe a cabeça e pisca; com "reduzir movimento" fica imóvel;
+// fora da tela, pausa.
 const CSS_PQ = `
 /* :where = peso zero: o className de quem usa (posição, tamanho) sempre vale por cima */
 :where(.pq){position:relative;display:block;flex-shrink:0;pointer-events:none;user-select:none;-webkit-user-select:none}
-.pq-palco{position:absolute;inset:-7.1429%}
-.pq-palco img,.pq-palco span{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;display:block;-webkit-user-drag:none}
-/* a cara que entra aparece por cima da que está; a que sai só some DEPOIS (atraso), senão as duas
-   ficam meio apagadas ao mesmo tempo e dá pra ver através da cabeça */
-.pq-cara{opacity:0;transition:opacity .08s linear .08s}
-.pq-cara.on{opacity:1;transition-delay:0s}
-.pq-resp{transform-origin:50% 90%;animation:pq-resp 3.6s ease-in-out infinite}
-@keyframes pq-resp{50%{transform:scale(.994,1.016)}}
-.pq-cab{transform-origin:50% 58%;animation:pq-cab 3.6s ease-in-out infinite}
-@keyframes pq-cab{50%{transform:translateY(-1%) rotate(-1.4deg)}}
-.pq-braco{transform-origin:62% 64%;animation:pq-braco 2.9s cubic-bezier(.65,0,.35,1) infinite}
-@keyframes pq-braco{50%{transform:rotate(-5deg)}}
-.pq[data-quieto] span{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.pq-resp,.pq-cab,.pq-braco{animation:none}.pq-cara{transition:none}}
+.pq>svg{position:absolute;left:-3%;bottom:-2.5%;width:106%;height:106%;max-width:none;display:block;overflow:visible}
+.pq .cara,.pq .p-gota,.pq .p-brilho{opacity:0}
+.pq[data-humor="parado"] .c-normal,.pq[data-humor="feliz"] .c-feliz,.pq[data-humor="susto"] .c-susto{opacity:1}
+.pq .p-tronco{transform-origin:201px 352px;animation:pq-respira 3.4s ease-in-out infinite}
+.pq .p-cab{transform-origin:201px 258px;animation:pq-cab 6.8s ease-in-out infinite}
+.pq .p-aceno{transform:rotate(55deg)}
+.pq .p-olho,.pq .p-moedinha,.pq .p-brilho{transform-box:fill-box;transform-origin:center}
+.pq .p-olho{animation:pq-pisca 4.6s infinite}
+@keyframes pq-respira{50%{transform:scaleY(1.02)}}
+@keyframes pq-cab{25%{transform:translateY(-2.5px) rotate(1.6deg)}50%{transform:none}75%{transform:translateY(-2.5px) rotate(-1.6deg)}}
+@keyframes pq-pisca{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+/* dar oi ao abrir: o braço sobe, acena três vezes e desce */
+.pq[data-oi] .p-aceno{animation:pq-oi 3.2s cubic-bezier(.65,0,.35,1) .5s 1 both}
+.pq[data-oi] .p-cab{animation:pq-cab-oi 3.2s cubic-bezier(.65,0,.35,1) .5s 1 both}
+@keyframes pq-oi{0%,100%{transform:rotate(55deg)}15%{transform:rotate(-44deg)}26%{transform:rotate(-24deg)}37%{transform:rotate(-50deg)}48%{transform:rotate(-24deg)}59%{transform:rotate(-48deg)}70%{transform:rotate(-38deg)}}
+@keyframes pq-cab-oi{0%,100%{transform:none}18%,70%{transform:rotate(-4deg) translateY(-2px)}}
+/* susto: a cabeça para e desce uma gotinha de vez em quando */
+.pq[data-humor="susto"] .p-cab{animation:none}
+.pq[data-humor="susto"] .p-gota{animation:pq-gota 5.6s ease-in infinite}
+@keyframes pq-gota{0%,12%{transform:translateY(-6px);opacity:0}20%{transform:translateY(0);opacity:1}48%{transform:translateY(8px);opacity:1}58%,100%{transform:translateY(12px);opacity:0}}
+.pq[data-quieto] *{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.pq *{animation:none!important}}
 `;

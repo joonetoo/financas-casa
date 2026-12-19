@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// O porquinho 3D vivo (etapa 3 da proposta de dezembro): peças certas por época e humor.
+// O porquinho desenhado (19/12/2026): roupa certa por época, cara certa por humor.
 import { describe, it, expect, afterEach } from "vitest";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -7,40 +7,30 @@ import { act } from "react";
 import Porquinho, { pecasDoPorquinho, humorDoMes } from "../src/visual/Porquinho.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const nome = (src) => (src ? String(src).split("/").pop().replace(/\.webp$/, "") : null);
 
 describe("peças do porquinho", () => {
-  it("dia comum: gravata verde, sem chapéu", () => {
-    const p = pecasDoPorquinho(null, "parado");
-    expect(nome(p.corpo)).toBe("corpo-largo");
-    expect(nome(p.braco)).toBe("braco");
-    expect(nome(p.cabeca)).toBe("cabeca-parado");
-    expect(p.chapeu).toBe(null);
+  it("sem época: a roupa do dia a dia e a cara parada", () => {
+    expect(pecasDoPorquinho(null, "parado")).toEqual({ roupa: "comum", humor: "parado" });
+    expect(pecasDoPorquinho(undefined).roupa).toBe("comum");
   });
-  it("cada época troca o corpo e põe o chapéu dela", () => {
-    expect(nome(pecasDoPorquinho("natal").corpo)).toBe("corpo-natal");
-    expect(nome(pecasDoPorquinho("natal").chapeu)).toBe("chapeu-natal");
-    expect(nome(pecasDoPorquinho("ano").corpo)).toBe("corpo-anonovo");
-    expect(nome(pecasDoPorquinho("ano").chapeu)).toBe("chapeu-anonovo");
-    expect(nome(pecasDoPorquinho("carnaval").corpo)).toBe("corpo-carnaval");
-    expect(nome(pecasDoPorquinho("carnaval").chapeu)).toBe("chapeu-carnaval");
-    expect(nome(pecasDoPorquinho("pascoa").corpo)).toBe("corpo-pascoa");
-    expect(nome(pecasDoPorquinho("pascoa").chapeu)).toBe("chapeu-pascoa");
+  it("cada época tem a sua roupa", () => {
+    for (const e of ["natal", "ano", "carnaval", "pascoa"]) expect(pecasDoPorquinho(e).roupa).toBe(e);
+    expect(pecasDoPorquinho("festa-junina").roupa).toBe("comum");
   });
-  it("o humor escolhe a cabeça; humor desconhecido vira parado", () => {
-    expect(nome(pecasDoPorquinho(null, "feliz").cabeca)).toBe("cabeca-feliz");
-    expect(nome(pecasDoPorquinho("natal", "susto").cabeca)).toBe("cabeca-susto");
+  it("a cara segue o humor, com qualquer roupa; humor estranho vira parado", () => {
+    expect(pecasDoPorquinho(null, "feliz").humor).toBe("feliz");
+    expect(pecasDoPorquinho("natal", "susto").humor).toBe("susto");
     expect(pecasDoPorquinho(null, "qualquer").humor).toBe("parado");
   });
 });
 
-describe("humor do mês", () => {
+describe("cara do mês", () => {
   it("Minhas contas: saldo negativo dá susto; zero ou positivo fica parado", () => {
     expect(humorDoMes({ saldo: -0.01 })).toBe("susto");
     expect(humorDoMes({ saldo: 0 })).toBe("parado");
     expect(humorDoMes({ saldo: 726.5 })).toBe("parado");
   });
-  it("comemorando (lançou ou pagou) fica feliz, mesmo no vermelho", () => {
+  it("comemorando (marcou como pago) fica feliz, mesmo no vermelho", () => {
     expect(humorDoMes({ saldo: 100, festejando: true })).toBe("feliz");
     expect(humorDoMes({ saldo: -100, festejando: true })).toBe("feliz");
   });
@@ -65,26 +55,31 @@ describe("componente", () => {
     document.body.appendChild(el);
     raiz = createRoot(el);
     act(() => raiz.render(React.createElement(Porquinho, props)));
-    return [...el.querySelectorAll("img")].map((i) => nome(i.getAttribute("src")));
+    return el.querySelector(".pq");
   };
 
-  it("empilha corpo, braço, cabeça e chapéu, nessa ordem, decorativo", () => {
-    const imgs = montar({ epoca: "carnaval", humor: "parado" });
-    expect(imgs.slice(0, 3)).toEqual(["corpo-carnaval", "braco", "cabeca-parado"]);
-    expect(imgs[imgs.length - 1]).toBe("chapeu-carnaval");
-    expect(el.querySelector(".pq").getAttribute("aria-hidden")).toBe("true");
-    expect([...el.querySelectorAll("img")].every((i) => i.getAttribute("alt") === "")).toBe(true);
+  it("é um desenho só, decorativo, com a roupa da época e as três caras dentro", () => {
+    const pq = montar({ epoca: "carnaval", humor: "parado" });
+    expect(pq.getAttribute("aria-hidden")).toBe("true");
+    expect(pq.dataset.roupa).toBe("carnaval");
+    expect(pq.querySelectorAll("svg").length).toBe(1);
+    expect(pq.querySelectorAll("img").length).toBe(0);
+    expect([...pq.querySelectorAll(".cara")].map((c) => c.getAttribute("class"))).toEqual(["cara c-normal", "cara c-feliz", "cara c-susto"]);
+    expect(pq.querySelector(".p-aceno") && pq.querySelector(".p-moedinha") && pq.querySelector(".p-gota")).toBeTruthy();
   });
   it("a cara visível segue o humor", () => {
-    montar({ epoca: null, humor: "susto" });
-    const on = [...el.querySelectorAll(".pq-cara.on")].map((i) => nome(i.getAttribute("src")));
-    expect(on).toEqual(["cabeca-susto"]);
-    expect(el.querySelector(".pq").dataset.humor).toBe("susto");
+    expect(montar({ epoca: null, humor: "susto" }).dataset.humor).toBe("susto");
   });
-  it("só carrega as peças da época do dia", () => {
-    const imgs = montar({ epoca: "pascoa" });
-    expect(imgs.some((n) => /natal|anonovo|carnaval|largo/.test(n))).toBe(false);
-    const comum = (() => { act(() => raiz.unmount()); el.remove(); return montar({ epoca: null }); })();
-    expect(comum.some((n) => /chapeu|natal|anonovo|carnaval|pascoa/.test(n))).toBe(false);
+  it("dois porquinhos na mesma tela não dividem o recorte do braço", () => {
+    const pq = montar({ epoca: null });
+    const outro = document.createElement("div");
+    document.body.appendChild(outro);
+    const raiz2 = createRoot(outro);
+    act(() => raiz2.render(React.createElement(Porquinho, { epoca: "natal" })));
+    const ids = [pq, outro].map((x) => x.querySelector("clipPath").id);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(pq.querySelector(`[clip-path="url(#${ids[0]})"]`)).toBeTruthy();
+    act(() => raiz2.unmount());
+    outro.remove();
   });
 });

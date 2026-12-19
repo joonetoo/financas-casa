@@ -93,8 +93,7 @@ describe("avisos de Carnaval e Páscoa", () => {
     await act(async () => raiz.render(React.createElement(AvisoFesta, { aviso: avisoDoDia(dia(2027, 3, 28)), onFechar() {} })));
     // a arte da época é baixada sob demanda (Epoca.jsx, useArte)
     await vi.waitFor(() => expect(el.textContent).toContain("Feliz Páscoa"));
-    expect(el.querySelector('img[src*="chapeu-pascoa"]')).toBeTruthy();
-    expect(el.querySelector('img[src*="corpo-pascoa"]')).toBeTruthy();
+    expect(el.querySelector('.pq[data-roupa="pascoa"] svg')).toBeTruthy();
     act(() => raiz.unmount());
     el.remove();
   });

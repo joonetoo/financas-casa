@@ -178,8 +178,7 @@ export default function Shell({ perfil }) {
         .sh-lado{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:30;padding:28px 16px 20px;
           display:flex;flex-direction:column;gap:6px;background:var(--o-sf)}
         .sh-lado-marca{display:flex;align-items:center;padding:0 12px 26px}
-        .sh-lado-marca .fx-logo-txt .oink-logo{font-size:34px}
-        .sh-lado-marca .fx-logo-txt .fx-logo-gorro{left:-33px;top:-19px;width:64px;height:64px}
+        .sh-lado-marca .fx-logo-txt{font-size:34px}
         .sh-lado button{position:relative;z-index:1;display:flex;align-items:center;gap:12px;height:46px;padding:0 14px;border:none;border-radius:23px;background:transparent;
           color:var(--o-soft);font:800 14.5px 'Nunito',sans-serif;cursor:pointer;text-align:left;transition:background .2s ease,color .3s ease}
         .sh-lado button:focus-visible{outline:2px solid var(--o-ink);outline-offset:2px}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, useLayoutEffect } from "react";
 import { esperarTudoSalvo } from "./salvamento.js";
+import { CABECA } from "./visual/porquinhoArte.js";
 
 // Identidade do Oink (aprovada em 2026-09-27):
 //  - escuro = paleta "Menta & Chiclete"; claro = paleta "Pistache";
@@ -221,8 +222,6 @@ html:not([data-plat="celular"]) .cf-modal .cf-linha-bts button{height:38px;borde
 .oink-logo i{font-style:normal;color:var(--o-rosa)}
 
 /* ---------------- animações da marca ---------------- */
-@keyframes oink-cai{0%{transform:translateY(-26px);opacity:0}25%{opacity:1}60%{transform:translateY(6px);opacity:1}80%,100%{transform:translateY(6px);opacity:0}}
-.oink-moeda-cai{animation:oink-cai 1.1s cubic-bezier(.5,0,.3,1) 1}
 @keyframes oink-pulo{0%{transform:scale(1)}40%{transform:scale(1.22)}65%{transform:scale(.92)}100%{transform:scale(1)}}
 .oink-pulo{animation:oink-pulo .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes oink-narina{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.35);opacity:1}}
@@ -245,42 +244,25 @@ html:not([data-plat="celular"]) .cf-modal .cf-linha-bts button{height:38px;borde
 .oink-sn-x{position:absolute;right:-10px;bottom:-10px;animation:oink-pulsa-x 1.8s ease-in-out infinite;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
 .oink-sn-tit{font-family:'Fredoka',sans-serif;font-weight:600;font-size:19px;color:var(--o-ink)}
 .oink-sn-sub{font-size:14px;color:var(--o-faint);line-height:1.5}
-@media (prefers-reduced-motion:reduce){.oink-moeda-cai,.oink-pulo,.oink-focinho span,.oink-sn-skel,.oink-sn-x{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.oink-pulo,.oink-focinho span,.oink-sn-skel,.oink-sn-x{animation:none!important}}
 
     `}</style>
   );
 }
 
-// Ícone do porquinho (o mesmo do app), pra usar dentro das telas
-export function IconeOink({ size = 34, moedaCaindo = false }) {
+// Ícone do porquinho (a cabeça do ícone do app, no verde), pra usar dentro das telas. natal: de gorro.
+export function IconeOink({ size = 34, natal = false }) {
   const id = React.useId().replace(/:/g, "");
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg viewBox="0 0 400 400" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
       <defs>
-        <clipPath id={`k${id}`}><path d="M50 0C88 0 100 12 100 50C100 88 88 100 50 100C12 100 0 88 0 50C0 12 12 0 50 0Z" /></clipPath>
-        <linearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1E8A5E" /><stop offset="1" stopColor="#0C5237" /></linearGradient>
-        <linearGradient id={`c${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFB6C6" /><stop offset="1" stopColor="#FF8BA5" /></linearGradient>
-        <linearGradient id={`m${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFD66B" /><stop offset="1" stopColor="#E9A21F" /></linearGradient>
+        <clipPath id={`k${id}`}><path d="M200 0C352 0 400 48 400 200C400 352 352 400 200 400C48 400 0 352 0 200C0 48 48 0 200 0Z" /></clipPath>
+        <linearGradient id={`b${id}`} x1=".33" y1="0" x2=".67" y2="1"><stop offset="0" stopColor="#1E8A5E" /><stop offset="1" stopColor="#0C5237" /></linearGradient>
       </defs>
       <g clipPath={`url(#k${id})`}>
-        <rect width="100" height="100" fill={`url(#b${id})`} />
-        <g transform="translate(7 7) scale(.86)">
-          <path d="M27 57c-6-1-8-6-5-9" stroke="#FF8BA5" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          <rect x="34" y="66" width="7" height="11" rx="3" fill="#FF8BA5" />
-          <rect x="58" y="66" width="7" height="11" rx="3" fill="#FF8BA5" />
-          <ellipse cx="49" cy="56" rx="23" ry="17" fill={`url(#c${id})`} />
-          <ellipse cx="44" cy="49" rx="12" ry="5" fill="#fff" opacity=".35" />
-          <path d="M58 42l5-9 5 11z" fill="#FF8BA5" />
-          <ellipse cx="72" cy="57" rx="6" ry="6.5" fill="#FF8BA5" />
-          <circle cx="70.6" cy="56" r="1.3" fill="#8C2A45" /><circle cx="73.8" cy="56" r="1.3" fill="#8C2A45" />
-          <circle cx="63" cy="51" r="2" fill="#8C2A45" />
-          <rect x="41" y="39.5" width="14" height="3.2" rx="1.6" fill="#8C2A45" />
-          <g className={moedaCaindo ? "oink-moeda-cai" : ""}>
-            <circle cx="48" cy="29" r="9.5" fill="#C98714" />
-            <circle cx="48" cy="28" r="8.8" fill={`url(#m${id})`} />
-            <circle cx="48" cy="28" r="6.2" fill="none" stroke="#C98714" strokeWidth="1.2" />
-          </g>
-        </g>
+        <rect width="400" height="400" fill={`url(#b${id})`} />
+        <g transform={natal ? "translate(192,222) scale(.98) translate(-201,-197)" : "translate(200,204) scale(1.09) translate(-201,-197)"}
+          dangerouslySetInnerHTML={{ __html: CABECA[natal ? "natal" : "comum"] }} />
       </g>
     </svg>
   );

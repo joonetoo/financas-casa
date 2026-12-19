@@ -43,7 +43,7 @@ function gerarServiceWorker() {
       // tudo o que o build pôs em assets/ (pedaços carregados depois, imagens do porquinho): sem internet a tela precisa deles
       const pastaAssets = path.join(dist, "assets");
       if (fs.existsSync(pastaAssets)) for (const f of fs.readdirSync(pastaAssets).sort()) achados.add(`./assets/${f}`);
-      ["./manifest.json", "./favicon-32.png", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"].forEach((f) => {
+      ["./manifest.json", "./oink-favicon-32.png", "./oink-192.png", "./oink-512.png", "./oink-apple-180.png"].forEach((f) => {
         if (fs.existsSync(path.join(dist, f.slice(2)))) achados.add(f);
       });
       const lista = ["./", "./index.html", ...achados];

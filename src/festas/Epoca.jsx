@@ -87,8 +87,10 @@ html[data-tema="escuro"] .fx-pisca{color:#56705F}
 /* gorrinho no porquinho do logo */
 .fx-logo{position:relative;display:inline-flex;flex-shrink:0}
 .fx-logo-gorro{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.fx-logo-txt .oink-logo{font-size:27px;color:var(--o-ink)}
-.fx-logo-txt .fx-logo-gorro{left:-31px;top:-17px}
+/* no logo escrito o gorro senta em cima do "o", quase reto (medidas em em: acompanham o tamanho da letra) */
+.fx-logo-txt{font-size:27px}
+.fx-logo-txt .oink-logo{font-size:1em;color:var(--o-ink)}
+.fx-logo-txt .fx-logo-gorro{left:-1.04em;top:-.574em;width:2.148em;height:2.148em;transform-origin:1.307em .985em;transform:rotate(-11deg)}
 .fx-logo-gorro .fx-gorro,.fx-logo-gorro .fx-gorro-mexe{transform-box:fill-box;transform-origin:67% 87%}
 .fx-logo-gorro .fx-gorro{animation:fx-k-gorro-logo .55s cubic-bezier(.16,1,.3,1) 1.4s both}
 @keyframes fx-k-gorro-logo{from{opacity:0;transform:translateY(-34px) rotate(-14deg)}}
@@ -185,15 +187,7 @@ export function Pisca() {
 /* ---------------- porquinho do logo (com gorrinho no Natal) ---------------- */
 
 export function LogoPorco({ size = 40 }) {
-  const epoca = useEpocaAtual();
-  const [arte] = useArte(epoca === "natal");
-  if (epoca !== "natal") return <IconeOink size={size} />;
-  return (
-    <span className="fx-logo">
-      <IconeOink size={size} />
-      {arte && <svg aria-hidden="true" className="fx-logo-gorro" width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: arte.GORRO_LOGO }} />}
-    </span>
-  );
+  return <IconeOink size={size} natal={useEpocaAtual() === "natal"} />;
 }
 
 /* o logo escrito "oink." do topo do celular; no Natal o gorrinho fica em cima do "o" */

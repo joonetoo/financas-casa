@@ -176,7 +176,7 @@ describe("no app", () => {
     expect(dialogo()).toBe(null);
     await clicar([...document.querySelectorAll("button")].find((b) => b.textContent.includes("Ver minhas contas")));
     expect(dialogo()).toBeTruthy();
-    expect(dialogo().querySelector("img[src*=\"chapeu-natal\"]")).toBeTruthy(); // no Natal, de gorro
+    expect(dialogo().querySelector('.pq[data-roupa="natal"]')).toBeTruthy(); // no Natal, de roupa vermelha e gorro
   });
 
   it("Configurações → Novidades abre o tutorial de novo; 'Ver a lista do que mudou' abre o cartão com os itens", async () => {
