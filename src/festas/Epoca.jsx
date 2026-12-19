@@ -3,6 +3,8 @@
 //                          e gorrinho no porquinho do logo.
 //   Ano novo (27/12 a 06/01): o lima vira champanhe e entram balões, serpentinas e confete no FUNDO do app (atrás dos cards).
 //   Depois de 06/01 volta tudo ao normal. Datas em src/festas.js (data do aparelho, repete todo ano).
+//   Carnaval e Páscoa (proposta de dezembro, 2026-12-18; datas móveis): o lima vira roxo / azul-claro, confete e
+//   serpentina / ovinhos pintados num cantinho em cima do cartão verde (celular), sempre atrás do porquinho.
 // Só aparência: nada aqui lê ou grava dado. Com "reduzir movimento", tudo aparece parado e aceso.
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { aparenciaDoDia } from "../festas.js";
@@ -43,6 +45,14 @@ html[data-epoca="natal"][data-tema="claro"]{--o-lima:#C7343D;--o-lima-ink:#FFF7F
 html[data-epoca="natal"][data-tema="escuro"]{--o-lima:#DC4750;--o-lima-ink:#FFF7F0}
 html[data-epoca="ano"][data-tema="claro"]{--o-lima:#DDBB72;--o-lima-ink:#3A2A0B}
 html[data-epoca="ano"][data-tema="escuro"]{--o-lima:#E6C88A;--o-lima-ink:#33250A}
+html[data-epoca="carnaval"][data-tema="claro"]{--o-lima:#7C4DDB;--o-lima-ink:#FFFFFF}
+html[data-epoca="carnaval"][data-tema="escuro"]{--o-lima:#A98BF0;--o-lima-ink:#1F1147}
+html[data-epoca="pascoa"]{--o-lima:#A9D0F2;--o-lima-ink:#163D5C}
+
+/* confete e serpentina (Carnaval) / ovinhos (Páscoa): no vão em cima do cartão verde, à esquerda; o porquinho fica à direita e na frente */
+.fx-enfeite{position:absolute;left:10px;top:-44px;width:240px;height:42px;overflow:visible;pointer-events:none;z-index:1}
+.fx-enfeite .fx-en{transform-box:fill-box;transform-origin:50% 50%;animation:fx-k-en-chega .5s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes fx-k-en-chega{from{opacity:0;transform:translateY(-8px)}}
 
 /* pisca-pisca: acende lâmpada por lâmpada ao abrir, depois só pisca devagar */
 .fx-pisca{position:absolute;pointer-events:none;overflow:visible;z-index:2;color:#3F5A4B}
@@ -67,7 +77,7 @@ html[data-tema="escuro"] .fx-pisca{color:#56705F}
 ${CSS_FUNDO_ANO}
 
 @media (prefers-reduced-motion: reduce){
-  .fx-lp,.fx-logo-gorro .fx-gorro,.fx-fundo-ano .fx-bal,.fx-fundo-ano .fx-serp{animation:none!important}
+  .fx-lp,.fx-enfeite .fx-en,.fx-logo-gorro .fx-gorro,.fx-fundo-ano .fx-bal,.fx-fundo-ano .fx-serp{animation:none!important}
 }
 `}</style>
   );
@@ -182,5 +192,48 @@ export function FundoAno({ larga }) {
       <svg viewBox={mac ? "0 0 1440 920" : "0 0 390 844"} preserveAspectRatio={mac ? "xMaxYMin slice" : "xMidYMin slice"}
         dangerouslySetInnerHTML={{ __html: FUNDO_ANO[mac ? "mac" : "cel"] }} />
     </div>
+  );
+}
+
+/* ---------------- confete e serpentina (Carnaval) / ovinhos (Páscoa) ---------------- */
+
+const CORES_CARNAVAL = ["#F4C430", "#E8478B", "#3DB6E3", "#7C4DDB"];
+const OVOS = [["#A9D0F2", 20, -8], ["#F7B0C6", 46, 6], ["#EBD877", 88, -4], ["#9FE0B6", 132, 9], ["#CFC6F7", 160, -6]];
+// confete sempre no mesmo lugar (sorteio com semente fixa: não pula de lugar a cada abertura)
+const CONFETE = (() => {
+  let x = 11;
+  const r = (a, b) => { x = (x * 16807) % 2147483647; return a + (x % (b - a + 1)); };
+  return Array.from({ length: 18 }, (_, i) => ({ i, x: r(4, 226), y: r(4, 36), g: r(0, 150) }));
+})();
+
+// vai junto do cartão verde do celular (Minhas contas e Casa); só no Carnaval e na Páscoa
+export function Enfeite() {
+  const epoca = useEpocaAtual();
+  if (epoca !== "carnaval" && epoca !== "pascoa") return null;
+  return (
+    <svg aria-hidden="true" className="fx-enfeite" viewBox="0 0 240 42">
+      {epoca === "pascoa"
+        ? OVOS.map(([cor, x, g], i) => (
+          <g key={i} transform={`translate(${x} 28) rotate(${g})`}>
+            <g className="fx-en" style={{ animationDelay: `${0.2 + i * 0.07}s` }}>
+              <ellipse rx="8.5" ry="11" fill={cor} />
+              <path d="M-7 1 l3.5 -4 3.5 4 3.5 -4 3.5 4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          </g>
+        ))
+        : (
+          <>
+            {CONFETE.map(({ i, x, y, g }) => (
+              <g key={i} className="fx-en" style={{ animationDelay: `${0.2 + i * 0.03}s` }}>
+                {i % 3 === 0
+                  ? <circle cx={x} cy={y} r="3" fill={CORES_CARNAVAL[i % 4]} />
+                  : <rect x={x} y={y} width="8" height="4" rx="1" fill={CORES_CARNAVAL[i % 4]} transform={`rotate(${g} ${x} ${y})`} />}
+              </g>
+            ))}
+            <path className="fx-en" d="M92 12 q 7 -10 14 0 t 14 0 t 14 0 t 14 0" fill="none" stroke="#3DB6E3" strokeWidth="2.6" strokeLinecap="round" />
+            <path className="fx-en" d="M4 30 q 6 -9 12 0 t 12 0 t 12 0" fill="none" stroke="#E8478B" strokeWidth="2.6" strokeLinecap="round" />
+          </>
+        )}
+    </svg>
   );
 }

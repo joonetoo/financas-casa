@@ -330,6 +330,10 @@ export const CSS_CASA = `
   .fc-hero-number{font-size:36px}
   .fc-porco3d{right:-10px;top:-4px;width:128px;height:128px}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:30px}
+  /* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa tem enfeite em cima do cartão): cartão e porquinho descem um pouco */
+  html[data-epoca] .fc-hero-resumo:has(.fc-porco3d){padding-top:14px}
+  html[data-epoca] .fc-porco3d{top:10px}
+  .fc-hero-resumo > .fx-enfeite{top:2px}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 100px)}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:104px}
   .fc-hero-divide{margin:12px 0 8px}
@@ -405,7 +409,7 @@ export const CSS_CASA = `
   .fc-hero{flex:1 1 360px;max-width:400px;min-width:0;padding:20px 20px 12px}
   .fc-hero-eyebrow{margin-bottom:8px}
   .fc-hero-number{font-size:50px}
-  .fc-porco3d{display:none}
+  .fc-porco3d,.fc-hero-resumo > .fx-enfeite{display:none}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:0}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:none}
   .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:0}

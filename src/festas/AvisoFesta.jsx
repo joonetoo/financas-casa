@@ -3,11 +3,54 @@
 // A arte e a animação vêm de ./arte.js (gerado do quadro). Não lê nem grava dado nenhum: só o "já vi" no aparelho.
 import React, { useEffect, useState } from "react";
 import { PALCO, CSS_FESTA } from "./arte.js";
+import Porquinho from "../visual/Porquinho.jsx";
 
 const TEXTOS = {
   natal: "Que a ceia seja farta e que o único susto do ano fique por conta do amigo secreto.",
   ano: "Ano novo, contas em dia e uma sobrinha guardada no fim de cada mês.",
+  carnaval: "Bloco na rua e contas em dia. O porquinho segura as pontas até a quarta de cinzas.",
+  pascoa: "Que o coelho capriche no chocolate e que as contas do mês venham levinhas.",
 };
+
+// Carnaval e Páscoa (2026-12-18): o porquinho 3D da época no cartão verde, com confete ou ovinhos atrás dele
+const CORES_CARNAVAL = ["#F4C430", "#E8478B", "#3DB6E3", "#7C4DDB"];
+const CORES_OVOS = ["#A9D0F2", "#F7B0C6", "#EBD877", "#9FE0B6", "#CFC6F7"];
+function PalcoNovo({ tipo, largo }) {
+  const H = largo ? 300 : 252;
+  const W = largo ? 440 : 342;
+  const tam = largo ? 262 : 220;
+  let x = 7;
+  const r = (a, b) => { x = (x * 16807) % 2147483647; return a + (x % (b - a + 1)); };
+  const pecas = [];
+  if (tipo === "carnaval") {
+    for (let i = 0; i < 34; i++) {
+      const px = r(8, W - 8), py = r(8, H - 40), g = r(0, 170), c = CORES_CARNAVAL[i % 4];
+      pecas.push(i % 3 === 0
+        ? <circle key={i} cx={px} cy={py} r="3.4" fill={c} />
+        : <rect key={i} x={px} y={py} width="9" height="4.5" rx="1" fill={c} transform={`rotate(${g} ${px} ${py})`} />);
+    }
+    pecas.push(<path key="s1" d={`M${W * 0.08} ${H * 0.3} q 8 -12 16 0 t 16 0 t 16 0 t 16 0`} fill="none" stroke="#3DB6E3" strokeWidth="3" strokeLinecap="round" />);
+    pecas.push(<path key="s2" d={`M${W * 0.72} ${H * 0.16} q 7 -10 14 0 t 14 0 t 14 0`} fill="none" stroke="#E8478B" strokeWidth="3" strokeLinecap="round" />);
+  } else {
+    const lugares = [[0.1, 0.78, -10], [0.22, 0.9, 8], [0.78, 0.86, -6], [0.9, 0.74, 10], [0.14, 0.3, 6], [0.86, 0.26, -8]];
+    lugares.forEach(([fx, fy, g], i) => pecas.push(
+      <g key={i} transform={`translate(${W * fx} ${H * fy}) rotate(${g}) scale(1.35)`}>
+        <ellipse rx="8.5" ry="11" fill={CORES_OVOS[i % 5]} />
+        <path d="M-7 1 l3.5 -4 3.5 4 3.5 -4 3.5 4" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    ));
+  }
+  return (
+    <div className="fx-palco-f" style={{ position: "relative", height: H, background: "var(--o-heroi)", overflow: "hidden" }}>
+      <svg aria-hidden="true" width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+        preserveAspectRatio="xMidYMid slice">{pecas}</svg>
+      {/* os pés dele ficam a 95,4% da caixa: em pé a 12 px do fim do cartão */}
+      <div className="fx-porco-box" style={{ position: "absolute", left: "50%", top: Math.round(H - 12 - 0.954 * tam), marginLeft: -tam / 2, width: tam, height: tam }}>
+        <Porquinho tam={tam} epoca={tipo} humor="feliz" />
+      </div>
+    </div>
+  );
+}
 
 export default function AvisoFesta({ aviso, onFechar }) {
   const [saindo, setSaindo] = useState(false);
@@ -50,7 +93,9 @@ export default function AvisoFesta({ aviso, onFechar }) {
         <div className="fx-entra">
           <div className="fx-cartao" role="dialog" aria-modal="true" aria-labelledby="fx-tit">
             {/* arte fixa do próprio app (gerada do quadro), sem nada vindo de fora */}
-            <div dangerouslySetInnerHTML={{ __html: PALCO[tipo][largo ? "mac" : "cel"] }} />
+            {PALCO[tipo]
+              ? <div dangerouslySetInnerHTML={{ __html: PALCO[tipo][largo ? "mac" : "cel"] }} />
+              : <PalcoNovo tipo={tipo} largo={largo} />}
             <div className="fx-corpo">
               <h2 id="fx-tit" className="fx-tx1">{titulo}<span>.</span></h2>
               <p className="fx-tx2">{TEXTOS[tipo]}</p>

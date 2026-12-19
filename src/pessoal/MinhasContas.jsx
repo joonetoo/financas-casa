@@ -17,7 +17,7 @@ import {
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, LogoTexto } from "../festas/Epoca.jsx";
+import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 
 const OLHO_KEY = "fc-hide-values";
@@ -622,6 +622,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
     <section className={"mc-heroi3" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
+      <Enfeite />
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
