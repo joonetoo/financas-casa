@@ -15,7 +15,7 @@ import { estadoSalvamento } from "./salvamento.js";
 import { useVoltar } from "./voltar.js";
 import { avisoPendente, marcarAvisoVisto } from "./festas.js";
 
-// Investimentos + Calculadora vêm num pedaço à parte (só o Joel usa; o Antonio nem baixa).
+// Investimentos vêm num pedaço à parte (só o Joel usa; o Antonio nem baixa).
 // Pro Joel continuam montados desde o começo, com as mesmas proteções: o pedaço é pedido assim que o Shell
 // aparece. Se não chegar, a Protecao da aba mostra o aviso e o "Tentar de novo" recarrega depois de tudo salvo.
 const Investimentos = lazy(() => import("./invest/Investimentos.jsx"));
@@ -94,15 +94,6 @@ export default function Shell({ perfil }) {
   // continuam "por baixo" na fila do voltar (voltar uma vez = Configurações, duas = tela inicial)
   const [configPorBaixo, setConfigPorBaixo] = useState(false);
   useVoltar(config || configPorBaixo, () => { setConfig(false); setConfigPorBaixo(false); });
-  // a aba Investimentos avisa qual das duas abas de cima está aberta (e lembra no aparelho)
-  const [secaoInvest, setSecaoInvest] = useState(() => {
-    try { return localStorage.getItem("oink-inv-secao") === "calc" ? "calc" : "inv"; } catch (e) { return "inv"; }
-  });
-  useEffect(() => {
-    const f = (e) => setSecaoInvest(e.detail);
-    window.addEventListener("oink-invest-secao", f);
-    return () => window.removeEventListener("oink-invest-secao", f);
-  }, []);
   const [aba, setAba] = useState(() => {
     try {
       const a = localStorage.getItem(ABA_KEY);
@@ -242,7 +233,7 @@ export default function Shell({ perfil }) {
           {!ehAntonio && (
             <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
               <Protecao onde="Investimentos"><Suspense fallback={<Carregando />}>
-                <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
+                <Investimentos chave={CHAVE_INVEST} ativo={aba === "invest"} larga={larga} />
               </Suspense></Protecao>
             </div>
           )}
@@ -260,8 +251,8 @@ export default function Shell({ perfil }) {
                 </button>
               ))}
             </nav>
-            {/* o botão redondo é sempre "+" (na casa abre Lançar, como no Mac); onde não há o que lançar (calculadora, Casa do Antonio) ele vira Configurações */}
-            {(aba === "invest" && secaoInvest === "calc") || (aba === "casa" && ehAntonio) ? (
+            {/* o botão redondo é sempre "+" (na casa abre Lançar, como no Mac); onde não há o que lançar (Casa do Antonio) ele vira Configurações */}
+            {aba === "casa" && ehAntonio ? (
               <button className="sh-cfg" aria-label="Configurações" onClick={() => setConfig(true)}><Settings size={24} /></button>
             ) : (
               <button className="sh-mais" aria-label={aba === "invest" ? "Novo investimento" : aba === "casa" ? "Lançar na casa" : "Novo lançamento"} onClick={novo}><Mais size={28} /></button>
