@@ -27,10 +27,11 @@ describe("voltar do aparelho", () => {
 
     await act(async () => expor.setA(true));
     await espera();
-    expect(window.history.length).toBe(antes + 1); // uma entrada nossa
+    expect(window.history.length).toBe(antes + 1); // uma entrada por coisa aberta
     await act(async () => expor.setB(true));
     await espera();
-    expect(window.history.length).toBe(antes + 1); // continua uma só
+    expect(window.history.length).toBe(antes + 2);
+    const empurra = vi.spyOn(window.history, "pushState");
 
     window.history.back(); // o gesto de voltar
     await espera(80);
@@ -40,18 +41,22 @@ describe("voltar do aparelho", () => {
     window.history.back();
     await espera(80);
     expect(expor.a).toBe(false);
+    // depois de um voltar, nunca cria entrada nova (o Chrome do Android pula entrada criada sem toque e sai do app)
+    expect(empurra).not.toHaveBeenCalled();
+    empurra.mockRestore();
   });
 
   it("fechar pelo botão da tela gasta a nossa entrada sem fechar mais nada", async () => {
     const expor = {};
     const raiz = createRoot(document.createElement("div"));
     await act(async () => raiz.render(React.createElement(Tela, { expor })));
-    const volta = vi.spyOn(window.history, "back");
+    const volta = vi.spyOn(window.history, "go");
     await act(async () => expor.setA(true));
     await espera();
     await act(async () => expor.setA(false));
     await espera(80);
     expect(volta).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toBe(null);
     // abrir de novo e voltar ainda funciona
     await act(async () => expor.setB(true));
     await espera();

@@ -90,7 +90,10 @@ export default function Shell({ perfil }) {
   const chavePessoal = ehAntonio ? CHAVE_PESSOAL_ANTONIO : CHAVE_PESSOAL;
   const larga = useLarga();
   const [config, setConfig] = useState(false);
-  useVoltar(config, () => setConfig(false));
+  // Categorias e Atividades abrem a partir das Configurações: enquanto estão na frente, as Configurações
+  // continuam "por baixo" na fila do voltar (voltar uma vez = Configurações, duas = tela inicial)
+  const [configPorBaixo, setConfigPorBaixo] = useState(false);
+  useVoltar(config || configPorBaixo, () => { setConfig(false); setConfigPorBaixo(false); });
   // a aba Investimentos avisa qual das duas abas de cima está aberta (e lembra no aparelho)
   const [secaoInvest, setSecaoInvest] = useState(() => {
     try { return localStorage.getItem("oink-inv-secao") === "calc" ? "calc" : "inv"; } catch (e) { return "inv"; }
@@ -118,12 +121,15 @@ export default function Shell({ perfil }) {
   // outras partes do app pedem pra trocar de aba / abrir configurações
   useEffect(() => {
     const irPara = (e) => { if (abas.some(([k]) => k === e.detail)) setAba(e.detail); };
-    const abrirConfig = () => setConfig(true);
+    const abrirConfig = () => { setConfig(true); setConfigPorBaixo(false); };
+    const porBaixo = () => setConfigPorBaixo(true);
     window.addEventListener("oink-aba", irPara);
     window.addEventListener("oink-config", abrirConfig);
+    window.addEventListener("oink-abrir", porBaixo);
     return () => {
       window.removeEventListener("oink-aba", irPara);
       window.removeEventListener("oink-config", abrirConfig);
+      window.removeEventListener("oink-abrir", porBaixo);
     };
   }, []);
 
