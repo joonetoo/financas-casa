@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { useVoltar } from "../voltar.js";
 import { createPortal } from "react-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
@@ -162,6 +163,17 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [perguntaSoma, setPerguntaSoma] = useState(null); // item que entrou/saiu da soma (série)
   const [perguntaExcluir, setPerguntaExcluir] = useState(null); // item
   const [tela, setTela] = useState(null); // null | 'categorias' | 'atividades'
+  // o voltar do aparelho fecha o que estiver aberto, um de cada vez (src/voltar.js)
+  // Categorias e Atividades abrem pelas Configurações: ao fechar, volta pra lá
+  const veioDaConfig = useRef(false);
+  const fecharTela = () => {
+    setTela(null);
+    if (veioDaConfig.current) { veioDaConfig.current = false; window.dispatchEvent(new Event("oink-config")); }
+  };
+  useVoltar(busca !== null, () => setBusca(null));
+  useVoltar(selecionando, () => { setSelecionando(false); setSel(new Set()); });
+  useVoltar(!!tela, fecharTela);
+  useVoltar(!!painel, () => setPainel(null));
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
   const [oculto, setOculto] = useState(() => {
@@ -479,7 +491,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     return () => window.removeEventListener("oink-novo", novo);
   }, [ativo]);
   useEffect(() => {
-    const abrir = (e) => setTela(e.detail);
+    const abrir = (e) => { veioDaConfig.current = true; setTela(e.detail); };
     window.addEventListener("oink-abrir", abrir);
     return () => window.removeEventListener("oink-abrir", abrir);
   }, []);
@@ -1133,10 +1145,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       )}
 
       {tela === "categorias" && (
-        <TelaCategorias cats={cats} lancs={lancs} onSalvar={salvarCategoria} onExcluir={excluirCategoria} onArquivarVarias={arquivarVarias} onFechar={() => setTela(null)} />
+        <TelaCategorias cats={cats} lancs={lancs} onSalvar={salvarCategoria} onExcluir={excluirCategoria} onArquivarVarias={arquivarVarias} onFechar={fecharTela} />
       )}
       {tela === "atividades" && (
-        <TelaAtividades chave={chave} catPorId={catPorId} oculto={oculto} onVoltar={voltarComoEstava} onFechar={() => setTela(null)} />
+        <TelaAtividades chave={chave} catPorId={catPorId} oculto={oculto} onVoltar={voltarComoEstava} onFechar={fecharTela} />
       )}
 
       {nv.conflito && (
@@ -1895,6 +1907,7 @@ function Dialogo({ icone, titulo, texto, botoes, onFechar, perigo }) {
 function TelaCategorias({ cats, lancs, onSalvar, onExcluir, onArquivarVarias, onFechar }) {
   const [tipo, setTipo] = useState("despesa");
   const [editando, setEditando] = useState(null); // categoria | {nova:true}
+  useVoltar(!!editando, () => setEditando(null));
   const [verArq, setVerArq] = useState(false);
   // Selecionar (pedido de 2026-12-09): marca várias e arquiva (ou desarquiva) de uma vez.
   // Só um grupo por vez: marcar uma arquivada limpa as ativas marcadas, e vice-versa.

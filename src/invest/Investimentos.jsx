@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useVoltar } from "../voltar.js";
 import {
   ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Trash2, Check, Target, Info, Waves, Scale,
 } from "../visual/Icone.jsx";
@@ -665,6 +666,7 @@ function Detalhe({ x, doc, mercado, metas, v, oculto, larga, onVoltar, onMov, on
 /* ---------------- janelas ---------------- */
 
 function Modal({ children, onFechar, largo }) {
+  useVoltar(true, onFechar);
   useEffect(() => {
     const esc = (e) => e.key === "Escape" && onFechar();
     window.addEventListener("keydown", esc);

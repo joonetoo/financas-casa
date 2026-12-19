@@ -12,6 +12,7 @@ import AvisoFesta from "./festas/AvisoFesta.jsx";
 import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoTexto } from "./festas/Epoca.jsx";
 import AvisoVersao from "./AvisoVersao.jsx";
 import { estadoSalvamento } from "./salvamento.js";
+import { useVoltar } from "./voltar.js";
 import { avisoPendente, marcarAvisoVisto } from "./festas.js";
 
 // Investimentos + Calculadora vêm num pedaço à parte (só o Joel usa; o Antonio nem baixa).
@@ -89,6 +90,7 @@ export default function Shell({ perfil }) {
   const chavePessoal = ehAntonio ? CHAVE_PESSOAL_ANTONIO : CHAVE_PESSOAL;
   const larga = useLarga();
   const [config, setConfig] = useState(false);
+  useVoltar(config, () => setConfig(false));
   // a aba Investimentos avisa qual das duas abas de cima está aberta (e lembra no aparelho)
   const [secaoInvest, setSecaoInvest] = useState(() => {
     try { return localStorage.getItem("oink-inv-secao") === "calc" ? "calc" : "inv"; } catch (e) { return "inv"; }

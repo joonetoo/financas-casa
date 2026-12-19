@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
+import { useVoltar } from "./voltar.js";
 import { Carregando, SemInternet } from "./tema.jsx";
 import { registrarSalvamento } from "./salvamento.js";
 import { Pisca, Enfeite, LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
@@ -509,6 +510,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
   // celular: cada lançamento tem os três pontinhos (Editar / Apagar); "Editar" abre a linha com os campos de sempre
   const [menuLinha, setMenuLinha] = useState(null);
   const [linhaEditando, setLinhaEditando] = useState(null);
+  useVoltar(!!linhaEditando || !!menuLinha, () => { setMenuLinha(null); setLinhaEditando(null); });
   const focarLanc = useRef(false);
   useEffect(() => {
     if (activeTab === "lancamentos" && focarLanc.current && lancDescRef.current) lancDescRef.current.focus();
