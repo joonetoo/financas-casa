@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Home, PiggyBank, TrendingUp, Settings, Mais, Nuvem, NuvemAviso } from "./visual/Icone.jsx";
 import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
-import Investimentos from "./invest/Investimentos.jsx";
 import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
-import { TemaStyles, useTemaNoDocumento, usePilula, Protecao } from "./tema.jsx";
+import { TemaStyles, useTemaNoDocumento, usePilula, Protecao, Carregando } from "./tema.jsx";
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
@@ -14,6 +13,11 @@ import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoTexto } from "./fes
 import AvisoVersao from "./AvisoVersao.jsx";
 import { estadoSalvamento } from "./salvamento.js";
 import { avisoPendente, marcarAvisoVisto } from "./festas.js";
+
+// Investimentos + Calculadora vêm num pedaço à parte (só o Joel usa; o Antonio nem baixa).
+// Pro Joel continuam montados desde o começo, com as mesmas proteções: o pedaço é pedido assim que o Shell
+// aparece. Se não chegar, a Protecao da aba mostra o aviso e o "Tentar de novo" recarrega depois de tudo salvo.
+const Investimentos = lazy(() => import("./invest/Investimentos.jsx"));
 
 // Qual linha de dados cada aba usa:
 //  - servidor de teste (npm run dev): SEMPRE uma cópia de teste;
@@ -232,7 +236,9 @@ export default function Shell({ perfil }) {
           </div>
           {!ehAntonio && (
             <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>
-              <Protecao onde="Investimentos"><Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} /></Protecao>
+              <Protecao onde="Investimentos"><Suspense fallback={<Carregando />}>
+                <Investimentos chave={CHAVE_INVEST} chaveCalc={CHAVE_CALC} chavePessoal={CHAVE_PESSOAL} ativo={aba === "invest"} larga={larga} />
+              </Suspense></Protecao>
             </div>
           )}
           {!larga && <div style={{ height: 104 }} />}
