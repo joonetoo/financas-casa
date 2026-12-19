@@ -257,6 +257,29 @@ function invest(hoje) {
           { id: "mov-s2", tipo: "resgate", data: dia(hoje, -2, 20), valor: 800, criado: criado + 11 },
         ],
       },
+      // campos novos de dezembro de 2026 (só acrescentam): produto, liquidez e vencimento no CDB; ações e fundos com cotação à mão
+      {
+        id: "inv-cdb", tipo: "cdi", criado: criado + 20, nome: "CDB Banco Girassol", banco: "Banco Girassol", pct: 110, produto: "cdb", liquidez: "vencimento", venc: dia(hoje, 20, 15),
+        metaId: "meta-reserva",
+        movs: [{ id: "mov-c1", tipo: "aporte", data: dia(hoje, -4, 3), valor: 3000, criado: criado + 20 }],
+      },
+      {
+        id: "inv-renda", tipo: "ipca", criado: criado + 30, nome: "Renda+ 2055", banco: "Tesouro Direto", titulo: "Renda+|2074-12-15", taxa: 6.96,
+        movs: [{ id: "mov-i1", tipo: "aporte", data: dia(hoje, -3, 9), valor: 700, qtd: 2, criado: criado + 30 }],
+      },
+      {
+        id: "inv-acao", tipo: "rv", criado: criado + 40, nome: "GIRA4", codigo: "GIRA4", classe: "acao", corretora: "Corretora Girassol", metaId: "meta-viagem",
+        cotacao: { preco: 11.32, data: dia(hoje, 0, 2) },
+        movs: [
+          { id: "mov-a1", tipo: "aporte", data: dia(hoje, -5, 6), valor: 108.5, qtd: 10, preco: 10.85, criado: criado + 40 },
+          { id: "mov-a2", tipo: "aporte", data: dia(hoje, -2, 11), valor: 108.5, qtd: 10, preco: 10.85, criado: criado + 41 },
+        ],
+      },
+      {
+        id: "inv-fii", tipo: "rv", criado: criado + 50, nome: "SOLR11", codigo: "SOLR11", classe: "fii",
+        cotacao: { preco: 9.71, data: dia(hoje, 0, 2) },
+        movs: [{ id: "mov-f1", tipo: "aporte", data: dia(hoje, -3, 18), valor: 239.5, qtd: 25, preco: 9.58, criado: criado + 50 }],
+      },
     ],
     metas: [
       { id: "meta-reserva", nome: "Reserva de 6 meses", alvo: 30000 },
