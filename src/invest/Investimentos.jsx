@@ -1,49 +1,31 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+// Aba Investimentos (repaginada em dezembro de 2026): carteira agrupada por tipo ou por meta, detalhe do
+// investimento, cadastro em dois passos e, no Mac, o painel da direita que vira detalhe ou formulário.
+// A Calculadora de investimentos foi desligada (não aparece mais); o código dela continua em Calculadora.jsx
+// e a linha dela continua no backup de tudo.
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { useVoltar } from "../voltar.js";
 import {
-  ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Trash2, Check, Target, Info, Waves, Scale,
+  ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Info, Scale, TrendingUp, Atualizar,
 } from "../visual/Icone.jsx";
-import { useDocNuvem, registrar } from "../pessoal/nuvem.js";
+import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
-import { CampoData } from "../pessoal/MinhasContas.jsx";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
+import { Pisca, LogoPorco, Enfeite } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
-import Calculadora, { CVStyles } from "./Calculadora.jsx";
+import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { IVStyles } from "./estilo.jsx";
 import {
-  TIPOS, vazio, normalizar, docValido, simular, calcularCarteira, evolucao, progressoMetas, primeiraData,
-  atualizarMercado, lerCacheMercado, fmt, fmtSinal, fmtPct, fmtQtd, lerNumero, uid, hojeISO,
-  brData, dataLonga, faixaIR,
+  GRUPOS, CLASSES_RV, vazio, normalizar, docValido, calcularCarteira, evolucao, progressoMetas, semMeta, primeiraData,
+  atualizarMercado, lerCacheMercado, resumoDoDia, podeGravarResumo, fmt, fmtSinal, fmtQtd, hojeISO, brData, dataLonga, faixaIR,
 } from "./logica.js";
+import { TileInv, TileMeta, Grande, LinhaInv, MetaLinha, Barra, Seg, subtitulo, pctCurta, pct1, diaMes, fmtQtd0 } from "./pecas.jsx";
+import { Janela, FormNovo, FormMov, FormCotacao, FormEditar, FormMeta, FormLigar } from "./Formularios.jsx";
 
 const OLHO_KEY = "fc-hide-values";
 const GRUPOS_KEY = "oink-inv-fechados";
-const SECAO_KEY = "oink-inv-secao";
-
-/* ---------------- ícones dos tipos ---------------- */
-
-const DESENHOS = {
-  cdi: <><path d="M19 10c.8 0 1.5.7 1.5 1.5v1c0 .8-.7 1.5-1.5 1.5h-.6a7 7 0 0 1-2.4 2.6V19h-3v-1.5h-3V19H7v-2.6A6 6 0 0 1 4 11c0-3.3 3.1-6 7-6h1.5L15 3v3a6.8 6.8 0 0 1 3.4 4z" /><path d="M8 9.5h.01" /></>,
-  selic: <path d="M3 21h18M4 10h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8" />,
-  ipca: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>,
-};
-// quadradinho de cor suave com o desenho em traço (a cor vem do tipo: iv-t-cdi / iv-t-selic / iv-t-ipca)
-function IcTipo({ tipo, size = 44 }) {
-  const s = Math.round(size * 0.5);
-  return (
-    <span className={"o-tile iv-ic iv-t-" + tipo} style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{DESENHOS[tipo]}</svg>
-    </span>
-  );
-}
-
-// número grande dos cartões verdes: "R$" menor, a parte inteira rolando e os centavos menores
-function Grande({ valor, oculto }) {
-  if (oculto) return <><small>R$</small><NumeroRola texto="••••" /></>;
-  const [inteiro, centavos] = fmt(valor).split(",");
-  return <><small>R$</small><span><NumeroRola texto={inteiro} /><small><NumeroRola texto={"," + centavos} /></small></span></>;
-}
+const VISAO_KEY = "oink-inv-visao";
+const guardado = (k, padrao) => { try { return localStorage.getItem(k) ?? padrao; } catch (e) { return padrao; } };
+const guardar = (k, val) => { try { localStorage.setItem(k, val); } catch (e) { /* só neste aparelho */ } };
 
 /* ---------------- taxas do mercado ---------------- */
 
@@ -66,49 +48,58 @@ function useMercado(desde, ativo) {
   return { ...estado, tentarDeNovo: buscar };
 }
 
-const cdiAno = (m) => {
-  const d = m.cdi?.length ? m.cdi[m.cdi.length - 1][1] : null;
-  return d == null ? null : (Math.pow(1 + d / 100, 252) - 1) * 100;
-};
+// Resumo do dia para o Dudu ler (valor de hoje e rendimento de cada investimento). Vai numa linha À PARTE
+// (<chave>-resumo), nunca dentro da carteira: assim a carteira só é gravada quando o Joel muda alguma coisa.
+// No máximo uma vez por dia por aparelho, e só depois de ler a carteira e as taxas direito. Falhou? Fica pra próxima.
+function useResumoDoDia(chave, carteira, mercado, pode) {
+  const marca = `oink-inv-resumo:${chave}`;
+  const hoje = hojeISO();
+  const [feitoEm, setFeitoEm] = useState(() => guardado(marca, ""));
+  const gravando = useRef(false);
+  const pendente = feitoEm !== hoje;
+  useEffect(() => {
+    if (!pendente || !pode || gravando.current) return;
+    gravando.current = true;
+    nuvem.set(`${chave}-resumo`, resumoDoDia(carteira, mercado, hoje))
+      .then(() => { guardar(marca, hoje); setFeitoEm(hoje); }, () => { /* sem rede: tenta na próxima vez */ })
+      .finally(() => { gravando.current = false; });
+  }, [pendente, pode, carteira]); // eslint-disable-line react-hooks/exhaustive-deps
+  return pendente;
+}
 
 /* ------------------------------------------------------------------ */
 
-export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = true, larga }) {
+export default function Investimentos({ chave, ativo = true, larga }) {
   const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
   const desde = useMemo(() => (doc ? primeiraData(doc) : null), [doc]);
-  const mk = useMercado(desde, ativo);
+  const [resumoPendente, setResumoPendente] = useState(true);
+  const mk = useMercado(desde, ativo || (resumoPendente && nv.carregado));
   const mercado = mk.mercado;
 
-  const [oculto, setOculto] = useState(() => {
-    try { return localStorage.getItem(OLHO_KEY) === "1"; } catch (e) { return false; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(OLHO_KEY, oculto ? "1" : "0"); } catch (e) { /* só neste aparelho */ }
-  }, [oculto]);
-  const [fechados, setFechados] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(GRUPOS_KEY) || "[]"); } catch (e) { return []; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(GRUPOS_KEY, JSON.stringify(fechados)); } catch (e) { /* só neste aparelho */ }
-  }, [fechados]);
-
-  // as duas abas de cima: "inv" (carteira) e "calc" (calculadora)
-  const [secao, setSecao] = useState(() => {
-    try { return localStorage.getItem(SECAO_KEY) === "calc" ? "calc" : "inv"; } catch (e) { return "inv"; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(SECAO_KEY, secao); } catch (e) { /* só neste aparelho */ }
-    window.scrollTo(0, 0);
-  }, [secao]);
-  // a barra de baixo (celular) troca o "+" pelo botão de configurações na calculadora
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent("oink-invest-secao", { detail: secao }));
-  }, [secao]);
-  const [abasRef, pilulaAbas] = usePilula([secao, larga, ativo, nv.carregado]);
+  const [oculto, setOculto] = useState(() => guardado(OLHO_KEY, "0") === "1");
+  useEffect(() => guardar(OLHO_KEY, oculto ? "1" : "0"), [oculto]);
+  const [fechados, setFechados] = useState(() => { try { return JSON.parse(guardado(GRUPOS_KEY, "[]")); } catch (e) { return []; } });
+  useEffect(() => guardar(GRUPOS_KEY, JSON.stringify(fechados)), [fechados]);
+  const [visao, setVisao] = useState(() => (guardado(VISAO_KEY, "tipo") === "meta" ? "meta" : "tipo"));
+  // no celular o cartão "Metas" some na visão por meta; o botão de trocar fica no mesmo lugar da tela (a página rola o que mudou)
+  const visaoRef = useRef(null);
+  const topoVisao = useRef(null);
+  const mudarVisao = (qual) => { topoVisao.current = visaoRef.current?.getBoundingClientRect().top ?? null; setVisao(qual); };
+  useLayoutEffect(() => {
+    const antes = topoVisao.current;
+    topoVisao.current = null;
+    if (antes == null || !visaoRef.current) return;
+    const dif = visaoRef.current.getBoundingClientRect().top - antes;
+    if (Math.abs(dif) > 1) window.scrollBy(0, dif);
+  }, [visao]);
+  useEffect(() => guardar(VISAO_KEY, visao), [visao]);
 
   const [abertoId, setAbertoId] = useState(null);
   const [form, setForm] = useState(null);
+  const [sub, setSub] = useState(null); // "+ nova meta" aberta por cima de outro formulário
+  const [metaCriada, setMetaCriada] = useState(null);
+  const [pulo, setPulo] = useState(0); // o porquinho dá um pulinho quando o Joel guarda dinheiro
   const [toast, setToast] = useState(null);
   useEffect(() => {
     if (!toast) return undefined;
@@ -116,24 +107,40 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
     const tm = setTimeout(() => setToast(null), toast.desfazer ? 10000 : 3500);
     return () => clearTimeout(tm);
   }, [toast]);
+  const fecharForm = useCallback(() => { setForm(null); setSub(null); setMetaCriada(null); }, []);
+  const fecharSub = useCallback(() => setSub(null), []);
+  const fecharDetalhe = useCallback(() => setAbertoId(null), []);
 
   // o "+" da barra de baixo (celular) abre o cadastro
   useEffect(() => {
-    if (!ativo || secao !== "inv") return undefined;
+    if (!ativo) return undefined;
     const novo = () => setForm({ tipo: "novo" });
     window.addEventListener("oink-novo", novo);
     return () => window.removeEventListener("oink-novo", novo);
-  }, [ativo, secao]);
+  }, [ativo]);
+  // o voltar do aparelho fecha o investimento aberto (os formulários cuidam do deles)
+  useVoltar(!!abertoId, fecharDetalhe);
+  useEffect(() => {
+    if (!abertoId || form) return undefined;
+    const esc = (e) => e.key === "Escape" && setAbertoId(null);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [abertoId, form]);
 
   const carteira = useMemo(() => (doc ? calcularCarteira(doc, mercado) : null), [doc, mercado]);
   const pontos = useMemo(() => (doc ? evolucao(doc, mercado) : []), [doc, mercado]);
   const metas = useMemo(() => (doc && carteira ? progressoMetas(doc, carteira) : []), [doc, carteira]);
+  const soltos = useMemo(() => (doc && carteira ? semMeta(doc, carteira) : []), [doc, carteira]);
+  const pendente = useResumoDoDia(chave, carteira, mercado,
+    podeGravarResumo({ carregado: nv.carregado && !nv.erroCarregar, buscando: mk.buscando, falhou: mk.falhou, carteira }));
+  useEffect(() => setResumoPendente(pendente), [pendente]);
 
   if (nv.erroCarregar) return <div className="mc-wrap iv"><MCStyles /><IVStyles /><SemInternet /></div>;
   if (!nv.carregado || !doc) return <div className="mc-wrap iv"><MCStyles /><IVStyles /><Carregando texto="Abrindo seus investimentos…" /></div>;
 
   const v = (n) => (oculto ? "••••" : fmt(n));
   const aberto = abertoId ? carteira.itens.find((x) => x.inv.id === abertoId) : null;
+  const abrir = (id) => { fecharForm(); setAbertoId(id); };
 
   /* ---------------- gravar (só o que o Joel digitou) ---------------- */
 
@@ -143,13 +150,10 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
     editar((d) => ({ ...d, investimentos: d.investimentos.map((i) => (i.id === id ? fn(i) : i)) }));
     registrar(chave, { acao: "invest:editou", resumo, antes, depois });
   };
-  const criarInv = (inv, novaMeta) => {
-    editar((d) => ({
-      ...d,
-      metas: novaMeta ? [...d.metas, novaMeta] : d.metas,
-      investimentos: [...d.investimentos, inv],
-    }));
+  const criarInv = (inv) => {
+    editar((d) => ({ ...d, investimentos: [...d.investimentos, inv] }));
     registrar(chave, { acao: "invest:criou", resumo: `Você cadastrou o investimento ${inv.nome}`, depois: inv });
+    setPulo((p) => p + 1);
     setToast("Investimento guardado");
   };
   const excluirInv = (id) => {
@@ -176,10 +180,12 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
   const salvarMov = (invId, mov) => {
     const inv = doc.investimentos.find((i) => i.id === invId);
     const existe = inv.movs.some((m) => m.id === mov.id);
-    const nome = { aporte: "guardou", resgate: "resgatou", ajuste: "ajustou o saldo de" }[mov.tipo];
+    const rv = inv.tipo === "rv";
+    const nome = { aporte: rv ? "comprou mais" : "guardou", resgate: rv ? "vendeu" : "resgatou", ajuste: "ajustou o saldo de" }[mov.tipo];
     mudarInv(invId, (i) => ({ ...i, movs: existe ? i.movs.map((m) => (m.id === mov.id ? mov : m)) : [...i.movs, mov] }),
       existe ? `Você mudou um registro de ${inv.nome}` : `Você ${nome} ${inv.nome}: R$ ${fmt(mov.valor ?? mov.saldo)}`);
-    setToast(existe ? "Registro atualizado" : mov.tipo === "resgate" ? "Resgate registrado" : mov.tipo === "ajuste" ? "Saldo ajustado" : "Guardado!");
+    if (!existe && mov.tipo === "aporte") setPulo((p) => p + 1);
+    setToast(existe ? "Registro atualizado" : mov.tipo === "resgate" ? (rv ? "Venda registrada" : "Resgate registrado") : mov.tipo === "ajuste" ? "Saldo ajustado" : "Guardado!");
   };
   const excluirMov = (invId, movId) => {
     const inv = doc.investimentos.find((i) => i.id === invId);
@@ -207,256 +213,348 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
       },
     });
   };
-  const salvarMetas = (novasMetas, ligacoes) => {
+  // cria ou muda UMA meta; marcados = quem conta pra ela (null = não mexe em quem conta)
+  const salvarMeta = (meta, marcados) => {
+    const existe = doc.metas.some((m) => m.id === meta.id);
     const antes = { metas: doc.metas, ligacoes: doc.investimentos.map((i) => [i.id, i.metaId || null]) };
     editar((d) => ({
       ...d,
-      metas: novasMetas,
-      investimentos: d.investimentos.map((i) => (i.id in ligacoes ? { ...i, metaId: ligacoes[i.id] || null } : i)),
+      metas: d.metas.some((m) => m.id === meta.id) ? d.metas.map((m) => (m.id === meta.id ? meta : m)) : [...d.metas, meta],
+      investimentos: !marcados ? d.investimentos : d.investimentos.map((i) => {
+        if (i.arquivado) return i;
+        if (marcados.includes(i.id)) return i.metaId === meta.id ? i : { ...i, metaId: meta.id };
+        return i.metaId === meta.id ? { ...i, metaId: null } : i;
+      }),
     }));
-    registrar(chave, { acao: "invest:metas", resumo: "Você mudou as metas", antes, depois: { metas: novasMetas, ligacoes } });
-    setToast("Metas guardadas");
+    registrar(chave, { acao: "invest:metas", resumo: existe ? `Você mudou a meta ${meta.nome}` : `Você criou a meta ${meta.nome}`, antes, depois: { meta, marcados } });
+    setToast(existe ? "Meta atualizada" : "Meta criada");
+  };
+  const excluirMeta = (id) => {
+    const idx = doc.metas.findIndex((m) => m.id === id);
+    const meta = doc.metas[idx];
+    if (!meta) return;
+    const ligados = doc.investimentos.filter((i) => i.metaId === id).map((i) => i.id);
+    editar((d) => ({
+      ...d,
+      metas: d.metas.filter((m) => m.id !== id),
+      investimentos: d.investimentos.map((i) => (i.metaId === id ? { ...i, metaId: null } : i)),
+    }));
+    registrar(chave, { acao: "invest:metas", resumo: `Você apagou a meta ${meta.nome}`, antes: { meta, ligados } });
+    setToast({
+      txt: `Meta ${meta.nome} apagada`,
+      desfazer: () => {
+        // volta a meta pro mesmo lugar e religa quem contava pra ela (se não foi ligado a outra nesse meio tempo)
+        editar((d) => {
+          if (d.metas.some((m) => m.id === id)) return d;
+          const lista = d.metas.slice();
+          lista.splice(Math.min(idx, lista.length), 0, meta);
+          return { ...d, metas: lista, investimentos: d.investimentos.map((i) => (ligados.includes(i.id) && !i.metaId ? { ...i, metaId: id } : i)) };
+        });
+        registrar(chave, { acao: "invest:desfez", resumo: `Você trouxe de volta a meta ${meta.nome}`, depois: { meta, ligados } });
+      },
+    });
+  };
+  const ligarMeta = (inv, metaId) => {
+    const nome = doc.metas.find((m) => m.id === metaId)?.nome;
+    mudarInv(inv.id, (i) => ({ ...i, metaId: metaId || null }), nome ? `${inv.nome} passou a contar para a meta ${nome}` : `${inv.nome} ficou sem meta`);
+    setToast(nome ? `Conta para ${nome}` : "Ficou sem meta");
   };
 
   /* ---------------- pedaços da tela ---------------- */
 
   const semNada = carteira.itens.length === 0;
-  const taxaAno = cdiAno(mercado);
-  const infoMercado = mk.falhou ? (
-    <div className="iv-vivo off"><i />Sem conexão com o Banco Central agora · {mercado.buscadoEm ? `taxas de ${brData(mercado.buscadoEm.slice(0, 10))}` : "mostrando o valor guardado"}</div>
-  ) : (
-    <div className="iv-vivo"><i />
-      {carteira.porDia > 0.004 ? `Rendendo ≈ R$ ${v(carteira.porDia)} por dia útil` : "Taxas oficiais do dia"}
-      {taxaAno ? ` · CDI ${taxaAno.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% a.a.` : ""}
-    </div>
-  );
+  const n = carteira.itens.length;
+  const temRv = carteira.itens.some((x) => x.inv.tipo === "rv");
+  const novaMeta = () => setForm({ tipo: "meta" });
 
+  const olho = (
+    <button type="button" className={larga ? "o-red iv-r46" : "mc-ib mc-olho"} title={oculto ? "Mostrar valores" : "Esconder valores"} aria-label="Esconder valores" aria-pressed={oculto} onClick={() => setOculto((o) => !o)}>
+      {oculto ? <EyeOff size={larga ? 20 : 18} /> : <Eye size={larga ? 20 : 18} />}
+    </button>
+  );
+  const [inteiro, centavos] = fmt(carteira.bruto).split(",");
+  const rendeu = `${oculto ? "••••" : fmtSinal(carteira.ganho)}${carteira.custo > 0 && !oculto ? (larga ? ` · ${pct1(carteira.pct)}` : ` (${pct1(carteira.pct)})`) : ""}`;
+  const esteMes = `${oculto ? "••••" : fmtSinal(carteira.esteMes)} este mês`;
   const hero = (
-    <section className="o-heroi iv-hero">
+    <section className={"mc-heroi3 iv-heroi" + (larga ? " mc-heroi-mac" : "")} aria-label="Minha carteira">
       <Pisca />
-      <div className="iv-hero-rot">Minha carteira</div>
-      <div className="iv-hero-num"><Grande valor={carteira.bruto} oculto={oculto} /></div>
-      <div className="iv-pills">
-        <span className="iv-pill">Guardei <b>{v(carteira.custo)}</b></span>
-        <span className="iv-pill">Rendeu <b className={carteira.ganho < 0 ? "iv-neg" : "iv-pos"}>{oculto ? "••••" : fmtSinal(carteira.ganho)}{carteira.custo > 0 ? ` · ${fmtPct(carteira.pct)}` : ""}</b></span>
+      <Enfeite />
+      <span className="mc-heroi3-bola" aria-hidden="true" />
+      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      <Porquinho className="o-porco3d mc-porco3d" pulo={pulo} humor={humorDoMes({ saldo: carteira.esteMes })} />
+      <div className="mc-heroi3-txt">
+        <div className="mc-hero-topo2"><span className="mc-hero-rot">Minha carteira</span>{!larga && olho}</div>
+        <div className={"mc-hero-num mc-vl" + (!oculto && inteiro.length >= 7 ? " longo" : "")} key={oculto ? "o" : "v"}>
+          <span className="mc-hero-rs">R$</span>
+          <NumeroRola texto={oculto ? "••••" : inteiro} className="mc-hero-int" />
+          {!oculto && <NumeroRola texto={"," + centavos} className="mc-hero-cent" />}
+        </div>
+        {larga ? (
+          <div className="mc-heroi-pils mc-vl" key={oculto ? "po" : "pv"}>
+            <span className="mc-heroi3-pil">Guardei {v(carteira.custo)}</span>
+            <span className="mc-heroi3-pil"><TrendingUp size={16} />Rendeu {rendeu}</span>
+            <span className="mc-heroi3-pil">{esteMes}</span>
+            {carteira.vsCDI != null && <span className="mc-heroi3-pil" title="Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI">{Math.round(carteira.vsCDI)}% do CDI</span>}
+          </div>
+        ) : (
+          <>
+            <div className="mc-heroi3-linha iv-heroi-linha mc-vl" key={oculto ? "lo" : "lv"}><span>Guardei {v(carteira.custo)}</span><span>Rendeu {rendeu}</span></div>
+            <span className="mc-heroi3-pil mc-vl" key={oculto ? "po" : "pv"}><TrendingUp size={16} /> {esteMes}</span>
+          </>
+        )}
       </div>
-      <div className="iv-liq"><span>Se resgatar tudo hoje<br /><small>(já sem Imposto de Renda)</small></span><b>R$ {v(carteira.liquido)}</b></div>
-      {infoMercado}
     </section>
   );
 
-  // três caixinhas de cor suave (a do "Este mês" fica avermelhada se o mês está negativo)
-  const tres = (
-    <div className="iv-tres">
-      <div className={carteira.esteMes < 0 ? "er" : "t1"}><span>Este mês</span><b>{oculto ? "••••" : fmtSinal(carteira.esteMes)}</b></div>
-      <div className="t2"><span>Por dia</span><b>{carteira.porDia > 0 ? "≈ " + v(carteira.porDia) : "—"}</b></div>
-      <div className="t3" title="Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI"><span>Do CDI</span><b>{carteira.vsCDI != null ? `${Math.round(carteira.vsCDI)}%` : "—"}</b></div>
+  const avisoTaxa = carteira.semTaxa && !mk.buscando && (
+    <div className="iv-aviso-taxa" role="status"><Info size={18} />
+      <span>Ainda não consegui as taxas {mk.falhou ? "(sem conexão) " : ""}de algum investimento. Por enquanto ele aparece com o valor que você guardou, sem rendimento.
+        {mk.falhou && <button type="button" className="iv-link" onClick={mk.tentarDeNovo}> Tentar de novo</button>}</span>
     </div>
   );
 
-  const listaCab = (
-    <div className="iv-sec">
-      <h2>Meus investimentos</h2>
-      <span>{carteira.itens.length}</span>
-    </div>
-  );
-  const lista = (
-    <>
-      {semNada ? (
-        <div className="iv-vazio">
-          <b>Nenhum investimento ainda</b>
-          Cadastre a sua caixinha, CDB ou Tesouro e o Oink calcula o rendimento sozinho, com as taxas oficiais.
-          <button className="o-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Cadastrar o primeiro</button>
+  const cardMetas = !semNada && (
+    <section className="iv-bl" aria-label="Metas">
+      <div className="iv-sec">
+        <h2>Metas</h2>
+        {metas.length > 0 && (visao === "meta" && larga ? null : <button type="button" className="iv-link" onClick={() => setVisao("meta")}>ver por meta</button>)}
+      </div>
+      {metas.length === 0 ? (
+        <p className="iv-nota">Ex.: "Reserva de emergência: R$ 5.000". Diga o que conta para a meta e acompanhe a barrinha enchendo.</p>
+      ) : (
+        <div className="iv-mls">
+          {metas.map((m, i) => <MetaLinha key={m.meta.id} m={m} i={i} v={v} oculto={oculto} contam={larga} onClick={() => setForm({ tipo: "meta", metaId: m.meta.id })} />)}
         </div>
-      ) : carteira.grupos.map((g) => {
-        const fechado = fechados.includes(g.tipo);
+      )}
+      {(larga || metas.length === 0) && <button type="button" className="iv-tracejado" onClick={novaMeta}>+ Nova meta</button>}
+    </section>
+  );
+
+  const seletor = (
+    <Seg rotulo="Como agrupar" valor={visao} onChange={mudarVisao} opcoes={[["tipo", "Por tipo"], ["meta", "Por meta"]]} className="iv-seg-visao" deps={[larga, ativo, n]} />
+  );
+
+  const porTipo = (
+    <>
+      <div className="iv-onde2" role="img" aria-label={"Divisão da carteira: " + carteira.grupos.map((g) => `${GRUPOS[g.id].nome} ${Math.round(g.pct * 100)}%`).join(", ")}>
+        {carteira.grupos.map((g, i) => <i key={g.id} className={"iv-g-" + g.id} style={{ flexGrow: Math.max(g.pct, 0.025), "--i": i }} />)}
+      </div>
+      {carteira.grupos.map((g) => {
+        const fechado = fechados.includes(g.id);
         return (
-          <div key={g.tipo} className={"iv-grp" + (fechado ? "" : " aberto")}>
-            <button className="iv-gcab" aria-expanded={!fechado} onClick={() => setFechados((f) => (fechado ? f.filter((x) => x !== g.tipo) : [...f, g.tipo]))}>
-              <IcTipo tipo={g.tipo} size={42} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="iv-nome">{TIPOS[g.tipo].nome}</div>
-                <div className="iv-sub" style={{ whiteSpace: "normal" }}>{g.itens.length} {g.itens.length === 1 ? "investimento" : "investimentos"} · {Math.round(g.pct * 100)}% da carteira</div>
-              </div>
-              <div>
-                <div className="iv-val">{v(g.bruto)}</div>
-                <div className={"iv-ganho" + (g.ganho < 0 ? " neg" : "")}>{oculto ? "••••" : fmtSinal(g.ganho)}</div>
-              </div>
-              <span className="iv-chev"><ChevronDown size={18} strokeWidth={2.4} /></span>
+          <section key={g.id} className={"iv-gr" + (fechado ? "" : " aberto")}>
+            <button type="button" className="iv-gr-cab" aria-expanded={!fechado} onClick={() => setFechados((f) => (fechado ? f.filter((x) => x !== g.id) : [...f, g.id]))}>
+              <i className={"iv-bol iv-g-" + g.id} aria-hidden="true" />
+              <b>{GRUPOS[g.id].nome}</b>
+              <span>{GRUPOS[g.id].desc} · {Math.round(g.pct * 100)}%</span>
+              <em>{v(g.bruto)}</em>
+              <ChevronDown size={16} />
             </button>
             {/* fica sempre montado: fechado, a altura vai a zero (e some pra leitor de tela e teclado) */}
-            <div className="iv-subs">
-              <div className="iv-subs-in">
-                {g.itens.map(({ inv, r }) => (
-                  <button key={inv.id} className={"iv-it" + (larga && abertoId === inv.id ? " on" : "")} onClick={() => setAbertoId(inv.id)}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="iv-nome">{inv.nome}{inv.tipo === "ipca" && <span className="iv-tag"><Waves size={11} /> oscila</span>}</div>
-                      <div className="iv-sub">{subtitulo(inv)}</div>
-                    </div>
-                    <div>
-                      <div className="iv-val">{v(r.bruto)}</div>
-                      <div className={"iv-ganho" + (r.ganho < 0 ? " neg" : "")}>{oculto ? "••••" : fmtSinal(r.ganho)}{r.custo > 0 ? ` · ${fmtPct(r.ganho / r.custo)}` : ""}</div>
-                    </div>
-                  </button>
-                ))}
+            <div className="iv-subs"><div className="iv-subs-in">
+              <div className="iv-gr-lista">
+                {g.itens.map((x) => <LinhaInv key={x.inv.id} x={x} v={v} oculto={oculto} on={larga && abertoId === x.inv.id && !form} onClick={() => abrir(x.inv.id)} />)}
               </div>
-            </div>
-          </div>
+            </div></div>
+          </section>
         );
       })}
     </>
   );
 
-  const cardMetas = !semNada && (
-    <div className="iv-card">
-      <div className="iv-sec"><h2>Metas</h2><button className="iv-link" onClick={() => setForm({ tipo: "metas" })}>{metas.length ? "editar" : "+ nova meta"}</button></div>
-      {metas.length === 0 ? (
-        <p className="iv-ajuda">Ex.: "Reserva de emergência: R$ 5.000". Ligue um ou mais investimentos a cada meta e acompanhe a barrinha enchendo.</p>
-      ) : metas.map(({ meta, valor, alvo, pct, qtd }) => (
-        <button key={meta.id} className="iv-meta" onClick={() => setForm({ tipo: "metas" })}>
-          <div className="iv-meta-top"><span>{meta.nome}</span><small>{Math.round(pct * 100)}%</small></div>
-          <div className="iv-barra"><i className={pct >= 1 ? "ouro" : ""} style={{ "--p": pct }} /></div>
-          <div className="iv-sub" style={{ whiteSpace: "normal" }}>
-            R$ {v(valor)} de R$ {v(alvo)}
-            {pct >= 1 ? " · meta batida!" : alvo > valor && !oculto ? ` · faltam R$ ${fmt(alvo - valor)}` : ""}
-            {qtd === 0 ? " · nenhum investimento ligado" : qtd > 1 ? ` · ${qtd} investimentos` : ""}
+  const porMeta = (
+    <div className="iv-pms">
+      {metas.map((m, i) => (
+        <section key={m.meta.id} className="iv-bl iv-pm">
+          <div className="iv-pm-cab">
+            <TileMeta i={i} size={44} />
+            <div><h3>{m.meta.nome}</h3><small>{m.qtd === 0 ? "nenhum investimento conta ainda" : m.qtd === 1 ? "1 investimento conta" : `${m.qtd} investimentos contam`}</small></div>
+            <button type="button" className="o-red iv-r40" aria-label={`Editar a meta ${m.meta.nome}`} onClick={() => setForm({ tipo: "meta", metaId: m.meta.id })}><Pencil size={18} /></button>
           </div>
-        </button>
+          <div className="iv-pm-num"><Grande valor={m.valor} oculto={oculto} /><span>de {v(m.alvo)}</span><em>{pctCurta(m.pct)}</em></div>
+          <Barra pct={m.pct} alta />
+          <small className="iv-pm-falta">{m.pct >= 1 ? "Meta batida!" : oculto ? "Faltam ••••" : `Faltam ${fmt(m.falta)}`}</small>
+          {m.itens.length > 0 && (
+            <div className="iv-gr-lista">
+              {m.itens.map((x) => <LinhaInv key={x.inv.id} x={x} v={v} oculto={oculto} size={36} on={larga && abertoId === x.inv.id && !form} onClick={() => abrir(x.inv.id)} />)}
+            </div>
+          )}
+        </section>
       ))}
+      {soltos.length > 0 && (
+        <section className="iv-bl iv-pm">
+          <div className="iv-sec"><h3>Sem meta</h3><span>{larga ? "clique" : "toque"} pra ligar a uma meta</span></div>
+          <div className="iv-gr-lista">
+            {soltos.map((x) => <LinhaInv key={x.inv.id} x={x} v={v} oculto={oculto} size={36} onClick={() => setForm({ tipo: "ligar", invId: x.inv.id })} />)}
+          </div>
+        </section>
+      )}
+      <button type="button" className="iv-tracejado" onClick={novaMeta}>+ Nova meta</button>
+      <p className="iv-nota">Cada investimento conta para uma meta só.</p>
     </div>
   );
 
-  const rosca = !semNada && <OndeEsta grupos={carteira.grupos} total={carteira.itens.length} />;
-  const grafico = !semNada && <Grafico pontos={pontos} oculto={oculto} larga={larga} />;
-  const avisoTaxa = carteira.semTaxa && !mk.buscando && (
-    <div className="iv-aviso-taxa"><Info size={18} />
-      <span>Ainda não consegui as taxas {mk.falhou ? "(sem conexão)" : ""} de algum investimento. Por enquanto ele aparece com o valor que você guardou, sem rendimento.
-        {mk.falhou && <button className="iv-link" onClick={mk.tentarDeNovo}> Tentar de novo</button>}</span>
+  const vazioEl = (
+    <div className="iv-bl iv-vazio">
+      <b>Nenhum investimento ainda</b>
+      Cadastre a sua caixinha, CDB, Tesouro ou ação e o Oink mostra quanto vale hoje e quanto rendeu.
+      <button type="button" className="o-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Cadastrar o primeiro</button>
     </div>
+  );
+
+  const grafico = !semNada && <Grafico pontos={pontos} oculto={oculto} larga={larga} />;
+  const taxasDe = mercado.buscadoEm ? mercado.buscadoEm.slice(0, 10) : null;
+  const sePrecisar = !semNada && (
+    <>
+      <div className="iv-sec"><h2>Se precisar do dinheiro hoje</h2></div>
+      <div className="iv-sp">
+        <div><span><b>Resgatando tudo</b><small>já sem Imposto de Renda{temRv ? " (ações e FIIs entram pelo valor cheio)" : ""}</small></span><em>{v(carteira.liquido)}</em></div>
+        {carteira.porDia > 0.004 && <div><span><b>Rendendo por dia útil</b></span><em>≈ {v(carteira.porDia)}</em></div>}
+        {carteira.vsCDI != null && <div><span><b>Comparado ao CDI</b><small>o mesmo dinheiro em 100% do CDI</small></span><em>{Math.round(carteira.vsCDI)}%</em></div>}
+      </div>
+      <div className={"iv-vivo2" + (mk.falhou ? " off" : "")}>
+        <i aria-hidden="true" />
+        {mk.falhou
+          ? <span>Sem conexão com o Banco Central agora{taxasDe ? ` · taxas de ${diaMes(taxasDe)}` : ""} <button type="button" className="iv-link" onClick={mk.tentarDeNovo}>Tentar de novo</button></span>
+          : <span>Taxas do Banco Central {taxasDe && taxasDe !== hojeISO() ? `de ${diaMes(taxasDe)}` : "de hoje"}{mercado.tesouro?.data ? ` · Tesouro de ${diaMes(mercado.tesouro.data)}` : ""}</span>}
+      </div>
+    </>
   );
 
   const detalhe = aberto && (
     <Detalhe
-      x={aberto} doc={doc} mercado={mercado} metas={metas} v={v} oculto={oculto} larga={larga}
-      onVoltar={() => setAbertoId(null)}
+      x={aberto} mercado={mercado} metas={metas} v={v} oculto={oculto} larga={larga} onVoltar={fecharDetalhe}
       onMov={(tipo, mov) => setForm({ tipo: "mov", invId: aberto.inv.id, movTipo: tipo, mov })}
       onEditar={() => setForm({ tipo: "editar", invId: aberto.inv.id })}
+      onCotacao={() => setForm({ tipo: "cotacao", invId: aberto.inv.id })}
+      onLigar={() => setForm({ tipo: "ligar", invId: aberto.inv.id })}
     />
   );
 
-  const botoesTopo = (
-    <div className="iv-topo-bts">
-      <button className="o-red iv-red" title={oculto ? "Mostrar valores" : "Esconder valores"} aria-label="Esconder valores" onClick={() => setOculto((o) => !o)}>
-        {oculto ? <EyeOff size={20} /> : <Eye size={20} />}
-      </button>
-      {larga && <button className="o-cta iv-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Novo investimento</button>}
-      {!larga && <button className="o-red iv-red" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={20} /></button>}
-    </div>
+  /* ---------------- o formulário aberto (folha no celular, painel no Mac) ---------------- */
+
+  const abrirSub = (extra) => setSub(extra || {});
+  const corpoDoForm = () => {
+    if (!form) return null;
+    if (form.tipo === "novo") {
+      return <FormNovo doc={doc} mercado={mercado} larga={larga} metaCriada={metaCriada} onNovaMeta={() => abrirSub()} onFechar={fecharForm}
+        onSalvar={(inv) => { criarInv(inv); fecharForm(); if (larga) setAbertoId(inv.id); }} />;
+    }
+    if (form.tipo === "meta") {
+      const meta = form.metaId ? doc.metas.find((m) => m.id === form.metaId) : null;
+      if (form.metaId && !meta) return null;
+      return <FormMeta doc={doc} meta={meta} onFechar={fecharForm}
+        onSalvar={(m, marcados) => { salvarMeta(m, marcados); fecharForm(); }}
+        onExcluir={() => { excluirMeta(meta.id); fecharForm(); }} />;
+    }
+    const x = carteira.itens.find((i) => i.inv.id === form.invId);
+    if (!x) return null;
+    if (form.tipo === "mov") {
+      return <FormMov x={x} tipo={form.movTipo} mov={form.mov} mercado={mercado} onFechar={fecharForm}
+        onSalvar={(mov) => { salvarMov(x.inv.id, mov); fecharForm(); }}
+        onExcluir={(movId) => { excluirMov(x.inv.id, movId); fecharForm(); }} />;
+    }
+    if (form.tipo === "cotacao") {
+      return <FormCotacao x={x} onFechar={fecharForm}
+        onSalvar={(cot) => {
+          mudarInv(x.inv.id, (i) => ({ ...i, cotacao: cot }), `Você atualizou a cotação de ${x.inv.nome}: R$ ${fmt(cot.preco)}`);
+          setToast("Cotação atualizada");
+          fecharForm();
+        }} />;
+    }
+    if (form.tipo === "editar") {
+      return <FormEditar inv={x.inv} doc={doc} mercado={mercado} metaCriada={metaCriada} onNovaMeta={() => abrirSub()} onFechar={fecharForm}
+        onSalvar={(novo) => { mudarInv(x.inv.id, () => novo, `Você editou o investimento ${novo.nome}`); setToast("Investimento atualizado"); fecharForm(); }}
+        onExcluir={() => { excluirInv(x.inv.id); fecharForm(); }} />;
+    }
+    if (form.tipo === "ligar") {
+      return <FormLigar inv={x.inv} doc={doc} onNovaMeta={() => abrirSub({ ligar: x.inv.id })} onFechar={fecharForm}
+        onEscolher={(metaId) => { ligarMeta(x.inv, metaId); fecharForm(); }} />;
+    }
+    return null;
+  };
+  const corpo = corpoDoForm();
+  const formEl = corpo && (
+    <>
+      <Janela key={form.tipo + (form.invId || "") + (form.metaId || "")} painel={larga} largo={form.tipo === "novo"} onFechar={fecharForm} escondida={larga && !!sub}>{corpo}</Janela>
+      {sub && (
+        <Janela painel={larga} onFechar={fecharSub}>
+          <FormMeta doc={doc} meta={null} curta onFechar={fecharSub}
+            onSalvar={(m) => {
+              salvarMeta(m, null);
+              if (sub.ligar) {
+                const inv = doc.investimentos.find((i) => i.id === sub.ligar);
+                if (inv) mudarInv(inv.id, (i) => ({ ...i, metaId: m.id }), `${inv.nome} passou a contar para a meta ${m.nome}`);
+                fecharForm();
+              } else {
+                setMetaCriada(m.id);
+                setSub(null);
+              }
+            }} />
+        </Janela>
+      )}
+    </>
   );
 
   return (
     <div className={"mc-wrap iv" + (larga ? " mc-larga" : "")}>
       <MCStyles />
       <IVStyles />
-      <CVStyles />
-      <header className={"iv-topo" + (larga ? "" : " cv-topo-cel")}>
-        {larga ? <h1 className="iv-titulo">Investimentos</h1> : <LogoPorco size={40} />}
-        <div className="cv-abas" role="tablist" aria-label="Investimentos" ref={abasRef}>
-          <span className="cv-pil" data-pilula style={pilulaAbas} />
-          {[["inv", "Investimentos"], ["calc", larga ? "Calculadora de investimentos" : "Calculadora"]].map(([k, nome]) => (
-            <button key={k} type="button" role="tab" aria-selected={secao === k} data-on={secao === k ? "1" : undefined}
-              className={secao === k ? "on" : ""} onClick={() => setSecao(k)}>{nome}</button>
-          ))}
+      <header className="iv-cab">
+        {larga ? <h1>Investimentos</h1> : <LogoPorco size={40} />}
+        <div className="iv-cab-bts">
+          {larga && olho}
+          {larga && <button type="button" className="o-cta iv-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Novo investimento</button>}
+          {!larga && <button type="button" className="o-red iv-r46" title="Configurações" aria-label="Configurações" onClick={() => window.dispatchEvent(new Event("oink-config"))}><Settings size={20} /></button>}
         </div>
-        {secao === "inv" && botoesTopo}
       </header>
 
-      <div style={{ display: secao === "calc" ? "block" : "none" }}>
-        <Calculadora chave={chaveCalc} chavePessoal={chavePessoal} docInvest={doc} patrimonio={carteira.bruto}
-          larga={larga} ativo={ativo && secao === "calc"} />
-      </div>
-
-      {secao !== "inv" ? null : larga ? (
-        <div className="iv-mac">
-          <div className="iv-col">
-            <div className="iv-mac-topo">
-              {hero}
-              <div className="iv-col">
-                {tres}
-                {rosca && <div className="iv-card iv-estica">{rosca}</div>}
-              </div>
-            </div>
+      {larga ? (
+        <div className="iv-cols">
+          <div className="iv-esq">
+            {hero}
             {avisoTaxa}
-            {grafico && <div className="iv-card">{grafico}</div>}
-          </div>
-          <div className="iv-lado">
-            {detalhe ? <div className="iv-card">{detalhe}</div> : (
-              <>
-                <div className="iv-card iv-card-lista">{listaCab}<div className="iv-lista-rola">{lista}</div></div>
-                {cardMetas}
-              </>
+            {semNada ? vazioEl : (
+              <section className="iv-bl iv-tenho">
+                <div className="iv-sec"><h2>O que eu tenho</h2>{seletor}</div>
+                {visao === "tipo" ? porTipo : porMeta}
+              </section>
             )}
+          </div>
+          <div className="iv-dir">
+            {formEl || (detalhe ? <section className="iv-painel">{detalhe}</section> : (
+              <>
+                {cardMetas}
+                {!semNada && <section className="iv-bl">{grafico}<div className="iv-divisor" />{sePrecisar}</section>}
+              </>
+            ))}
           </div>
         </div>
       ) : (
-        <div className="iv-col">
+        <div className="iv-pilha">
           {hero}
-          {!semNada && tres}
           {avisoTaxa}
-          {grafico && <div className="iv-card">{grafico}</div>}
-          <div>
-            <div className="iv-sec-fora">{listaCab}</div>
-            <div className="iv-card iv-card-lista">{lista}</div>
-          </div>
-          {cardMetas}
-          {rosca && <div className="iv-card">{rosca}</div>}
+          {semNada ? vazioEl : (
+            <>
+              {visao === "tipo" && cardMetas}
+              <div className="iv-visao" ref={visaoRef}>
+                {seletor}
+                <span>{visao === "meta" ? `${metas.length} ${metas.length === 1 ? "meta" : "metas"}` : `${n} ${n === 1 ? "investimento" : "investimentos"}`}</span>
+              </div>
+              {visao === "tipo" ? porTipo : porMeta}
+              <section className="iv-bl">{grafico}</section>
+              <section className="iv-bl">{sePrecisar}</section>
+            </>
+          )}
         </div>
       )}
 
       {!larga && detalhe && (
         <div className="mc-tela iv-tela" role="dialog" aria-label={aberto.inv.nome}>
-          <div className="mc-tela-in iv-col">{detalhe}</div>
+          <div className="mc-tela-in">{detalhe}</div>
         </div>
       )}
-
-      {form?.tipo === "novo" && (
-        <Modal onFechar={() => setForm(null)} largo>
-          <FormNovo doc={doc} mercado={mercado} onFechar={() => setForm(null)}
-            onSalvar={(inv, novaMeta) => { criarInv(inv, novaMeta); setForm(null); }} />
-        </Modal>
-      )}
-      {form?.tipo === "mov" && (() => {
-        const x = carteira.itens.find((i) => i.inv.id === form.invId);
-        if (!x) return null;
-        return (
-          <Modal onFechar={() => setForm(null)}>
-            <FormMov x={x} tipo={form.movTipo} mov={form.mov} mercado={mercado} onFechar={() => setForm(null)}
-              onSalvar={(mov) => { salvarMov(x.inv.id, mov); setForm(null); }}
-              onExcluir={(movId) => { excluirMov(x.inv.id, movId); setForm(null); }} />
-          </Modal>
-        );
-      })()}
-      {form?.tipo === "editar" && (() => {
-        const inv = doc.investimentos.find((i) => i.id === form.invId);
-        if (!inv) return null;
-        return (
-          <Modal onFechar={() => setForm(null)}>
-            <FormEditar inv={inv} doc={doc} mercado={mercado} onFechar={() => setForm(null)}
-              onSalvar={(novo, novaMeta) => {
-                if (novaMeta) editar((d) => ({ ...d, metas: [...d.metas, novaMeta] }));
-                mudarInv(inv.id, () => novo, `Você editou o investimento ${novo.nome}`);
-                setForm(null);
-                setToast("Investimento atualizado");
-              }}
-              onExcluir={() => { excluirInv(inv.id); setForm(null); }} />
-          </Modal>
-        );
-      })()}
-      {form?.tipo === "metas" && (
-        <Modal onFechar={() => setForm(null)}>
-          <FormMetas doc={doc} onFechar={() => setForm(null)} onSalvar={(m, l) => { salvarMetas(m, l); setForm(null); }} />
-        </Modal>
-      )}
+      {!larga && formEl}
 
       {nv.conflito && (
         <div className="mc-aviso mc-aviso-conf" role="alert">
@@ -476,18 +574,7 @@ export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = 
   );
 }
 
-function subtitulo(inv) {
-  if (inv.tipo === "cdi") return [inv.banco, `${fmtNum(inv.pct || 100)}% do CDI`].filter(Boolean).join(" · ");
-  if (inv.tipo === "selic") return `Selic${Number(inv.spread) ? ` + ${fmtNum(inv.spread)}%` : ""}${inv.venc ? ` · vence ${inv.venc.slice(0, 4)}` : ""}`;
-  const [tipo, venc] = String(inv.titulo || "").split("|");
-  // Renda+ e Educa+: o ano do nome é o 1º pagamento; o "vencimento" é o último
-  const ano = venc ? +venc.slice(0, 4) : 0;
-  const quando = !venc ? "" : tipo === "Renda+" ? `paga de ${ano - 19} a ${ano}` : tipo === "Educa+" ? `paga de ${ano - 4} a ${ano}` : `vence ${ano}`;
-  return [inv.taxa ? `IPCA + ${fmtNum(inv.taxa)}%` : "Tesouro Direto", quando].filter(Boolean).join(" · ");
-}
-const fmtNum = (n) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-
-/* ---------------- gráfico e "onde está o dinheiro" ---------------- */
+/* ---------------- gráfico ---------------- */
 
 // Escala do desenho (só aparência): quando os meses são parecidos, o eixo não começa do
 // zero, pra diferença entre eles aparecer; os números do eixo mostram de onde ele começa.
@@ -526,11 +613,11 @@ function Grafico({ pontos, oculto, larga }) {
         <div className="iv-per" role="group" aria-label="Período do gráfico" ref={perRef}>
           <span className="iv-per-pil" data-pilula style={pilulaPer} />
           {[["6", "6 meses"], ["12", "12 meses"], ["tudo", "Tudo"]].map(([k, t]) => (
-            <button key={k} className={per === k ? "on" : ""} data-on={per === k ? "1" : undefined} aria-pressed={per === k} onClick={() => { setPer(k); setFoco(null); }}>{t}</button>
+            <button key={k} type="button" className={per === k ? "on" : ""} data-on={per === k ? "1" : undefined} aria-pressed={per === k} onClick={() => { setPer(k); setFoco(null); }}>{t}</button>
           ))}
         </div>
       </div>
-      <div className="iv-graf" style={{ "--alt": `${larga ? 180 : 112}px`, "--vao": `${n <= 6 ? 8 : n <= 12 ? 5 : n <= 24 ? 3 : 1}px` }}>
+      <div className="iv-graf" style={{ "--alt": `${larga ? 104 : 120}px`, "--vao": `${n <= 6 ? 8 : n <= 12 ? 5 : n <= 24 ? 3 : 1}px` }}>
         {!oculto && <div className="iv-eixo" aria-hidden="true"><span>{eixo(teto)}</span><span>{eixo((piso + teto) / 2)}</span><span>{eixo(piso)}</span></div>}
         <div className="iv-barras" key={per} role="img" aria-label="Evolução da carteira mês a mês" onPointerLeave={() => setFoco(null)}>
           {vistos.map((q, i) => {
@@ -565,580 +652,107 @@ function Grafico({ pontos, oculto, larga }) {
   );
 }
 
-// barra empilhada arredondada com legenda: quanto da carteira está em cada tipo
-function OndeEsta({ grupos, total }) {
-  return (
-    <>
-      <div className="iv-sec"><h2>Onde está o dinheiro</h2><span>{total} {total === 1 ? "investimento" : "investimentos"}</span></div>
-      <div className="iv-onde" role="img" aria-label="Divisão da carteira por tipo">
-        {grupos.map((g, i) => <i key={g.tipo} className={"iv-c-" + g.tipo} style={{ flexGrow: Math.max(g.pct, 0.02), "--i": i }} />)}
-      </div>
-      <div className="iv-dleg">
-        {grupos.map((g) => (
-          <div key={g.tipo}><i className={"iv-c-" + g.tipo} /><span>{TIPOS[g.tipo].nome}</span><b>{Math.round(g.pct * 100)}%</b></div>
-        ))}
-      </div>
-    </>
-  );
-}
-
 /* ---------------- dentro de um investimento ---------------- */
 
-function Detalhe({ x, doc, mercado, metas, v, oculto, larga, onVoltar, onMov, onEditar }) {
+function Detalhe({ x, mercado, metas, v, oculto, larga, onVoltar, onMov, onEditar, onCotacao, onLigar }) {
   const { inv, r } = x;
-  const meta = metas.find((m) => m.meta.id === inv.metaId);
+  const rv = inv.tipo === "rv";
+  const [, umaRv, variasRv] = CLASSES_RV[inv.classe] || CLASSES_RV.acao;
+  const metaIdx = metas.findIndex((m) => m.meta.id === inv.metaId);
+  const meta = metas[metaIdx];
   const eventos = [...r.eventos].reverse();
   const ultimo = r.eventos.length ? r.eventos[0].mov.data : null;
-  const dias = r.diasMaisVelho;
   const preco = inv.tipo === "ipca" ? mercado.tesouro?.titulos?.[inv.titulo] : null;
-  const porDia = r.porDia;
-  // no Tesouro IPCA+ a quantidade pode ter sido estimada
+  const imposto = r.ir + r.iof;
+  const linhaMov = (mov) => {
+    if (rv) return mov.tipo === "aporte" ? "Comprei" : "Vendi";
+    return mov.tipo === "aporte" ? "Guardei" : mov.tipo === "resgate" ? "Resgatei" : "Ajustei com o banco";
+  };
+  const comoRende = [
+    inv.tipo === "cdi" && inv.liquidez && ["Quando dá pra sacar", inv.liquidez === "vencimento" ? (inv.venc ? `Só no vencimento, em ${brData(inv.venc)}` : "Só no vencimento") : "Quando quiser"],
+    !rv && ["Imposto se sacar hoje", imposto > 0.004 ? `−${v(r.ir)}${r.ganho > 0 && ultimo ? ` (${faixaIR(r.diasMaisVelho)})` : ""}` : "nada"],
+    r.iof > 0.004 && ["IOF (menos de 30 dias)", `−${v(r.iof)}`],
+    r.porDia > 0.004 && ["Rende por dia útil", `≈ ${v(r.porDia)}`],
+    rv && ["Cotação", inv.cotacao?.data ? `R$ ${fmt(inv.cotacao.preco)} por ${umaRv}, em ${brData(inv.cotacao.data)}` : "ainda não informada"],
+    rv && inv.corretora && ["Corretora", inv.corretora],
+    rv && ["Imposto", "o Oink não calcula em ações e FIIs"],
+  ].filter(Boolean);
+
   return (
     <div className="iv-det">
-      <button className="iv-voltar" onClick={onVoltar}><ChevronLeft size={18} /> {larga ? "Meus investimentos" : "Investimentos"}</button>
+      <div className="iv-det-topo">
+        <button type="button" className="iv-voltar" onClick={onVoltar}><ChevronLeft size={18} /> {larga ? "O que eu tenho" : "Investimentos"}</button>
+        <button type="button" className="o-red iv-r40" aria-label="Editar investimento" title="Editar investimento" onClick={onEditar}><Pencil size={18} /></button>
+        {larga && <button type="button" className="o-red iv-r40" aria-label="Fechar" onClick={onVoltar}><X size={19} /></button>}
+      </div>
       <div className="iv-det-cab">
-        <IcTipo tipo={inv.tipo} size={larga ? 46 : 52} />
-        <div style={{ minWidth: 0 }}>
-          <h1>{inv.nome}</h1>
-          <div className="iv-sub" style={{ whiteSpace: "normal" }}>{subtitulo(inv)}</div>
-        </div>
+        <TileInv inv={inv} size={larga ? 48 : 52} />
+        <div><h1>{inv.nome}</h1><small>{subtitulo(inv, r)}</small></div>
       </div>
-      <section className="o-heroi iv-hero iv-hero-det">
-        <div className="iv-hero-rot">Valor hoje</div>
-        <div className="iv-hero-num"><Grande valor={r.bruto} oculto={oculto} /></div>
-        <div className="iv-liq"><span>Sem IR {r.ganho > 0 && ultimo ? `(${faixaIR(dias)})` : ""}{r.iof > 0.004 ? " e IOF" : ""}</span><b>R$ {v(r.liquido)}</b></div>
-        {porDia > 0.004 && <div className="iv-vivo"><i />Rendendo ≈ R$ {v(porDia)} por dia útil</div>}
-        {preco && <div className="iv-vivo"><i />Preço do Tesouro em {brData(mercado.tesouro.data)}: R$ {fmt(preco.pu)} por título</div>}
+      <section className="iv-dh">
+        <span className="iv-dh-rot">Valor hoje</span>
+        <Grande valor={r.bruto} oculto={oculto} />
+        <span className="iv-dh-linha">{rv ? "Paguei" : "Guardei"} {v(r.custo)} · rendeu <b className={r.ganho < -0.004 ? "neg" : ""}>{oculto ? "••••" : fmtSinal(r.ganho)}{r.custo > 0 && !oculto ? ` (${pct1(r.ganho / r.custo)})` : ""}</b></span>
+        <div className="iv-dh-pils">
+          {!rv && <span>Sem IR{r.iof > 0.004 ? " e IOF" : ""} <b>{v(r.liquido)}</b></span>}
+          {preco && <span>Título a <b>{fmt(preco.pu)}</b> em {diaMes(mercado.tesouro.data)}</span>}
+          {rv && <span>{fmtQtd0(r.qtd)} {r.qtd === 1 ? umaRv : variasRv}{inv.cotacao?.data ? <> a <b>{fmt(inv.cotacao.preco)}</b></> : ""}</span>}
+        </div>
       </section>
-      <div className="iv-tres">
-        <div className="t2"><span>Guardei</span><b>{v(r.custo)}</b></div>
-        <div className={r.ganho < 0 ? "er" : "t1"}><span>Rendeu</span><b>{oculto ? "••••" : fmtSinal(r.ganho)}</b></div>
-        <div className="t3"><span>Imposto</span><b>{r.ir + r.iof > 0.004 ? "−" + v(r.ir + r.iof) : "0,00"}</b></div>
+      <div className="iv-acoes">
+        <button type="button" className="iv-bt iv-bt-p" onClick={() => onMov("aporte")}><Plus size={19} strokeWidth={2.6} /> {rv ? "Comprar mais" : "Guardar mais"}</button>
+        <button type="button" className="iv-bt iv-bt-e" onClick={() => onMov("resgate")}><Minus size={19} strokeWidth={2.4} /> {rv ? "Vender" : "Resgatar"}</button>
+        {rv && <button type="button" className="iv-bt iv-bt-s iv-bt-larga" onClick={onCotacao}><Atualizar size={18} /> Atualizar cotação</button>}
       </div>
-      {inv.tipo === "ipca" && (
-        <p className="iv-ajuda">
-          {fmtQtd(r.qtd)} {r.qtd === 1 ? "título" : "títulos"}{r.qtdEstimada ? " (quantidade estimada pelo preço do mês da compra — coloque a quantidade certa no registro pra ficar exato)" : ""}.
-          O preço do IPCA+ e do Renda+ muda todo dia; antes do vencimento pode ficar abaixo do que você pagou.
-        </p>
-      )}
-      {meta && (
-        <div className="iv-meta-box">
-          <div className="iv-sec" style={{ marginBottom: 8 }}><h2 style={{ fontSize: 15 }}><Target size={15} style={{ verticalAlign: -2 }} /> {meta.meta.nome}</h2><span>{Math.round(meta.pct * 100)}%</span></div>
-          <div className="iv-barra"><i className={meta.pct >= 1 ? "ouro" : ""} style={{ "--p": meta.pct }} /></div>
-          <div className="iv-sub" style={{ marginTop: 8, whiteSpace: "normal" }}>
-            {meta.pct >= 1 ? "Meta batida!" : oculto ? `Meta de R$ ••••` : `Faltam R$ ${fmt(meta.alvo - meta.valor)} para R$ ${fmt(meta.alvo)}`}
-          </div>
-        </div>
-      )}
-      <div className="iv-2bts">
-        <button className="iv-bt iv-bt-p" onClick={() => onMov("aporte")}><Plus size={19} strokeWidth={2.6} /> Guardar mais</button>
-        <button className="iv-bt iv-bt-s" onClick={() => onMov("resgate")}><Minus size={19} strokeWidth={2.4} /> Resgatar</button>
-      </div>
-      <div className={larga ? "iv-extrato" : "iv-card iv-extrato"}>
-        <div className="iv-sec" style={{ marginBottom: 2 }}><h2>Extrato</h2><span>toque pra corrigir</span></div>
+
+      <section className="iv-db">
+        <div className="iv-sec"><h2>Extrato</h2><span>{larga ? "clique" : "toque"} pra corrigir</span></div>
         {eventos.map(({ mov, irPago, diferenca }) => (
-          <button key={mov.id} className="iv-ext" onClick={() => onMov(mov.tipo, mov)}>
-            <span className={"iv-seta " + (mov.tipo === "aporte" ? "mais" : mov.tipo === "resgate" ? "menos" : "ajuste")}>
+          <button key={mov.id} type="button" className="iv-ext" onClick={() => onMov(mov.tipo, mov)}>
+            <span className={"iv-seta " + (mov.tipo === "aporte" ? "mais" : mov.tipo === "resgate" ? "menos" : "ajuste")} aria-hidden="true">
               {mov.tipo === "aporte" ? <Plus size={18} strokeWidth={2.4} /> : mov.tipo === "resgate" ? <Minus size={18} strokeWidth={2.4} /> : <Scale size={17} />}
             </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="iv-nome">{mov.tipo === "aporte" ? "Guardei" : mov.tipo === "resgate" ? "Resgatei" : "Ajustei com o banco"}</div>
-              <div className="iv-sub">
+            <span className="iv-ln-txt">
+              <b>{linhaMov(mov)}</b>
+              <small>
                 {dataLonga(mov.data)}
                 {mov === r.eventos[0]?.mov ? " · primeiro" : ""}
                 {irPago > 0.004 && !oculto ? ` · IR ≈ R$ ${fmt(irPago)}` : ""}
                 {mov.tipo === "ajuste" && diferenca != null && !oculto ? ` · ${fmtSinal(diferenca)}` : ""}
-                {Number(mov.qtd) > 0 ? ` · ${fmtQtd(mov.qtd)} títulos` : ""}
-              </div>
-            </div>
-            <div className="iv-val">{mov.tipo === "ajuste" ? v(mov.saldo) : (mov.tipo === "aporte" ? "+" : "−") + v(mov.valor)}</div>
+                {rv && Number(mov.qtd) > 0 ? ` · ${fmtQtd0(mov.qtd)} a ${fmt(Number(mov.preco) > 0 ? mov.preco : mov.valor / mov.qtd)}` : ""}
+                {!rv && Number(mov.qtd) > 0 ? ` · ${fmtQtd(mov.qtd)} títulos` : ""}
+              </small>
+            </span>
+            <em>{mov.tipo === "ajuste" ? v(mov.saldo) : (mov.tipo === "aporte" ? "+" : "−") + v(mov.valor)}</em>
           </button>
         ))}
-      </div>
-      <div className="iv-acoes-fim">
-        {inv.tipo !== "ipca" && <button onClick={() => onMov("ajuste")}><Scale size={15} /> Ajustar com o banco</button>}
-        <button onClick={onEditar}><Pencil size={15} /> Editar</button>
-      </div>
-    </div>
-  );
-}
+      </section>
 
-/* ---------------- janelas ---------------- */
+      <section className="iv-db">
+        <div className="iv-sec"><h2>{rv ? "Sobre" : "Como rende"}</h2></div>
+        <dl className="iv-dl">{comoRende.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl>
+      </section>
 
-function Modal({ children, onFechar, largo }) {
-  useVoltar(true, onFechar);
-  useEffect(() => {
-    const esc = (e) => e.key === "Escape" && onFechar();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onFechar]);
-  return (
-    <div className="mc-modal-fundo iv-fundo" onClick={onFechar}>
-      <div className={"mc-modal iv-modal" + (largo ? " largo" : "")} onClick={(e) => e.stopPropagation()} role="dialog">
-        {children}
-      </div>
-    </div>
-  );
-}
+      <section className="iv-db iv-db-meta">
+        <div className="iv-sec"><h2>Conta para a meta</h2><button type="button" className="iv-link" onClick={onLigar}>{meta ? "trocar" : "escolher"}</button></div>
+        {meta ? <MetaLinha m={meta} i={metaIdx} v={v} oculto={oculto} /> : <p className="iv-nota">Este investimento ainda não conta para nenhuma meta.</p>}
+      </section>
 
-function Topo({ titulo, sub, onFechar }) {
-  return (
-    <div className="mc-form-topo">
-      <div>
-        {sub && <div className="mc-form-tipo mc-fraco">{sub}</div>}
-        <div className="mc-form-tit">{titulo}</div>
-      </div>
-      <button className="o-red iv-fechar" aria-label="Fechar" onClick={onFechar}><X size={19} /></button>
-    </div>
-  );
-}
-
-function Campo({ rot, id, children }) {
-  return <div className="mc-campo"><label className="mc-rot" htmlFor={id}>{rot}</label>{children}</div>;
-}
-
-// escolher (ou criar) a meta de um investimento
-function EscolherMeta({ doc, f, set }) {
-  return (
-    <>
-      <Campo rot="Meta (opcional)" id="iv-meta">
-        <select id="iv-meta" className="mc-inp iv-sel" value={f.metaId} onChange={(e) => set("metaId", e.target.value)}>
-          <option value="">Sem meta</option>
-          {doc.metas.map((m) => <option key={m.id} value={m.id}>{m.nome} · R$ {fmt(m.alvo)}</option>)}
-          <option value="nova">+ Nova meta…</option>
-        </select>
-      </Campo>
-      {f.metaId === "nova" && (
-        <div className="mc-2col">
-          <Campo rot="Nome da meta" id="iv-mnome"><input id="iv-mnome" className="mc-inp" value={f.metaNome} placeholder="Reserva de emergência" onChange={(e) => set("metaNome", e.target.value)} /></Campo>
-          <Campo rot="Quanto quer juntar" id="iv-malvo"><input id="iv-malvo" className="mc-inp" inputMode="decimal" value={f.metaAlvo} placeholder="5.000,00" onChange={(e) => set("metaAlvo", e.target.value)} /></Campo>
-        </div>
-      )}
-    </>
-  );
-}
-
-function resolverMeta(f) {
-  if (f.metaId !== "nova") return { metaId: f.metaId || null, novaMeta: null, erro: "" };
-  const alvo = lerNumero(f.metaAlvo);
-  if (!f.metaNome.trim()) return { erro: "Dê um nome pra meta." };
-  if (!(alvo > 0)) return { erro: "Coloque quanto quer juntar na meta." };
-  const novaMeta = { id: uid(), nome: f.metaNome.trim(), alvo };
-  return { metaId: novaMeta.id, novaMeta, erro: "" };
-}
-
-function titulosTesouro(mercado, tipos) {
-  const tt = mercado.tesouro?.titulos || {};
-  return Object.entries(tt)
-    .filter(([, x]) => tipos.includes(x.tipo))
-    .sort((a, b) => (a[1].tipo === b[1].tipo ? (a[1].venc < b[1].venc ? -1 : 1) : a[1].tipo < b[1].tipo ? -1 : 1));
-}
-
-/* ---------------- novo investimento ---------------- */
-
-function FormNovo({ doc, mercado, onFechar, onSalvar }) {
-  const hoje = hojeISO();
-  const [f, setF] = useState({
-    tipo: "cdi", jaTenho: false, modo: "datas", nome: "", banco: "", pct: "100", spread: "0", titulo: "", tituloSelic: "",
-    valor: "", data: hoje, qtd: "", linhas: [{ id: uid(), sinal: "+", data: hoje, valor: "" }], saldo: "", total: "", desde: "",
-    metaId: "", metaNome: "", metaAlvo: "",
-  });
-  const [erro, setErro] = useState("");
-  const set = (k, val) => setF((o) => ({ ...o, [k]: val }));
-  const setLinha = (id, k, val) => setF((o) => ({ ...o, linhas: o.linhas.map((l) => (l.id === id ? { ...l, [k]: val } : l)) }));
-
-  const ipcaTits = titulosTesouro(mercado, ["IPCA+", "Renda+", "Educa+", "IPCA+ Juros Semestrais"]);
-  const selicTits = titulosTesouro(mercado, ["Selic"]);
-  const tituloIpca = mercado.tesouro?.titulos?.[f.titulo];
-  const porTaxa = f.tipo !== "ipca";
-
-  // monta as entradas do jeito escolhido
-  const montarMovs = () => {
-    const agora = Date.now();
-    if (f.tipo === "ipca") {
-      const valor = lerNumero(f.valor);
-      const qtd = lerNumero(f.qtd);
-      if (!f.titulo) return { erro: "Escolha qual título do Tesouro." };
-      if (!(valor > 0)) return { erro: "Coloque quanto você pagou." };
-      // quantidade é opcional, mas se digitou algo que não é número, avisa (antes era ignorada calada)
-      if (String(f.qtd ?? "").trim() && !(qtd > 0)) return { erro: "Não entendi a quantidade de títulos. Digite só números, como 1,25." };
-      return { movs: [{ id: uid(), tipo: "aporte", data: f.data, valor, ...(qtd > 0 ? { qtd } : {}), criado: agora }] };
-    }
-    if (!f.jaTenho) {
-      const valor = lerNumero(f.valor);
-      if (!(valor > 0)) return { erro: "Coloque quanto você guardou." };
-      return { movs: [{ id: uid(), tipo: "aporte", data: f.data, valor, criado: agora }] };
-    }
-    if (f.modo === "datas") {
-      const movs = [];
-      for (const [k, l] of f.linhas.entries()) {
-        const valor = lerNumero(l.valor);
-        if (!(valor > 0)) return { erro: `Coloque o valor da linha ${k + 1}.` };
-        movs.push({ id: uid(), tipo: l.sinal === "+" ? "aporte" : "resgate", data: l.data, valor, criado: agora + k });
-      }
-      if (!movs.some((m) => m.tipo === "aporte")) return { erro: "Precisa ter pelo menos uma vez que você guardou." };
-      return { movs };
-    }
-    const saldo = lerNumero(f.saldo), total = lerNumero(f.total);
-    if (!(saldo > 0)) return { erro: "Coloque o saldo que o banco mostra hoje." };
-    if (!(total > 0)) return { erro: "Coloque quanto você colocou no total." };
-    if (!f.desde) return { erro: "Escolha desde quando o dinheiro está aplicado (pode ser aproximado)." };
-    if (f.desde > hoje) return { erro: "A data de início não pode ser no futuro." };
-    return {
-      movs: [
-        { id: uid(), tipo: "aporte", data: f.desde, valor: total, criado: agora },
-        { id: uid(), tipo: "ajuste", data: hoje, saldo, criado: agora + 1 },
-      ],
-    };
-  };
-
-  const montarInv = (movs) => {
-    const base = { id: uid(), tipo: f.tipo, criado: Date.now(), movs };
-    if (f.tipo === "cdi") return { ...base, nome: f.nome.trim() || `${f.banco.trim() || "Caixinha"}`, banco: f.banco.trim(), pct: lerNumero(f.pct) || 100 };
-    if (f.tipo === "selic") {
-      const t = mercado.tesouro?.titulos?.[f.tituloSelic];
-      return { ...base, nome: f.nome.trim() || (t ? t.nome : "Tesouro Selic"), banco: "Tesouro Direto", spread: lerNumero(f.spread) || 0, ...(t ? { venc: t.venc } : {}) };
-    }
-    return { ...base, nome: f.nome.trim() || tituloIpca?.nome || "Tesouro IPCA+", banco: "Tesouro Direto", titulo: f.titulo, ...(tituloIpca?.taxa ? { taxa: tituloIpca.taxa } : {}) };
-  };
-
-  // prévia: quanto isso vale hoje, pelas contas do app
-  const previa = useMemo(() => {
-    const m = montarMovs();
-    if (m.erro) return null;
-    const r = simular(montarInv(m.movs), mercado);
-    return r.semTaxa ? null : r;
-  }, [f, mercado]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const salvar = () => {
-    const m = montarMovs();
-    if (m.erro) return setErro(m.erro);
-    const mt = resolverMeta(f);
-    if (mt.erro) return setErro(mt.erro);
-    setErro("");
-    onSalvar({ ...montarInv(m.movs), metaId: mt.metaId }, mt.novaMeta);
-  };
-
-  return (
-    <div className="mc-form">
-      <Topo titulo="Novo investimento" onFechar={onFechar} />
-      <div className="mc-campo">
-        <span className="mc-rot">Tipo</span>
-        <div className="iv-tipos">
-          {["cdi", "selic", "ipca"].map((t) => (
-            <button key={t} className={"iv-tipo" + (f.tipo === t ? " on" : "")} aria-pressed={f.tipo === t} onClick={() => set("tipo", t)}>
-              <IcTipo tipo={t} size={34} />{TIPOS[t].curto}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {porTaxa && (
-        <label className={"mc-chave iv-chave" + (f.jaTenho ? " on" : "")}>
-          <span>Já tenho esse investimento<small>Ligue se o dinheiro já está aplicado há um tempo</small></span>
-          <input type="checkbox" checked={f.jaTenho} onChange={(e) => set("jaTenho", e.target.checked)} />
-          <span className="mc-chave-trilho"><span /></span>
-        </label>
-      )}
-
-      {f.tipo === "cdi" && (
-        <>
-          <Campo rot="Nome" id="iv-nome"><input id="iv-nome" className="mc-inp" value={f.nome} placeholder="Reserva de emergência" onChange={(e) => set("nome", e.target.value)} /></Campo>
-          <div className="mc-2col">
-            <Campo rot="Banco" id="iv-banco"><input id="iv-banco" className="mc-inp" value={f.banco} placeholder="Nubank" onChange={(e) => set("banco", e.target.value)} /></Campo>
-            <Campo rot="Rende (% do CDI)" id="iv-pct"><input id="iv-pct" className="mc-inp" inputMode="decimal" value={f.pct} onChange={(e) => set("pct", e.target.value)} /></Campo>
-          </div>
-          <p className="iv-ajuda">Olhe no app do banco quanto ele rende: "100% do CDI", "110% do CDI"… A caixinha e o RDB do Nubank rendem 100%.</p>
-        </>
-      )}
-      {f.tipo === "selic" && (
-        <>
-          <Campo rot="Qual título" id="iv-tsel">
-            <select id="iv-tsel" className="mc-inp iv-sel" value={f.tituloSelic} onChange={(e) => set("tituloSelic", e.target.value)}>
-              <option value="">Tesouro Selic (qualquer vencimento)</option>
-              {selicTits.map(([k, x]) => <option key={k} value={k}>{x.nome}</option>)}
-            </select>
-          </Campo>
-          <div className="mc-2col">
-            <Campo rot="Nome (opcional)" id="iv-nome"><input id="iv-nome" className="mc-inp" value={f.nome} placeholder="Viagem" onChange={(e) => set("nome", e.target.value)} /></Campo>
-            <Campo rot="Selic + (% ao ano)" id="iv-spread"><input id="iv-spread" className="mc-inp" inputMode="decimal" value={f.spread} onChange={(e) => set("spread", e.target.value)} /></Campo>
-          </div>
-          <p className="iv-ajuda">A taxa extra aparece na compra (ex.: "Selic + 0,05%"). Se não souber, deixe 0.</p>
-        </>
-      )}
-      {f.tipo === "ipca" && (
-        <>
-          <Campo rot="Qual título" id="iv-tipca">
-            <select id="iv-tipca" className="mc-inp iv-sel" value={f.titulo} onChange={(e) => set("titulo", e.target.value)}>
-              <option value="">{ipcaTits.length ? "Escolha…" : "Carregando a lista do Tesouro…"}</option>
-              {ipcaTits.map(([k, x]) => <option key={k} value={k}>{x.nome} · hoje IPCA + {fmtNum(x.taxa)}%</option>)}
-            </select>
-          </Campo>
-          <Campo rot="Nome (opcional)" id="iv-nome"><input id="iv-nome" className="mc-inp" value={f.nome} placeholder={tituloIpca?.nome || "Aposentadoria"} onChange={(e) => set("nome", e.target.value)} /></Campo>
-          <div className="mc-2col">
-            <Campo rot="Quanto paguei" id="iv-valor"><input id="iv-valor" className="mc-inp mc-inp-valor" inputMode="decimal" value={f.valor} placeholder="0,00" onChange={(e) => set("valor", e.target.value)} /></Campo>
-            <div className="mc-campo"><span className="mc-rot">Data da compra</span><CampoData value={f.data} onChange={(d) => set("data", d)} /></div>
-          </div>
-          <Campo rot="Quantidade de títulos (se souber)" id="iv-qtd"><input id="iv-qtd" className="mc-inp" inputMode="decimal" value={f.qtd} placeholder="ex.: 0,35" onChange={(e) => set("qtd", e.target.value)} /></Campo>
-          <p className="iv-ajuda">A quantidade aparece no app da corretora e deixa o valor exato. Sem ela, o Oink estima pelo preço do mês da compra.</p>
-        </>
-      )}
-
-      {porTaxa && !f.jaTenho && (
-        <div className="mc-2col">
-          <Campo rot="Quanto guardei" id="iv-valor"><input id="iv-valor" className="mc-inp mc-inp-valor" inputMode="decimal" value={f.valor} placeholder="0,00" onChange={(e) => set("valor", e.target.value)} /></Campo>
-          <div className="mc-campo"><span className="mc-rot">Data</span><CampoData value={f.data} onChange={(d) => set("data", d)} /></div>
-        </div>
-      )}
-
-      {porTaxa && f.jaTenho && (
-        <>
-          <div className="mc-campo">
-            <span className="mc-rot">Como você quer cadastrar?</span>
-            <div className="iv-modo">
-              <button className={f.modo === "datas" ? "on" : ""} aria-pressed={f.modo === "datas"} onClick={() => set("modo", "datas")}>Com as datas<small>Exato. Pego no extrato do banco</small></button>
-              <button className={f.modo === "saldo" ? "on" : ""} aria-pressed={f.modo === "saldo"} onClick={() => set("modo", "saldo")}>Só o saldo de hoje<small>Rápido. O imposto fica aproximado</small></button>
-            </div>
-          </div>
-          {f.modo === "datas" ? (
-            <div className="mc-campo">
-              <span className="mc-rot">Cada vez que guardou (+) ou tirou (−)</span>
-              {f.linhas.map((l, k) => (
-                <div key={l.id} className="iv-linha-mov">
-                  <button className={"iv-sinal " + (l.sinal === "+" ? "mais" : "menos")} aria-label={l.sinal === "+" ? "Guardei (toque pra trocar)" : "Tirei (toque pra trocar)"}
-                    onClick={() => setLinha(l.id, "sinal", l.sinal === "+" ? "−" : "+")}>{l.sinal}</button>
-                  <CampoData value={l.data} onChange={(d) => setLinha(l.id, "data", d)} rotulo={`Data da linha ${k + 1}`} />
-                  <input className="mc-inp" inputMode="decimal" aria-label={`Valor da linha ${k + 1}`} value={l.valor} placeholder="0,00" onChange={(e) => setLinha(l.id, "valor", e.target.value)} />
-                  <button className="iv-tirar" aria-label="Tirar esta linha" disabled={f.linhas.length === 1}
-                    onClick={() => set("linhas", f.linhas.filter((x) => x.id !== l.id))}><X size={16} /></button>
-                </div>
-              ))}
-              <button className="iv-bt iv-bt-s iv-bt-peq" onClick={() => set("linhas", [...f.linhas, { id: uid(), sinal: "+", data: hoje, valor: "" }])}><Plus size={17} /> Outra data</button>
-            </div>
-          ) : (
-            <>
-              <div className="mc-2col">
-                <Campo rot="Saldo hoje no banco" id="iv-saldo"><input id="iv-saldo" className="mc-inp mc-inp-valor" inputMode="decimal" value={f.saldo} placeholder="0,00" onChange={(e) => set("saldo", e.target.value)} /></Campo>
-                <Campo rot="Quanto coloquei" id="iv-total"><input id="iv-total" className="mc-inp mc-inp-valor" inputMode="decimal" value={f.total} placeholder="0,00" onChange={(e) => set("total", e.target.value)} /></Campo>
-              </div>
-              <div className="mc-campo"><span className="mc-rot">Desde quando, mais ou menos</span><CampoData value={f.desde} onChange={(d) => set("desde", d)} rotulo="Desde quando" /></div>
-              <p className="iv-ajuda">O Oink começa do saldo que você informou e calcula daqui pra frente. A data ajuda a estimar o imposto (22,5% até 6 meses, 20% até 1 ano…).</p>
-            </>
-          )}
-        </>
-      )}
-
-      {previa && (f.jaTenho || f.tipo === "ipca" || f.data < hoje) && (
-        <div className="iv-calc">
-          <span>O Oink calculou<small>{f.tipo === "ipca" ? "pelo preço oficial de hoje" : "confira com o banco"}</small></span>
-          <b>R$ {fmt(previa.bruto)}</b>
-        </div>
-      )}
-
-      <EscolherMeta doc={doc} f={f} set={set} />
-      {erro && <div className="mc-erro">{erro}</div>}
-      <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Guardar investimento</button>
-    </div>
-  );
-}
-
-/* ---------------- guardar mais / resgatar / ajustar / corrigir ---------------- */
-
-function FormMov({ x, tipo, mov, mercado, onFechar, onSalvar, onExcluir }) {
-  const { inv, r } = x;
-  const hoje = hojeISO();
-  const [f, setF] = useState(() => ({
-    valor: mov ? fmt(tipo === "ajuste" ? mov.saldo : mov.valor) : "",
-    data: mov ? mov.data : hoje,
-    qtd: mov?.qtd ? fmtQtd(mov.qtd) : "",
-  }));
-  const [erro, setErro] = useState("");
-  const [armado, setArmado] = useState(false);
-  const set = (k, val) => setF((o) => ({ ...o, [k]: val }));
-  const titulo = { aporte: mov ? "Corrigir: guardei" : "Guardar mais", resgate: mov ? "Corrigir: resgatei" : "Resgatar", ajuste: mov ? "Corrigir ajuste" : "Ajustar com o banco" }[tipo];
-
-  const salvar = () => {
-    const valor = lerNumero(f.valor);
-    const qtd = lerNumero(f.qtd);
-    if (!(valor > 0)) return setErro("Coloque um valor maior que zero.");
-    // quantidade é opcional, mas se digitou algo que não é número, avisa (antes apagava a quantidade calada)
-    if (String(f.qtd ?? "").trim() && !(qtd > 0)) return setErro("Não entendi a quantidade de títulos. Digite só números, como 1,25.");
-    if (f.data > hoje) return setErro("A data não pode ser no futuro.");
-    if (tipo === "resgate" && !mov) {
-      const naData = simular(inv, mercado, f.data).bruto;
-      if (valor > naData + 0.05) return setErro(`Nessa data o investimento valia R$ ${fmt(naData)}. Confira o valor.`);
-    }
-    const base = mov ? { ...mov } : { id: uid(), tipo, criado: Date.now() };
-    const novo = tipo === "ajuste" ? { ...base, data: f.data, saldo: valor } : { ...base, data: f.data, valor };
-    if (inv.tipo === "ipca") { if (qtd > 0) novo.qtd = qtd; else delete novo.qtd; }
-    onSalvar(novo);
-  };
-
-  return (
-    <div className="mc-form">
-      <Topo titulo={titulo} sub={inv.nome} onFechar={onFechar} />
-      {tipo === "ajuste" && (
-        <p className="iv-ajuda">Abra o app do banco e coloque o saldo que aparece lá. O Oink passa a calcular a partir desse valor (o que você guardou não muda).
-          Hoje o Oink calcula R$ {fmt(r.bruto)}.</p>
-      )}
-      <div className="mc-2col">
-        <Campo rot={tipo === "ajuste" ? "Saldo no banco" : tipo === "resgate" ? "Quanto tirei" : "Quanto guardei"} id="iv-mvalor">
-          <input id="iv-mvalor" className="mc-inp mc-inp-valor" inputMode="decimal" autoFocus value={f.valor} placeholder="0,00" onChange={(e) => set("valor", e.target.value)} />
-        </Campo>
-        <div className="mc-campo"><span className="mc-rot">Data</span><CampoData value={f.data} onChange={(d) => set("data", d)} /></div>
-      </div>
-      {inv.tipo === "ipca" && tipo !== "ajuste" && (
-        <Campo rot="Quantidade de títulos (se souber)" id="iv-mqtd"><input id="iv-mqtd" className="mc-inp" inputMode="decimal" value={f.qtd} placeholder="ex.: 0,12" onChange={(e) => set("qtd", e.target.value)} /></Campo>
-      )}
-      {tipo === "resgate" && !mov && (
-        <p className="iv-ajuda">Hoje vale R$ {fmt(r.bruto)} (R$ {fmt(r.liquido)} já sem imposto). O resgate sai do dinheiro mais antigo primeiro, igual ao banco.</p>
-      )}
-      {erro && <div className="mc-erro">{erro}</div>}
-      <div className="iv-form-bts">
-        {mov && (
-          <button className={"iv-bt " + (armado ? "iv-bt-verm" : "iv-bt-apagar")} onClick={() => (armado ? onExcluir(mov.id) : setArmado(true))}>
-            <Trash2 size={17} /> {armado ? "Toque de novo pra apagar" : "Apagar"}
-          </button>
-        )}
-        <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> {mov ? "Salvar" : tipo === "resgate" ? "Registrar resgate" : tipo === "ajuste" ? "Ajustar" : "Guardar"}</button>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- editar investimento ---------------- */
-
-function FormEditar({ inv, doc, mercado, onFechar, onSalvar, onExcluir }) {
-  const [f, setF] = useState({
-    nome: inv.nome || "", banco: inv.banco || "", pct: fmtNum(inv.pct ?? 100), spread: fmtNum(inv.spread ?? 0),
-    titulo: inv.titulo || "", metaId: inv.metaId || "", metaNome: "", metaAlvo: "",
-  });
-  const [erro, setErro] = useState("");
-  const [armado, setArmado] = useState(0);
-  const set = (k, val) => setF((o) => ({ ...o, [k]: val }));
-  const ipcaTits = titulosTesouro(mercado, ["IPCA+", "Renda+", "Educa+", "IPCA+ Juros Semestrais"]);
-
-  const salvar = () => {
-    if (!f.nome.trim()) return setErro("Dê um nome pro investimento.");
-    const mt = resolverMeta(f);
-    if (mt.erro) return setErro(mt.erro);
-    const novo = { ...inv, nome: f.nome.trim(), metaId: mt.metaId };
-    if (inv.tipo === "cdi") { novo.banco = f.banco.trim(); novo.pct = lerNumero(f.pct) || 100; }
-    if (inv.tipo === "selic") novo.spread = lerNumero(f.spread) || 0;
-    if (inv.tipo === "ipca" && f.titulo) {
-      novo.titulo = f.titulo;
-      const t = mercado.tesouro?.titulos?.[f.titulo];
-      if (t?.taxa && f.titulo !== inv.titulo) novo.taxa = t.taxa;
-    }
-    onSalvar(novo, mt.novaMeta);
-  };
-  const excluir = () => {
-    if (armado < 1) { setArmado(1); return; }
-    onExcluir();
-  };
-
-  return (
-    <div className="mc-form">
-      <Topo titulo="Editar investimento" sub={TIPOS[inv.tipo].nome} onFechar={onFechar} />
-      <Campo rot="Nome" id="iv-enome"><input id="iv-enome" className="mc-inp" value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Campo>
-      {inv.tipo === "cdi" && (
-        <div className="mc-2col">
-          <Campo rot="Banco" id="iv-ebanco"><input id="iv-ebanco" className="mc-inp" value={f.banco} onChange={(e) => set("banco", e.target.value)} /></Campo>
-          <Campo rot="Rende (% do CDI)" id="iv-epct"><input id="iv-epct" className="mc-inp" inputMode="decimal" value={f.pct} onChange={(e) => set("pct", e.target.value)} /></Campo>
-        </div>
-      )}
-      {inv.tipo === "selic" && (
-        <Campo rot="Selic + (% ao ano)" id="iv-espread"><input id="iv-espread" className="mc-inp" inputMode="decimal" value={f.spread} onChange={(e) => set("spread", e.target.value)} /></Campo>
-      )}
       {inv.tipo === "ipca" && (
-        <Campo rot="Qual título" id="iv-etit">
-          <select id="iv-etit" className="mc-inp iv-sel" value={f.titulo} onChange={(e) => set("titulo", e.target.value)}>
-            {!ipcaTits.some(([k]) => k === f.titulo) && <option value={f.titulo}>{f.titulo.replace("|", " ")}</option>}
-            {ipcaTits.map(([k, x]) => <option key={k} value={k}>{x.nome}</option>)}
-          </select>
-        </Campo>
+        <p className="iv-info">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            {r.qtdEstimada ? `São uns ${fmtQtd(r.qtd)} ${r.qtd === 1 ? "título" : "títulos"}, estimados pelo preço do mês de cada compra. Ponha a quantidade certa no registro pra ficar exato. `
+              : `São ${fmtQtd(r.qtd)} ${r.qtd === 1 ? "título" : "títulos"}. `}
+            O preço do IPCA+ e do Renda+ muda todo dia e, antes do vencimento, pode ficar abaixo do que você pagou.
+          </span>
+        </p>
       )}
-      <EscolherMeta doc={doc} f={f} set={set} />
-      {erro && <div className="mc-erro">{erro}</div>}
-      <div className="iv-form-bts">
-        <button className={"iv-bt " + (armado ? "iv-bt-verm" : "iv-bt-apagar")} onClick={excluir}><Trash2 size={17} /> {armado ? "Toque de novo pra apagar" : "Apagar"}</button>
-        <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Salvar</button>
+
+      <div className="iv-chips-fim">
+        {!rv && inv.tipo !== "ipca" && <button type="button" onClick={() => onMov("ajuste")}><Scale size={15} /> Ajustar com o banco</button>}
+        <button type="button" onClick={onEditar}><Pencil size={15} /> Editar investimento</button>
       </div>
-      {armado > 0 && <p className="iv-ajuda" style={{ textAlign: "center" }}>Apaga o investimento e o extrato dele. Uma cópia fica no registro de atividades.</p>}
-    </div>
-  );
-}
-
-/* ---------------- metas ---------------- */
-
-function FormMetas({ doc, onFechar, onSalvar }) {
-  const ativos = doc.investimentos.filter((i) => !i.arquivado);
-  const [metas, setMetas] = useState(() => doc.metas.map((m) => ({ ...m, alvoTxt: fmt(m.alvo) })));
-  const [lig, setLig] = useState(() => Object.fromEntries(ativos.map((i) => [i.id, i.metaId || ""])));
-  const [editando, setEditando] = useState(null); // id da meta aberta
-  const [erro, setErro] = useState("");
-
-  const nova = () => {
-    const m = { id: uid(), nome: "", alvoTxt: "" };
-    setMetas((ms) => [...ms, m]);
-    setEditando(m.id);
-  };
-  const setMeta = (id, k, val) => setMetas((ms) => ms.map((m) => (m.id === id ? { ...m, [k]: val } : m)));
-  const tirar = (id) => {
-    setMetas((ms) => ms.filter((m) => m.id !== id));
-    setLig((l) => Object.fromEntries(Object.entries(l).map(([k, x]) => [k, x === id ? "" : x])));
-    setEditando(null);
-  };
-  const salvar = () => {
-    const prontas = [];
-    for (const m of metas) {
-      const alvo = lerNumero(m.alvoTxt);
-      if (!m.nome.trim()) return setErro("Toda meta precisa de um nome.");
-      if (!(alvo > 0)) return setErro(`Coloque quanto quer juntar em "${m.nome}".`);
-      const { alvoTxt, ...resto } = m;
-      prontas.push({ ...resto, nome: m.nome.trim(), alvo });
-    }
-    onSalvar(prontas, lig);
-  };
-
-  return (
-    <div className="mc-form">
-      <Topo titulo="Metas" onFechar={onFechar} />
-      {metas.length === 0 && <p className="iv-ajuda">Nenhuma meta ainda. Crie uma e escolha quais investimentos contam pra ela.</p>}
-      {metas.map((m) => (
-        <div key={m.id} className="iv-caixa">
-          {editando === m.id || !m.nome ? (
-            <>
-              <div className="mc-2col">
-                <Campo rot="Nome" id={"mn" + m.id}><input id={"mn" + m.id} className="mc-inp" value={m.nome} placeholder="Reserva de emergência" onChange={(e) => setMeta(m.id, "nome", e.target.value)} /></Campo>
-                <Campo rot="Quanto quer juntar" id={"ma" + m.id}><input id={"ma" + m.id} className="mc-inp" inputMode="decimal" value={m.alvoTxt} placeholder="5.000,00" onChange={(e) => setMeta(m.id, "alvoTxt", e.target.value)} /></Campo>
-              </div>
-              <span className="mc-rot">Investimentos que contam pra esta meta</span>
-              <div>
-                {ativos.map((i) => (
-                  <button key={i.id} className={"iv-marcar" + (lig[i.id] === m.id ? " on" : "")} aria-pressed={lig[i.id] === m.id}
-                    onClick={() => setLig((l) => ({ ...l, [i.id]: l[i.id] === m.id ? "" : m.id }))}>
-                    <IcTipo tipo={i.tipo} size={34} /> {i.nome}
-                    <span className="iv-marca">{lig[i.id] === m.id && <Check size={15} strokeWidth={3} />}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="iv-form-bts">
-                <button className="iv-bt iv-bt-peq iv-bt-perigo" onClick={() => tirar(m.id)}><Trash2 size={15} /> Tirar meta</button>
-                <button className="iv-bt iv-bt-peq iv-bt-s" onClick={() => setEditando(null)}>Pronto</button>
-              </div>
-            </>
-          ) : (
-            <button className="iv-marcar iv-marcar-so" onClick={() => setEditando(m.id)}>
-              <Target size={18} /> <span style={{ flex: 1 }}>{m.nome}<span className="iv-sub" style={{ display: "block" }}>R$ {m.alvoTxt} · {ativos.filter((i) => lig[i.id] === m.id).length} investimento(s)</span></span>
-              <Pencil size={16} />
-            </button>
-          )}
-        </div>
-      ))}
-      <button className="iv-bt iv-bt-s iv-bt-peq" onClick={nova}><Plus size={17} /> Nova meta</button>
-      {erro && <div className="mc-erro">{erro}</div>}
-      <button className="iv-bt iv-bt-p" onClick={salvar}><Check size={19} strokeWidth={2.6} /> Salvar metas</button>
     </div>
   );
 }
