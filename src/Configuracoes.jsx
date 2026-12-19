@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2, Sparkles } from "lucide-react";
-import { nuvem, registrar } from "./pessoal/nuvem.js";
+import { nuvem, registrar, ultimaFoto } from "./pessoal/nuvem.js";
 import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
 import { supabase } from "./supa.js";
 import { casaValida } from "./sinc.js";
@@ -22,6 +22,11 @@ const agoraTxt = () => {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
 };
 const hojeTxt = () => agoraTxt().slice(0, 10);
+const diaLocal = (iso) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+};
+const dataCurta = (d) => (d === hojeTxt() ? "hoje" : d.split("-").reverse().join("/"));
 const DESFAZER_KEY = "oink-desfazer";
 const DESFAZER_EVENTO = "oink-desfazer-mudou"; // o aviso relê a anotação sem recarregar a página
 
@@ -284,13 +289,26 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, ch
     return () => window.removeEventListener("keydown", esc);
   }, [onFechar]);
 
-  const ultimoBackup = (() => {
+  // "Último backup" (2026-12-18): pergunta ao cofre quando chegou a última foto do dia
+  // (vale pra todos os aparelhos). Enquanto pergunta, ou se não der, usa a marca deste aparelho.
+  const [backupNoCofre, setBackupNoCofre] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const chaves = [chavePessoal, chaveCasa].filter(Boolean);
+    Promise.all(chaves.map(ultimaFoto)).then((rs) => {
+      if (!vivo || rs.some((r) => r.failed)) return;
+      const d = rs.filter((r) => r.quando).map((r) => diaLocal(r.quando)).sort().pop();
+      setBackupNoCofre(d ? dataCurta(d) : "ainda não feito");
+    });
+    return () => { vivo = false; };
+  }, [chavePessoal, chaveCasa]);
+  const ultimoBackup = backupNoCofre || (() => {
     try {
       const a = localStorage.getItem(`fc-backup:${chavePessoal}`);
       const b = chaveCasa ? localStorage.getItem(`fc-last-backup-date:${chaveCasa}`) : null;
       const d = [a, b].filter(Boolean).sort().pop();
       if (!d) return "ainda não feito neste aparelho";
-      return d === hojeTxt() ? "hoje" : d.split("-").reverse().join("/");
+      return `${dataCurta(d)} (neste aparelho)`;
     } catch (e) {
       return "—";
     }

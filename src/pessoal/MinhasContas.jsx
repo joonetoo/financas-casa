@@ -11,6 +11,7 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
+  podeVoltar,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
@@ -357,6 +358,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   // "Voltar como estava" (registro de atividades)
   const voltarComoEstava = (ev) => {
+    if (!podeVoltar(ev)) return; // nada guardado pra trocar: não finge que voltou
     const [alvo] = String(ev.acao).split(":");
     const antes = Array.isArray(ev.antes) ? ev.antes : [];
     const depois = Array.isArray(ev.depois) ? ev.depois : [];
@@ -1864,7 +1866,7 @@ function TelaAtividades({ chave, catPorId, oculto, onVoltar, onFechar }) {
                       })}
                     </div>
                   )}
-                  {acao !== "foto" && (
+                  {podeVoltar(e) && (
                     feitos[chaveEv]
                       ? <div className="mc-fraco mc-peq"><Check size={14} /> Voltou como estava</div>
                       : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { onVoltar(e); setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>

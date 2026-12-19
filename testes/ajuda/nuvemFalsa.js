@@ -37,6 +37,7 @@ export function criarNuvemFalsa() {
   let regra = () => "ok";
   // o cofre (app_historico) tem regra própria: "ok" | "falha" | "sem-rede" | "pendura" | uma promessa
   let regraCofre = () => "ok";
+  let lerCofreFalha = false; // true = ler o cofre dá erro
   const envios = []; // cada remessa mandada ao cofre, com o que aconteceu
 
   function aplicar(op) {
@@ -97,6 +98,23 @@ export function criarNuvemFalsa() {
     from(tabela) {
       if (tabela === "app_historico") {
         return {
+          // leitura do cofre: select().eq().neq().order().limit() (o que o app usa)
+          select() {
+            const filtros = [];
+            let ordem = null;
+            const b = {
+              eq(c, v) { filtros.push((r) => r[c] === v); return b; },
+              neq(c, v) { filtros.push((r) => r[c] !== v); return b; },
+              order(c, o = {}) { ordem = { c, asc: o.ascending !== false }; return b; },
+              limit(n) {
+                if (lerCofreFalha) return Promise.resolve({ data: null, error: { message: "falha de mentira" } });
+                let data = copia(historico.filter((r) => filtros.every((f) => f(r))));
+                if (ordem) data.sort((x, y) => (x[ordem.c] < y[ordem.c] ? -1 : x[ordem.c] > y[ordem.c] ? 1 : 0) * (ordem.asc ? 1 : -1));
+                return Promise.resolve({ data: data.slice(0, n), error: null });
+              },
+            };
+            return b;
+          },
           insert(itens) {
             const modo = regraCofre(itens) || "ok";
             envios.push({ itens: copia(itens), modo });
@@ -148,6 +166,7 @@ export function criarNuvemFalsa() {
     envios,
     quando(fn) { regra = fn; },
     quandoCofre(fn) { regraCofre = fn; },
+    falharLeituraDoCofre(sim = true) { lerCofreFalha = sim; },
     semRegra() { regra = () => "ok"; },
     // põe uma linha direto (como se já existisse, ou como se OUTRO aparelho tivesse gravado)
     por(id, data, updated_at = new Date().toISOString()) {

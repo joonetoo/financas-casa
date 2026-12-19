@@ -175,6 +175,23 @@ export async function enviarFila(chave) {
   }
 }
 
+// Quando chegou no cofre a última "foto do dia" desta linha (2026-12-18, pro "Último backup"
+// das Configurações valer pra todos os aparelhos). { quando: ISO | null } ou { failed: true }.
+export async function ultimaFoto(chave) {
+  try {
+    const { data, error } = await supabase
+      .from("app_historico")
+      .select("quando")
+      .eq("chave", chave).eq("acao", "foto")
+      .order("quando", { ascending: false })
+      .limit(1);
+    if (error) return { failed: true };
+    return { quando: data?.[0]?.quando || null };
+  } catch (e) {
+    return { failed: true };
+  }
+}
+
 export async function lerHistorico(chave, limite = 300) {
   try {
     const { data, error } = await supabase
@@ -249,7 +266,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
         fromServerRef.current = true; // carregar não é editar
         fotoDoDia(chave, res.value);
       } else {
-        d = normalizar(vazio()); // linha nova: grava na primeira edição
+        d = normalizar(vazio()); // linha nova: é criada já ao abrir, só com "inserir se não existe" (se outro aparelho criou antes, vira conflito com cópia)
       }
       setDoc(d);
       setCarregado(true);

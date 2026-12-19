@@ -130,6 +130,16 @@ export function somaMarcados(itens) {
   return { n: itens.length, entradas: reais(e), saidas: reais(s), resultado: reais(e - s), fora, apagar };
 }
 
+// "Voltar como estava" no registro de atividades (2026-12-18): só onde o registro
+// guardou o antes/depois de lançamentos ou categorias. Restaurar backup, apagar tudo
+// etc. não guardam (são grandes demais): ali o botão não aparece, em vez de dizer
+// "voltou como estava" sem mudar nada.
+export function podeVoltar(ev) {
+  const [alvo] = String(ev?.acao || "").split(":");
+  if (alvo !== "lanc" && alvo !== "cat") return false;
+  return (Array.isArray(ev.antes) && ev.antes.length > 0) || (Array.isArray(ev.depois) && ev.depois.length > 0);
+}
+
 // "Para onde foi": as SAÍDAS somadas por categoria, da maior pra menor.
 // Mesma regra de `totais` (pula "fora da soma", conta em centavos); receitas
 // não entram. Devolve [{ catId, total }] — catId null = sem categoria.
