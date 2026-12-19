@@ -197,7 +197,7 @@ describe("Casa só pra ver (conta do Antonio)", () => {
     // Lançamentos: lista sem campo, sem lixeira, sem "ainda não lançados"
     await clicar(botaoTxt("Lançamentos"));
     expect(casa.textContent).toContain("Compras da semana");
-    expect(casa.querySelector(".fc-add-row, .fc-quickadd, .fc-icon-btn-trash, input")).toBe(null);
+    expect(casa.querySelector(".fc-add-row, .fc-quickadd, .fc-icon-btn-trash, .fc-linha-mais, input")).toBe(null);
     await clicar(casa.querySelector(".fc-chip"));
     expect(casa.querySelector(".fc-quickadd")).toBe(null);
     // Fixas: as listas e os orçamentos, sem "+", sem lixeira, sem campo

@@ -193,7 +193,7 @@ export default function Shell({ perfil }) {
 
         <div className="sh-conteudo">
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
-          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><Protecao onde="Contas da casa"><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} /></Protecao></div>
+          <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><Protecao onde="Contas da casa"><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} larga={larga} /></Protecao></div>
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
             <Protecao onde="Minhas contas"><MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} /></Protecao>
           </div>

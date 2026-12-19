@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { Carregando, SemInternet } from "./tema.jsx";
 import { registrarSalvamento } from "./salvamento.js";
-import { Pisca, LogoPorco } from "./festas/Epoca.jsx";
+import { Pisca, LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
 import PORCO_PARADO from "./visual/img/porquinho-parado.webp";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
@@ -35,6 +35,7 @@ import {
   CalendarPlus,
   Pencil,
   Settings,
+  TresPontos,
   Lock,
   Icone,
   nomeCatCasa,
@@ -472,7 +473,7 @@ function LinhaVer({ nome, valor, mask, icone }) {
   );
 }
 
-export default function FinancasCasa({ ativo = true, soLeitura = false }) {
+export default function FinancasCasa({ ativo = true, soLeitura = false, larga = false }) {
   const soLeituraRef = useRef(soLeitura);
   soLeituraRef.current = soLeitura;
   const [data, setData] = useState(null);
@@ -537,6 +538,9 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
   // botão "+ Lançar" do cabeçalho: leva pra aba Lançamentos e já deixa o
   // cursor no campo Descrição (não grava nada; é só um atalho de tela)
   const lancDescRef = useRef(null);
+  // celular: cada lançamento tem os três pontinhos (Editar / Apagar); "Editar" abre a linha com os campos de sempre
+  const [menuLinha, setMenuLinha] = useState(null);
+  const [linhaEditando, setLinhaEditando] = useState(null);
   const focarLanc = useRef(false);
   useEffect(() => {
     if (activeTab === "lancamentos" && focarLanc.current && lancDescRef.current) lancDescRef.current.focus();
@@ -1570,7 +1574,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
           embaixo, as sub-abas e o mês */}
       <header className="fc-header">
         <div className="fc-topo">
-          <span className="fc-topo-porco"><LogoPorco size={40} /></span>
+          <span className="fc-topo-porco">{larga ? <LogoPorco size={40} /> : <LogoTexto />}</span>
           <div className="fc-brand">
             <h1 className="fc-brand-name">Contas da casa</h1>
             <div className="fc-subtitle">Joel &amp; Antonio</div>
@@ -1964,23 +1968,36 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
             <div className="fc-lanc-main">
 
             {!soLeitura && <div className="fc-add-row">
-              <input
-                ref={lancDescRef}
-                className="fc-input fc-input-grow"
-                placeholder="Descrição"
-                value={lancDesc}
-                onChange={(e) => setLancDesc(e.target.value)}
-              />
-              <input
-                className="fc-input"
-                placeholder="R$ 0,00"
-                value={lancValor}
-                onChange={(e) => setLancValor(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addLancamento()}
-              />
-              <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
-                <Plus size={22} strokeWidth={2.4} />
-              </button>
+              <label className="fc-campo fc-campo-desc">
+                <span className="fc-campo-rot">O que foi</span>
+                <input
+                  ref={lancDescRef}
+                  className="fc-input fc-input-grow"
+                  placeholder="Descrição"
+                  value={lancDesc}
+                  onChange={(e) => setLancDesc(e.target.value)}
+                />
+              </label>
+              <label className="fc-campo fc-campo-valor">
+                <span className="fc-campo-rot">Valor</span>
+                <input
+                  className="fc-input"
+                  placeholder="R$ 0,00"
+                  inputMode="decimal"
+                  value={lancValor}
+                  onChange={(e) => setLancValor(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addLancamento()}
+                />
+              </label>
+              {larga ? (
+                <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Lançar" onClick={addLancamento}>
+                  <Plus size={22} strokeWidth={2.4} />
+                </button>
+              ) : (
+                <button className="fc-icon-btn fc-icon-btn-solid fc-lancar-em" onClick={addLancamento}>
+                  Lançar em {catAtiva?.label}
+                </button>
+              )}
             </div>}
 
             {!soLeitura && (() => {
@@ -2028,8 +2045,34 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
               {(month.lancamentos[activeCat] || []).length === 0 && (
                 <p className="fc-empty">Nenhum lançamento em {month.label.toLowerCase()} ainda.</p>
               )}
-              {(month.lancamentos[activeCat] || []).map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.desc} valor={item.valor} mask={hideValues} /> : (
-                <div className="fc-row fc-ledger-row" key={item.id}>
+              {(month.lancamentos[activeCat] || []).map((item) => soLeitura ? <LinhaVer key={item.id} nome={item.desc} valor={item.valor} mask={hideValues} /> : !larga && linhaEditando !== item.id ? (
+                <div className="fc-row fc-ledger-row fc-linha-cel" key={item.id}>
+                  <span className="fc-env-icon o-tile" style={{ "--cat": catAtiva?.color }}><CatIcon name={catAtiva?.icon} size={18} /></span>
+                  <span className="fc-linha-txt">
+                    <b>{item.desc || "Item sem descrição"}</b>
+                    <small>{catAtiva?.label}</small>
+                  </span>
+                  <span className="fc-linha-valor fc-tabular">{hideValues ? "••••" : semRS(money(item.valor))}</span>
+                  <button
+                    className="fc-linha-mais"
+                    aria-label={`Opções de ${item.desc || "lançamento"}`}
+                    aria-expanded={menuLinha === item.id}
+                    onClick={() => setMenuLinha(menuLinha === item.id ? null : item.id)}
+                  >
+                    <TresPontos size={20} />
+                  </button>
+                  {menuLinha === item.id && (
+                    <>
+                      <div className="fc-mes-fundo" onClick={() => setMenuLinha(null)} />
+                      <div className="fc-linha-menu" role="menu">
+                        <button role="menuitem" onClick={() => { setMenuLinha(null); setLinhaEditando(item.id); }}><Pencil size={18} /> Editar</button>
+                        <button role="menuitem" className="fc-linha-apagar" onClick={() => { setMenuLinha(null); removeLancamento(activeCat, item.id); }}><Trash2 size={18} /> Apagar</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className={"fc-row fc-ledger-row" + (larga ? "" : " fc-linha-editando")} key={item.id}>
                   <input
                     className="fc-input fc-input-plain"
                     value={item.desc}
@@ -2041,13 +2084,19 @@ export default function FinancasCasa({ ativo = true, soLeitura = false }) {
                       onCommit={(v) => editLancamento(activeCat, item.id, "valor", v)}
                       mask={hideValues}
                     />
-                    <button
-                      className="fc-icon-btn fc-icon-btn-trash"
-                      aria-label={`Excluir ${item.desc || "lançamento"}`}
-                      onClick={() => removeLancamento(activeCat, item.id)}
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                    {larga ? (
+                      <button
+                        className="fc-icon-btn fc-icon-btn-trash"
+                        aria-label={`Excluir ${item.desc || "lançamento"}`}
+                        onClick={() => removeLancamento(activeCat, item.id)}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    ) : (
+                      <button className="fc-icon-btn fc-icon-btn-solid" aria-label="Pronto" onClick={() => setLinhaEditando(null)}>
+                        <Check size={19} strokeWidth={2.6} />
+                      </button>
+                    )}
                   </span>
                 </div>
               ))}

@@ -583,3 +583,64 @@ describe("criar mês novo", () => {
     expect(meses[0].servicosItems).toEqual([]);
   });
 });
+
+describe("celular: um botão de lançar e os três pontinhos em cada lançamento (proposta de dezembro)", () => {
+  async function irMercado() {
+    await clicar(botao("Lançamentos"));
+    await clicar([...caixa.querySelectorAll(".fc-cat-chips .fc-chip")].find((b) => b.textContent.includes("Mercado")));
+  }
+  const linha = (txt) => [...caixa.querySelectorAll(".fc-linha-cel")].find((r) => r.textContent.includes(txt));
+
+  it("lança pelo botão grande com o nome da categoria", async () => {
+    await abrirComLinha();
+    await irMercado();
+    expect(caixa.querySelector(".fc-icon-btn-trash")).toBe(null); // a lixeira foi pro menu
+    await digitar(caixa.querySelector('input[placeholder="Descrição"]'), "Padaria");
+    await digitar(caixa.querySelector('input[placeholder="R$ 0,00"]'), "12,50");
+    await clicar(botao("Lançar em Mercado"));
+    await andar(1500);
+    const mer = nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado;
+    expect(mer.map((l) => [l.desc, l.valor])).toEqual([["Mercado do mês", 120], ["Padaria", 12.5]]);
+  });
+
+  it("Editar abre a linha com os campos de sempre; Pronto fecha", async () => {
+    const doc = await abrirComLinha();
+    await irMercado();
+    await clicar(linha("Mercado do mês").querySelector(".fc-linha-mais"));
+    await clicar(botao("Editar"));
+    const campo = caixa.querySelector(".fc-linha-editando input.fc-input-plain");
+    await digitar(campo, "Mercado grande");
+    await clicar(caixa.querySelector('.fc-linha-editando [aria-label="Pronto"]'));
+    await andar(1500);
+    expect(caixa.querySelector(".fc-linha-editando")).toBe(null);
+    expect(linha("Mercado grande")).toBeTruthy();
+    const mer = nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado;
+    expect(mer).toEqual([{ ...doc.anos[0].months[1].lancamentos.mercado[0], desc: "Mercado grande" }]);
+  });
+
+  it("Apagar tira a linha e o Desfazer devolve", async () => {
+    const doc = await abrirComLinha();
+    await irMercado();
+    await clicar(linha("Mercado do mês").querySelector(".fc-linha-mais"));
+    await clicar(botao("Apagar"));
+    await andar(1500);
+    expect(nuvem.ler(CHAVE).anos[0].months[1].lancamentos.mercado).toEqual([]);
+    await clicar(caixa.querySelector(".fc-toast-undo"));
+    await andar(1500);
+    expect(nuvem.ler(CHAVE)).toEqual(doc);
+  });
+
+  it("no Mac continua como era (lixeira e valor que se edita no lugar, sem três pontinhos)", async () => {
+    await abrirComLinha();
+    await fechar();
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    raiz = createRoot(caixa);
+    await act(async () => { raiz.render(React.createElement(FinancasCasa, { larga: true })); });
+    await andar(50);
+    await irMercado();
+    expect(caixa.querySelector(".fc-linha-mais")).toBe(null);
+    expect(caixa.querySelector(".fc-icon-btn-trash")).toBeTruthy();
+    expect(caixa.querySelector('.fc-add-row [aria-label="Lançar"]')).toBeTruthy();
+  });
+});

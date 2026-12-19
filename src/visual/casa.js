@@ -186,7 +186,10 @@ export const CSS_CASA = `
 .fc-chip-quickadd b{font-weight:900;color:var(--o-ink)}
 .fc-add-row{display:grid;grid-template-columns:minmax(0,1fr) 106px 50px;gap:8px;margin-top:12px}
 .fc-add-row .fc-input{width:100%;height:50px;padding:0 18px;border-radius:25px}
-.fc-add-row .fc-input + .fc-input{padding:0 16px}
+.fc-add-row .fc-campo-valor .fc-input{padding:0 16px}
+/* no Mac os rótulos somem e os campos ficam como sempre (o rótulo não vira caixa) */
+.fc-campo{display:contents}
+.fc-campo-rot{display:none}
 .fc-add-row .fc-icon-btn-solid{width:50px;height:50px;padding:0;border-radius:50%}
 .fc-quickadd{margin-top:10px}
 .fc-quickadd-label{display:block;padding:0 4px 8px;font-size:12.5px;font-weight:800;color:var(--o-faint)}
@@ -299,6 +302,73 @@ export const CSS_CASA = `
   height:40px;padding:0 16px;border-radius:20px;background:var(--o-er-f);color:var(--o-er-t);font-size:13.5px;font-weight:900;white-space:nowrap;box-shadow:var(--o-sombra-flut);
   animation:fc-aviso-desce .45s var(--o-chega)}
 .fc-save-error-dot{flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;animation:fc-pulso 1.2s ease-in-out infinite}
+
+/* ---------------- só no celular (proposta de dezembro) ---------------- */
+@media (max-width:999px){
+  /* topo numa faixa só: logo · mês · olho e configurações; as sub-abas embaixo */
+  .fc-header{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"logo mes acoes" "tabs tabs tabs";align-items:center;column-gap:8px;row-gap:12px}
+  .fc-topo, .fc-barra{display:contents}
+  .fc-topo-porco{grid-area:logo}
+  .fc-brand{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .fc-topo-acoes{grid-area:acoes}
+  .fc-tabs{grid-area:tabs}
+  .fc-period{grid-area:mes;position:static;min-width:0}
+  .fc-period-pill{height:48px;padding:3px}
+  .fc-period-arrow{width:40px;height:40px;background:transparent}
+  .fc-period-label{padding:0 2px;font-size:15px}
+  .fc-mes-longo{display:none}
+  .fc-mes-curto{display:inline}
+  /* criar o próximo mês continua no menu do mês ("Adicionar …") */
+  .fc-period-add{display:none}
+  .fc-mes-menu{top:60px}
+
+  /* cartão verde mais baixo, Antonio e Joel numa linha */
+  .fc-hero{padding:14px 16px 12px}
+  .fc-hero-eyebrow{margin-bottom:4px;font-size:13px}
+  .fc-hero-number{font-size:36px}
+  .fc-porco3d{right:-10px;top:-4px;width:128px;height:128px}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:30px}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 100px)}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:104px}
+  .fc-hero-divide{margin:12px 0 8px}
+  .fc-pessoas{column-gap:14px}
+  .fc-pes{display:flex;align-items:center;gap:6px;padding:0;background:transparent}
+  .fc-hero-avatar{display:none}
+  .fc-pes-nome{font-size:12.5px;flex-shrink:0}
+  .fc-hero-chip-value{font-size:14px}
+  .fc-hero .fc-amount-btn{min-height:44px;margin:-10px 0}
+
+  /* lançar: categorias numa faixa que rola, com o ícone; campos com rótulo e um botão grande */
+  .fc-tab-content > .fc-cat-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}
+  .fc-tab-content > .fc-cat-chips::-webkit-scrollbar{display:none}
+  .fc-tab-content > .fc-cat-chips .fc-chip{flex-shrink:0;height:44px;padding:0 14px 0 6px;border-radius:22px}
+  .fc-tab-content > .fc-cat-chips .fc-chip-icon{display:inline-flex;width:32px;height:32px}
+  .fc-add-row{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px;padding:10px;border-radius:24px;background:var(--o-sf)}
+  .fc-campo{display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0;height:58px;padding:0 14px;border-radius:17px;background:var(--o-bg);cursor:text}
+  .fc-campo-rot{display:block;font-size:11.5px;font-weight:800;color:var(--o-faint)}
+  .fc-add-row .fc-campo .fc-input{width:100%;height:26px;padding:0;border-radius:0;background:transparent;box-shadow:none;font-size:16px;font-weight:900}
+  .fc-campo:focus-within{box-shadow:0 0 0 2px var(--o-ink)}
+  .fc-add-row .fc-campo .fc-input::placeholder{color:var(--o-faint);opacity:1;font-weight:800}
+  .fc-add-row .fc-lancar-em{grid-column:1 / -1;width:100%;height:50px;padding:0 16px;border-radius:25px;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* cada lançamento: ícone, nome inteiro, valor e os três pontinhos (Editar / Apagar) */
+  .fc-linha-cel{position:relative;gap:10px;min-height:62px;padding:6px 0}
+  .fc-linha-cel .fc-env-icon{width:40px;height:40px;flex-shrink:0}
+  .fc-linha-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .fc-linha-txt b{font-size:15px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+  .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
+  .fc-linha-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
+  .fc-linha-mais{position:relative;flex-shrink:0;width:44px;height:44px;margin-right:-8px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--o-soft);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+  .fc-linha-mais[aria-expanded="true"]{background:var(--o-bg);color:var(--o-ink)}
+  .fc-linha-menu{position:absolute;right:0;top:calc(100% - 8px);z-index:45;display:flex;flex-direction:column;min-width:172px;padding:6px;border-radius:20px;
+    background:var(--o-branco);box-shadow:var(--o-sombra-flut);transform-origin:100% 0;animation:fc-menu .24s var(--o-chega)}
+  .fc-linha-menu button{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border:none;border-radius:14px;background:transparent;color:var(--o-ink);font:inherit;font-size:15px;font-weight:800;text-align:left;cursor:pointer}
+  .fc-linha-menu button:active{background:var(--o-bg)}
+  .fc-linha-menu .fc-linha-apagar{color:var(--neg)}
+  @media (max-width:374px){ .fc-pessoas .fc-so-cel{display:none} }
+  .fc-linha-editando .fc-icon-btn-solid{width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
+}
 
 /* ---------------- Mac (janela larga) ---------------- */
 @media (min-width:1000px){
