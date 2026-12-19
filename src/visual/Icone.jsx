@@ -5,8 +5,11 @@ import { TROCA, CAT, CAT_CASA } from "./icones-mapa.js";
 // Ícone único do app: desenhos Solar Bold Duotone (480 Design, CC BY 4.0), embutidos em solar.js.
 // Escondido do leitor de tela por padrão (quem dá nome é o botão); `titulo` dá nome quando o ícone fala sozinho.
 // Aceita as mesmas props que o lucide-react aceitava (size, className, style, color); strokeWidth é ignorado.
-// "mais" é o único desenho próprio: o + simples do botão redondo de lançar (igual ao quadro aprovado).
-const PROPRIOS = { mais: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' };
+// Desenhos próprios: "mais" (o + simples do botão redondo de lançar) e "apagar" (o ⌫ do teclado de valor), como no quadro aprovado.
+const PROPRIOS = {
+  mais: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  apagar: '<path d="M8.6 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-10a2 2 0 0 1-1.5-.7L3 12l4.1-5.8a2 2 0 0 1 1.5-.7Z" fill="currentColor" opacity=".18"/><path d="M8.6 5.5h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-10a2 2 0 0 1-1.5-.7L3 12l4.1-5.8a2 2 0 0 1 1.5-.7ZM11.5 9.5l5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+};
 export function Icone({ nome, size = 20, className, style, color, titulo }) {
   const corpo = SOLAR[nome] || PROPRIOS[nome];
   if (!corpo) return null;

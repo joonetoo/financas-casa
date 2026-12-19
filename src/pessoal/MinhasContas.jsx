@@ -2,9 +2,9 @@ import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useR
 import { createPortal } from "react-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
-  LayoutGrid, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
+  Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio,
+  Icone, nomeCat, Relogio, Filtro, Caneta2,
 } from "../visual/Icone.jsx";
 import PORCO_PARADO from "../visual/img/porquinho-parado.webp";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -17,7 +17,7 @@ import {
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, IconeOink, Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
+import { Pisca, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 
 const OLHO_KEY = "fc-hide-values";
@@ -253,7 +253,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     });
   };
 
-  const salvarEdicao = (antigo, form) => {
+  // escopo só vem da folha de trocar o valor (celular): "esta" ou "proximas" já escolhido lá, com Desfazer na hora
+  const salvarEdicao = (antigo, form, escopo) => {
     const valor = lerValor(form.valorTxt);
     const novo = {
       ...antigo, tipo: form.tipo, desc: form.desc.trim() || antigo.desc, valor,
@@ -280,6 +281,19 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     registrarLanc("mudou", mudouSoma && !levaveis ? txtSoma : `Você mudou ${nomeCompleto(antigo)}`, [antigo], [novo]);
     irPara(novo.data);
     const temProximas = antigo.serie && proximasDaSerie(lancs, antigo).length;
+    if (escopo) {
+      let antes = [antigo], depois = [novo];
+      if (escopo === "proximas" && temProximas && levaveis) {
+        const prox = aplicarProximas(novo, true);
+        antes = antes.concat(prox.antes); depois = depois.concat(prox.depois);
+      }
+      const txt = depois.length > 1 ? `${novo.desc} e os próximos (${depois.length - 1})` : nomeCompleto(antigo);
+      mostrarToast(depois.length > 1 ? `Trocado em ${depois.length} meses: ${fmtReais(novo.valor)}` : `Valor trocado: ${fmtReais(novo.valor)}`, () => {
+        trocar(depois, antes);
+        registrarLanc("desfez", `Você desfez a troca de valor de ${txt}`, depois, antes);
+      });
+      return;
+    }
     if (temProximas && levaveis) setPerguntaProximas(novo);
     else if (temProximas && mudouSoma) setPerguntaSoma(novo);
   };
@@ -297,13 +311,15 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     });
   };
 
-  const aplicarProximas = (editado) => {
+  // junto = parte de outra mudança (troca de valor): devolve antes/depois e quem chamou mostra o Desfazer
+  const aplicarProximas = (editado, junto) => {
     const antes = proximasDaSerie(lancs, editado);
     const novoLista = aplicarNasProximas(lancs, editado);
     const idsAntes = new Set(antes.map((l) => l.id));
     const depois = novoLista.filter((l) => idsAntes.has(l.id));
     editar((d) => ({ ...d, lancamentos: aplicarNasProximas(d.lancamentos, editado) }));
     registrarLanc("mudou", `Você mudou os próximos de ${editado.desc} (${antes.length})`, antes, depois);
+    if (junto) return { antes, depois };
     mostrarToast(`${antes.length} próximos atualizados`, () => {
       trocar(depois, antes);
       registrarLanc("desfez", `Você desfez a mudança nos próximos de ${editado.desc}`, depois, antes);
@@ -333,6 +349,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const verbo = item.tipo === "receita" ? (novo.pago ? "marcou como recebido" : "desmarcou o recebido de")
       : (novo.pago ? "marcou como pago" : "desmarcou o pago de");
     registrarLanc(novo.pago ? "pagou" : "despagou", `Você ${verbo} ${nomeCompleto(item)}`, [item], [novo]);
+    // desmarcar costuma ser toque sem querer: dá 10 s pra voltar
+    if (!novo.pago) {
+      mostrarToast(`${item.tipo === "receita" ? "Recebido desmarcado" : "Pago desmarcado"}: ${item.desc}`, () => {
+        trocar([novo], [item]);
+        registrarLanc("desfez", `Você voltou a marcar ${nomeCompleto(item)}`, [novo], [item]);
+      });
+    }
   };
 
   const moverProxMes = (item) => {
@@ -483,9 +506,26 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     return <div className="mc-wrap"><MCStyles /><Carregando texto="Abrindo suas contas…" /></div>;
   }
 
-  const editando = painel?.modo === "editar" ? lancs.find((l) => l.id === painel.id) : null;
+  const editando = painel?.modo === "editar" || painel?.modo === "valor" ? lancs.find((l) => l.id === painel.id) : null;
   const painelAberto = painel && (painel.modo === "novo" || editando);
-  const form = painelAberto && (
+  // tocar no valor da linha (celular): folha só com o valor; salva pelo mesmo salvarEdicao da edição inteira
+  const form = painelAberto && painel.modo === "valor" ? (
+    <FormValor
+      key={"v" + painel.id}
+      item={editando}
+      cat={catPorId[editando.catId]}
+      temProximas={!!(editando.serie && proximasDaSerie(lancs, editando).length)}
+      onSalvar={(valorTxt, escopo) => {
+        salvarEdicao(editando, {
+          tipo: editando.tipo, desc: editando.desc, valorTxt, data: editando.data, catId: editando.catId,
+          pago: !!editando.pago, obs: editando.obs || "", repetir: null, foraSoma: !!editando.foraSoma,
+        }, escopo);
+        setPainel(null);
+      }}
+      onAbrirTudo={() => setPainel({ modo: "editar", id: editando.id })}
+      onFechar={() => setPainel(null)}
+    />
+  ) : painelAberto && (
     <FormLancamento
       key={painel.modo === "novo" ? "novo" + painel.n : painel.id}
       modo={painel.modo}
@@ -683,6 +723,13 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const c = catPorId[l.catId];
     const sele = sel.has(l.id);
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
+    // celular: o valor vira um botão próprio, separado da linha (no Mac e no Selecionar fica dentro dela)
+    const valorSolto = !larga && !selecionando;
+    const valor = (
+      <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
+        {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
+      </span>
+    );
     return (
       <div key={l.id}
         className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "")}
@@ -693,7 +740,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
           </button>
         )}
         <button className="mc-linha-bt" onClick={aoTocar}>
-          <CatIcone cat={c} size={larga ? 38 : 44} />
+          <CatIcone cat={c} size={larga ? 38 : 42} />
           <span className="mc-nm">
             <span className="mc-t">{l.desc}</span>
             <span className="mc-s">
@@ -714,10 +761,11 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               />
             </span>
           )}
-          <span className={"mc-val mc-vl" + (l.tipo === "receita" ? " mc-pos" : "")} key={oculto ? "o" : "v"}>
-            {l.tipo === "receita" ? "+" : "−"}{v(l.valor)}
-          </span>
+          {valorSolto ? null : valor}
         </button>
+        {valorSolto && (
+          <button className="mc-val-bt" aria-label={`Trocar o valor de ${l.desc}`} onClick={() => setPainel({ modo: "valor", id: l.id })}>{valor}</button>
+        )}
         {!selecionando && (
           <button
             className="mc-moeda-bt"
@@ -751,14 +799,14 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
             <span className="mc-cab-n">{doMesTodos.length} {doMesTodos.length === 1 ? "lançamento" : "lançamentos"}</span>
           </div>
         ) : (
-          <span className="mc-cab-porco"><LogoPorco size={40} /></span>
+          <span className="mc-cab-logo"><LogoTexto /></span>
         )}
         <div className="mc-periodo">
           <button className="mc-ib" aria-label="Período anterior" onClick={() => setPeriodo(andarPeriodo(periodo, -1))}><ChevronLeft size={18} /></button>
           <div className="mc-per-centro">
             <button className={"mc-per-bt" + (menuPeriodo ? " on" : "")} aria-expanded={menuPeriodo} onClick={() => setMenuPeriodo((o) => !o)}
               aria-label={`${nomePeriodo(periodo)}, ${doMesTodos.length} ${doMesTodos.length === 1 ? "lançamento" : "lançamentos"}`}>
-              <span className="mc-per-nome">{nomePeriodo(periodo)}</span>
+              <span className="mc-per-nome">{!larga && periodo.tipo === "mes" && periodo.de.startsWith(String(new Date().getFullYear())) ? mesHero : nomePeriodo(periodo)}</span>
               {!larga && <span className="mc-per-n">· {doMesTodos.length}</span>}
               <ChevronDown size={14} strokeWidth={2.6} />
             </button>
@@ -834,7 +882,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
               ) : (
                 <>
                   <button className={"mc-fred" + (catsEscolhidas.length ? " on" : "")} title="Filtrar por categoria" onClick={abrirFiltroCat}>
-                    <LayoutGrid size={18} /><span className="mc-fred-txt">Categoria</span>
+                    <Filtro size={18} /><span className="mc-fred-txt">Categoria</span>
                     {catsEscolhidas.length > 0 && <span className="mc-fred-n" aria-label={`${catsEscolhidas.length} no filtro`}>{catsEscolhidas.length}</span>}
                   </button>
                   <button className="mc-fred" title="Selecionar vários" onClick={() => { setBusca(null); setSelecionando(true); }}>
@@ -1166,7 +1214,8 @@ function avaliarCalc(expr) {
   return Number.isFinite(r) ? Math.round(r * 100) / 100 : NaN;
 }
 
-function CalcValor({ inicial, onUsar, onFechar }) {
+// a conta da calculadora (mesma lógica na calculadora do campo Valor e no teclado de valor do celular)
+function useConta(inicial) {
   const ini = lerValor(inicial);
   // fresh = o 1º número digitado troca o valor que já estava (operador continua a conta a partir dele)
   const [st, setSt] = useState(() => (Number.isFinite(ini) && ini > 0
@@ -1176,22 +1225,27 @@ function CalcValor({ inicial, onUsar, onFechar }) {
   const temOp = /[+−×÷]/.test(expr);
   const res = avaliarCalc(expr);
   const ok = Number.isFinite(res) && res > 0;
-
   const dig = (d) => setSt(({ expr: e, fresh }) => {
-    if (fresh) return { expr: d === "," ? "0," : d, fresh: false };
+    if (fresh) return { expr: d === "," ? "0," : d === "00" ? "0" : d, fresh: false };
     const ult = e.split(/[+−×÷]/).pop();
     if (d === ",") return { expr: ult.includes(",") ? e : e + (ult === "" ? "0," : ","), fresh: false };
-    return { expr: e + d, fresh: false };
+    const cents = ult.includes(",") ? ult.split(",")[1].length : -1; // no máximo 2 casas de centavos
+    if (cents >= 2) return { expr: e, fresh: false };
+    return { expr: e + (d === "00" && cents === 1 ? "0" : d), fresh: false };
   });
   const op = (o) => setSt(({ expr: e }) => ({
     expr: !e ? e : OPS.includes(e.slice(-1)) ? e.slice(0, -1) + o : e + o, fresh: false,
   }));
   const apagar = () => setSt(({ expr: e }) => ({ expr: e.slice(0, -1), fresh: false }));
   const limpar = () => setSt({ expr: "", fresh: false });
-  const usar = () => { if (ok) onUsar(fmtValor(res)); };
+  const igual = () => { if (Number.isFinite(res)) setSt({ expr: String(res).replace(".", ","), fresh: false }); };
+  return { expr, fresh: st.fresh, ini, temOp, res, ok, dig, op, apagar, limpar, igual };
+}
 
+// teclado físico (Mac ou teclado ligado no celular) para a conta; só onde não há campo de texto aberto
+function useTecladoConta(acoes) {
   const ref = useRef({});
-  ref.current = { dig, op, apagar, usar, onFechar };
+  ref.current = acoes;
   useEffect(() => {
     const tecla = (e) => {
       const k = e.key;
@@ -1199,7 +1253,7 @@ function CalcValor({ inicial, onUsar, onFechar }) {
       const mapa = { "*": "×", "/": "÷", "-": "−", "+": "+" };
       if (/^\d$/.test(k)) c.dig(k);
       else if (k === "," || k === ".") c.dig(",");
-      else if (mapa[k]) c.op(mapa[k]);
+      else if (mapa[k] && c.op) c.op(mapa[k]);
       else if (k === "Backspace") c.apagar();
       else if (k === "Enter") c.usar();
       else if (k === "Escape") c.onFechar();
@@ -1210,7 +1264,85 @@ function CalcValor({ inicial, onUsar, onFechar }) {
     window.addEventListener("keydown", tecla, true);
     return () => window.removeEventListener("keydown", tecla, true);
   }, []);
+}
 
+// o número grande do teclado: a conta em cima (quando tem) e o valor embaixo
+function ValorGrande({ conta }) {
+  const { expr, fresh, ini, temOp, res } = conta;
+  // enquanto digita: milhar com ponto e ",00" apagadinho até a vírgula ser digitada
+  const pontos = (n) => n.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const txt = temOp ? (Number.isFinite(res) ? fmtValor(res) : "—") : fresh ? fmtValor(ini)
+    : (() => { const [i, c] = (expr || "0").split(","); return pontos(String(Number(i) || 0)) + "," + (c === undefined ? "00" : c); })();
+  const [int, cent] = txt.includes(",") ? [txt.slice(0, txt.indexOf(",")), txt.slice(txt.indexOf(","))] : [txt, ""];
+  return (
+    <div className="mc-vgrande" aria-live="polite">
+      <div className="mc-vgrande-conta">{temOp ? expr.replace(/([+−×÷])/g, " $1 ") : "\u00A0"}</div>
+      <div className="mc-vgrande-num"><small>R$</small><b>{int}</b>{cent && <span>{cent}</span>}</div>
+    </div>
+  );
+}
+
+// teclado de números do celular (1 2 3 ⌫ / 4 5 6 + / 7 8 9 − / , 0 00 =), com a conta da calculadora
+function TecladoValor({ conta }) {
+  const k = (txt, onClick, cls = "", rot) => (
+    <button type="button" className={"mc-tk" + cls} aria-label={rot} onClick={onClick}>{txt}</button>
+  );
+  return (
+    <div className="mc-teclado">
+      {k("1", () => conta.dig("1"))}{k("2", () => conta.dig("2"))}{k("3", () => conta.dig("3"))}
+      {k(<Icone nome="apagar" size={24} />, conta.apagar, " op", "Apagar")}
+      {k("4", () => conta.dig("4"))}{k("5", () => conta.dig("5"))}{k("6", () => conta.dig("6"))}
+      {k("+", () => conta.op("+"), " op", "Mais")}
+      {k("7", () => conta.dig("7"))}{k("8", () => conta.dig("8"))}{k("9", () => conta.dig("9"))}
+      {k("−", () => conta.op("−"), " op", "Menos")}
+      {k(",", () => conta.dig(","), "", "Vírgula")}{k("0", () => conta.dig("0"))}{k("00", () => conta.dig("00"))}
+      {k("=", conta.igual, " op", "Fazer a conta")}
+    </div>
+  );
+}
+
+// trocar só o valor de um lançamento (celular). Salva pelo MESMO caminho da edição completa.
+function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) {
+  const conta = useConta(fmtValor(item.valor));
+  const valor = conta.temOp ? conta.res : conta.fresh ? conta.ini : lerValor(conta.expr);
+  const ok = Number.isFinite(valor) && valor > 0;
+  const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
+  const [escopo, setEscopo] = useState(temProximas ? "proximas" : "esta");
+  const mes = MESES[Number(item.data.slice(5, 7)) - 1];
+  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? escopo : "esta"); };
+  useTecladoConta({ dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: salvar, onFechar });
+  const meta = [cat ? cat.nome : "Sem categoria",
+    item.serie?.tipo === "fixo" ? `todo mês, dia ${item.data.slice(8)}` : item.serie?.tipo === "parcela" ? `${item.serie.n} de ${item.serie.total}` : null,
+    `era ${fmtValor(item.valor)}`].filter(Boolean).join(" · ");
+  return (
+    <div className="mc-form mc-form-valor" role="dialog" aria-label={`Trocar o valor de ${item.desc}`}>
+      <div className="mc-fv-topo">
+        <CatIcone cat={cat} size={42} />
+        <span className="mc-nm">
+          <span className="mc-fv-tit">{item.desc}</span>
+          <span className="mc-fv-meta">{meta}</span>
+        </span>
+        <button className="mc-ib mc-fv-abrir" aria-label="Abrir o lançamento inteiro" title="Abrir o lançamento inteiro" onClick={onAbrirTudo}><Caneta2 size={20} /></button>
+      </div>
+      <ValorGrande conta={conta} />
+      {temProximas && (
+        <div className="mc-seg mc-fv-seg">
+          <button className={escopo === "esta" ? "on" : ""} aria-pressed={escopo === "esta"} onClick={() => setEscopo("esta")}>Só {mes.toLowerCase()}</button>
+          <button className={escopo === "proximas" ? "on" : ""} aria-pressed={escopo === "proximas"} onClick={() => setEscopo("proximas")}>{mes} em diante</button>
+        </div>
+      )}
+      <TecladoValor conta={conta} />
+      <button className="mc-btn-p mc-fv-salvar" disabled={!ok} onClick={salvar}>
+        {!ok ? "Coloque um valor" : mudou ? `Salvar ${fmtValor(valor)}` : "Salvar"}
+      </button>
+    </div>
+  );
+}
+
+function CalcValor({ inicial, onUsar, onFechar }) {
+  const { expr, temOp, res, ok, dig, op, apagar, limpar } = useConta(inicial);
+  const usar = () => { if (ok) onUsar(fmtValor(res)); };
+  useTecladoConta({ dig, op, apagar, usar, onFechar });
   const mostra = expr ? expr.replace(/([+−×÷])/g, " $1 ") : "";
   // vai pro body (fora do formulário), dentro de um mc-wrap pra herdar cores e tema
   return createPortal(

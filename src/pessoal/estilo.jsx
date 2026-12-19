@@ -95,6 +95,19 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-fbusca-bt:focus-visible{outline-offset:-4px}
 .mc-cab.buscando .mc-fbusca{flex:1 1 0;width:auto}
 .mc-cab.buscando .mc-fbusca input{opacity:1;padding-left:18px;animation:mc-aparece .3s ease}
+/* celular (proposta de dezembro): logo escrito, mês no meio com setas soltas, busca e Configurações em botões de 44 */
+.mc-wrap:not(.mc-larga) .mc-cab{gap:8px}
+.mc-cab-logo{display:flex;flex-shrink:0;padding:0 4px 0 2px}
+.mc-wrap:not(.mc-larga) .mc-cab > .mc-ib,.mc-wrap:not(.mc-larga) .mc-fbusca,.mc-wrap:not(.mc-larga) .mc-fbusca-bt{width:44px;height:44px;border-radius:22px}
+.mc-wrap:not(.mc-larga) .mc-periodo{padding:3px}
+.mc-wrap:not(.mc-larga) .mc-periodo > .mc-ib{width:40px;height:40px;background:transparent}
+.mc-wrap:not(.mc-larga) .mc-per-bt{font-size:15px}
+.mc-wrap:not(.mc-larga) .mc-cab.buscando .mc-cab-logo{display:none}
+@media (max-width:374px){
+  .mc-wrap:not(.mc-larga) .mc-cab{gap:6px}
+  .mc-wrap:not(.mc-larga) .mc-periodo > .mc-ib{width:34px}
+  .mc-wrap:not(.mc-larga) .mc-per-bt svg{display:none}
+}
 /* celular: ao buscar (em todos os meses), o campo toma o lugar do seletor de mês */
 .mc-wrap:not(.mc-larga) .mc-cab.buscando .mc-periodo{display:none}
 
@@ -227,6 +240,18 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-s-txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mc-val{font-size:15.5px;font-weight:900;white-space:nowrap}
 .mc-val.mc-pos{color:var(--o-entrou)}
+/* celular: título inteiro (até 2 linhas) e o valor num botão próprio, longe da marca de pago */
+.mc-wrap:not(.mc-larga) .mc-linha-bt{gap:11px;padding:8px 0}
+.mc-wrap:not(.mc-larga) .mc-t{font-size:14.5px;line-height:1.22;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.mc-wrap:not(.mc-larga) .mc-s{font-size:12px}
+.mc-val-bt{flex-shrink:0;height:38px;padding:0 10px;border:none;border-radius:13px;background:var(--o-bg);color:var(--o-ink);font:inherit;display:inline-flex;align-items:center;
+  position:relative;transition:transform .14s ease-out}
+.mc-val-bt::after{content:"";position:absolute;inset:-4px 0}
+/* a moeda de pago fica num alvo próprio de 44 px, afastada do valor, pra não desmarcar sem querer */
+.mc-wrap:not(.mc-larga) .mc-moeda-bt{margin-left:4px}
+.mc-val-bt:active{transform:scale(.96)}
+.mc-val-bt .mc-val{font-size:14.5px}
+.mc-linha.fora .mc-val-bt{opacity:.7}
 /* fora da soma: apagadinha, valor riscado e etiqueta */
 .mc-linha.fora .mc-ic,.mc-linha.fora .mc-t,.mc-linha.fora .mc-s-txt,.mc-linha.fora .mc-val,.mc-linha.fora .mc-icones{opacity:.5}
 .mc-linha.fora .mc-val{text-decoration:line-through;text-decoration-thickness:2px}
@@ -417,6 +442,27 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-cal-dia.hoje{background:var(--o-lima);color:var(--o-lima-ink);font-weight:900}
 .mc-cal-dia.on{background:var(--o-ink);color:var(--o-bg);font-weight:900}
 .mc-cal-hoje{width:100%;height:42px;margin-top:8px;border:none;border-radius:21px;background:var(--o-bg);color:var(--o-ink);font-size:14px;font-weight:900}
+/* trocar só o valor (celular): cabeça, número grande, só este mês / em diante, teclado e salvar */
+.mc-form-valor{gap:12px;padding:6px 16px calc(16px + env(safe-area-inset-bottom))}
+.mc-fv-topo{display:flex;align-items:center;gap:12px;min-width:0}
+.mc-fv-topo .mc-nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mc-fv-tit{font-size:15.5px;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-fv-meta{font-size:12.5px;font-weight:700;color:var(--o-soft);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mc-fv-abrir{background:var(--o-bg);flex-shrink:0}
+.mc-vgrande{display:flex;flex-direction:column;align-items:center;padding:2px 0 8px;border-bottom:3px solid var(--o-lima);margin:0 -16px;padding-left:16px;padding-right:16px}
+.mc-vgrande-conta{min-height:18px;font-size:14px;font-weight:800;color:var(--o-faint)}
+.mc-vgrande-num{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.mc-vgrande-num small{font-size:19px;font-weight:800;color:var(--o-soft)}
+.mc-vgrande-num b{font-size:46px;font-weight:900}
+.mc-vgrande-num span{font-size:23px;font-weight:800;color:var(--o-soft);margin-left:-5px}
+.mc-fv-seg button{height:42px;font-size:14px}
+.mc-teclado{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mc-tk{height:52px;border:none;border-radius:17px;background:var(--o-bg);color:var(--o-ink);font-size:21px;font-weight:800;padding:0;display:flex;align-items:center;justify-content:center;
+  font-variant-numeric:tabular-nums;transition:transform .12s ease-out}
+.mc-tk:active{transform:scale(.95)}
+.mc-tk.op{background:var(--o-trilho);font-weight:900}
+.mc-fv-salvar{width:100%;height:52px}
+@media (max-height:700px){.mc-tk{height:46px}.mc-vgrande-num b{font-size:40px}.mc-form-valor{gap:10px}}
 /* calculadora do campo Valor */
 .mc-calc-portal{padding:0;margin:0;max-width:none}
 .mc-calc-fundo{z-index:80}
