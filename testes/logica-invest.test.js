@@ -212,9 +212,9 @@ describe("a carteira toda", () => {
     expect(c.semTaxa).toBe(true);
     expect(c.vsCDI).toBe(null);
   });
-  it("grupos por tipo, com o maior investimento primeiro e a fatia de cada grupo", () => {
+  it("grupos da tela (renda fixa, Tesouro), com o maior investimento primeiro e a fatia de cada grupo", () => {
     const c = calcularCarteira(doc, {}, "2026-11-13");
-    expect(c.grupos.map((g) => g.tipo)).toEqual(["cdi", "selic"]);
+    expect(c.grupos.map((g) => g.id)).toEqual(["rf", "td"]);
     expect(c.grupos[0].itens.map((x) => x.inv.id)).toEqual(["b", "a"]);
     perto(c.grupos[0].pct, 3000 / 3500);
     perto(c.grupos[0].pct + c.grupos[1].pct, 1);

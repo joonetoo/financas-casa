@@ -9,6 +9,8 @@
 //  - "selic": Tesouro Selic (Selic + uma taxinha extra por ano)
 //  - "ipca":  Tesouro IPCA+, Renda+, Educa+ (preço muda todo dia; vale
 //             quantidade × preço oficial do Tesouro)
+//  - "rv":    ação, fundo imobiliário ou ETF (vale quantidade × a cotação que
+//             o Joel atualiza à mão; sem cotação, vale o que foi pago)
 
 import { uid, hojeISO, p2, lerValor } from "../pessoal/logica.js";
 
@@ -18,8 +20,19 @@ export const TIPOS = {
   cdi: { nome: "Caixinha / RDB / CDB", curto: "Caixinha, RDB ou CDB", cor: "#5FE3A1" },
   selic: { nome: "Tesouro Selic", curto: "Tesouro Selic", cor: "#FFC94D" },
   ipca: { nome: "IPCA+ / Renda+", curto: "Tesouro IPCA+ ou Renda+", cor: "#FF7EA6" },
+  rv: { nome: "Ações e FIIs", curto: "Ações e fundos imobiliários", cor: "#7FB6E6" },
 };
-export const ORDEM_TIPOS = ["cdi", "selic", "ipca"];
+// Os grupos da tela, com o nome que o Joel usa. Só arrumação: o tipo salvo em cada investimento não muda.
+export const GRUPOS = {
+  rf: { nome: "Renda fixa", desc: "caixinha, RDB, CDB", tipos: ["cdi"] },
+  td: { nome: "Tesouro Direto", desc: "Selic, IPCA+, Renda+", tipos: ["selic", "ipca"] },
+  rv: { nome: "Renda variável", desc: "ações e FIIs", tipos: ["rv"] },
+};
+export const ORDEM_GRUPOS = ["rf", "td", "rv"];
+// tipo desconhecido (de uma versão mais nova do app) cai no primeiro grupo: nunca some da lista
+export const grupoDoTipo = (tipo) => ORDEM_GRUPOS.find((g) => GRUPOS[g].tipos.includes(tipo)) || "rf";
+// classe da renda variável → [rótulo, "uma", "várias"]
+export const CLASSES_RV = { acao: ["Ação", "ação", "ações"], fii: ["FII", "cota", "cotas"], etf: ["ETF", "cota", "cotas"] };
 
 /* ---------------- documento ---------------- */
 
@@ -158,12 +171,17 @@ const movsOrdenados = (inv) =>
 export function simular(inv, mercado, ate = hojeISO()) {
   const c = curvaDoInvestimento(inv, mercado);
   const preco = inv.tipo === "ipca";
-  let semTaxa = !preco && !c;
+  const rv = inv.tipo === "rv";
+  const porQtd = preco || rv; // o pedaço é uma quantidade (títulos, ações, cotas), não um saldo que rende
+  const cotacao = rv && Number(inv.cotacao?.preco) > 0 && inv.cotacao.data ? inv.cotacao : null;
+  let semTaxa = !porQtd && !c;
   const pedacos = [];
   const eventos = [];
   let qtdEstimada = false;
 
   const valorPedaco = (p, d) => {
+    // renda variável: quantidade × a última cotação informada; antes dela (ou sem ela), o que foi pago
+    if (rv) return cotacao && cotacao.data <= d ? p.qtd * Number(cotacao.preco) : p.custo;
     if (preco) {
       const pu = precoTesouro(mercado.tesouro, inv.titulo, d);
       if (pu == null) { semTaxa = true; return p.custo; }
@@ -182,6 +200,8 @@ export function simular(inv, mercado, ate = hojeISO()) {
         const q = qtdDoMov(mv, inv, mercado.tesouro);
         if (q.estimada) qtdEstimada = true;
         pedacos.push({ qtd: q.qtd, custo: valor, data: mv.data });
+      } else if (rv) {
+        pedacos.push({ qtd: Number(mv.qtd) || 0, custo: valor, data: mv.data });
       } else {
         pedacos.push({ base: valor, dataBase: mv.data, custo: valor, data: mv.data });
       }
@@ -189,8 +209,8 @@ export function simular(inv, mercado, ate = hojeISO()) {
     } else if (mv.tipo === "resgate") {
       let falta = valor;
       let irPago = 0;
-      if (preco && Number(mv.qtd) > 0) {
-        // resgate por quantidade de títulos
+      if (porQtd && Number(mv.qtd) > 0) {
+        // resgate por quantidade (títulos, ações, cotas); o imposto da renda variável o Oink não calcula
         let qFalta = Number(mv.qtd);
         for (const p of pedacos) {
           if (qFalta <= 0) break;
@@ -198,7 +218,7 @@ export function simular(inv, mercado, ate = hojeISO()) {
           const q = Math.min(p.qtd, qFalta);
           const fr = q / p.qtd;
           const recebido = valor * (q / Number(mv.qtd));
-          irPago += impostoDoGanho(recebido - p.custo * fr, diasEntre(p.data, mv.data)).ir;
+          if (!rv) irPago += impostoDoGanho(recebido - p.custo * fr, diasEntre(p.data, mv.data)).ir;
           p.custo *= 1 - fr;
           p.qtd -= q;
           qFalta -= q;
@@ -210,15 +230,15 @@ export function simular(inv, mercado, ate = hojeISO()) {
           if (v <= 0) continue;
           const tira = Math.min(v, falta);
           const fr = tira / v;
-          const imp = impostoDoGanho(tira - p.custo * fr, diasEntre(p.data, mv.data));
+          const imp = rv ? { ir: 0, iof: 0 } : impostoDoGanho(tira - p.custo * fr, diasEntre(p.data, mv.data));
           irPago += imp.ir + imp.iof;
           p.custo *= 1 - fr;
-          if (preco) p.qtd *= 1 - fr; else p.base *= 1 - fr;
+          if (porQtd) p.qtd *= 1 - fr; else p.base *= 1 - fr;
           falta -= tira;
         }
       }
       eventos.push({ mov: mv, irPago });
-    } else if (mv.tipo === "ajuste" && !preco) {
+    } else if (mv.tipo === "ajuste" && !porQtd) {
       const antes = total(mv.data);
       const saldo = Number(mv.saldo) || 0;
       if (antes > 0) {
@@ -234,7 +254,7 @@ export function simular(inv, mercado, ate = hojeISO()) {
     }
     for (let k = pedacos.length - 1; k >= 0; k--) {
       const p = pedacos[k];
-      if ((preco ? p.qtd : p.base) <= 1e-9 && p.custo <= 0.005) pedacos.splice(k, 1);
+      if ((porQtd ? p.qtd : p.base) <= 1e-9 && p.custo <= 0.005) pedacos.splice(k, 1);
     }
   }
 
@@ -243,12 +263,12 @@ export function simular(inv, mercado, ate = hojeISO()) {
   for (const p of pedacos) {
     const v = valorPedaco(p, ate);
     const dias = diasEntre(p.data, ate);
-    const imp = impostoDoGanho(v - p.custo, dias);
+    const imp = rv ? { ir: 0, iof: 0 } : impostoDoGanho(v - p.custo, dias);
     bruto += v;
     custo += p.custo;
     ir += imp.ir;
     iof += imp.iof;
-    if (preco) qtd += p.qtd;
+    if (porQtd) qtd += p.qtd;
     if (!maisVelho || p.data < maisVelho) maisVelho = p.data;
   }
   // quanto rende por dia útil agora (só onde dá pra saber: CDI e Selic)
@@ -303,12 +323,12 @@ export function calcularCarteira(doc, mercado, hoje = hojeISO()) {
   const bruto = soma("bruto"), custo = soma("custo");
   const liquido = soma("liquido");
 
-  // grupos por tipo, maiores primeiro
-  const grupos = ORDEM_TIPOS.map((tipo) => {
-    const doTipo = itens.filter((x) => x.inv.tipo === tipo).sort((a, b) => b.r.bruto - a.r.bruto);
-    const b = doTipo.reduce((s, x) => s + x.r.bruto, 0);
-    const c = doTipo.reduce((s, x) => s + x.r.custo, 0);
-    return { tipo, itens: doTipo, bruto: b, ganho: b - c, pct: bruto > 0 ? b / bruto : 0 };
+  // grupos da tela (renda fixa, Tesouro, renda variável), maiores primeiro dentro de cada um
+  const grupos = ORDEM_GRUPOS.map((id) => {
+    const doGrupo = itens.filter((x) => grupoDoTipo(x.inv.tipo) === id).sort((a, b) => b.r.bruto - a.r.bruto);
+    const b = doGrupo.reduce((s, x) => s + x.r.bruto, 0);
+    const c = doGrupo.reduce((s, x) => s + x.r.custo, 0);
+    return { id, itens: doGrupo, bruto: b, ganho: b - c, pct: bruto > 0 ? b / bruto : 0 };
   }).filter((g) => g.itens.length);
 
   // este mês: quanto o dinheiro cresceu, tirando o que entrou e saiu
@@ -362,16 +382,43 @@ export function evolucao(doc, mercado, hoje = hojeISO()) {
   return pontos;
 }
 
-// metas: a soma do valor de hoje dos investimentos ligados a cada uma
+// metas: a soma do valor de hoje dos investimentos ligados a cada uma (`itens` = quais contam, maiores primeiro)
 export function progressoMetas(doc, carteira) {
-  const porId = Object.fromEntries(carteira.itens.map((x) => [x.inv.id, x.r.bruto]));
   return (doc.metas || []).map((m) => {
-    const ligados = ativos(doc).filter((i) => i.metaId === m.id);
-    const valor = ligados.reduce((s, i) => s + (porId[i.id] || 0), 0);
+    const itens = carteira.itens.filter((x) => x.inv.metaId === m.id).sort((a, b) => b.r.bruto - a.r.bruto);
+    const valor = itens.reduce((s, x) => s + x.r.bruto, 0);
     const alvo = Number(m.alvo) || 0;
-    return { meta: m, valor, alvo, pct: alvo > 0 ? Math.min(1, valor / alvo) : 0, qtd: ligados.length };
+    return { meta: m, valor, alvo, pct: alvo > 0 ? Math.min(1, valor / alvo) : 0, falta: Math.max(0, alvo - valor), qtd: itens.length, itens };
   });
 }
+// os que não contam pra nenhuma meta (sem metaId, ou ligados a uma meta que não existe mais)
+export function semMeta(doc, carteira) {
+  const ids = new Set((doc.metas || []).map((m) => m.id));
+  return carteira.itens.filter((x) => !ids.has(x.inv.metaId)).sort((a, b) => b.r.bruto - a.r.bruto);
+}
+
+/* ---------------- resumo do dia (pro Dudu ler) ---------------- */
+
+// Uma foto das CONTAS de hoje: quanto cada investimento vale e quanto rendeu. É só leitura pra fora
+// (as visões do Dudu no Supabase); o app nunca lê isto de volta, e vai numa linha à parte da carteira.
+const c2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export function resumoDoDia(carteira, mercado, hoje = hojeISO()) {
+  return {
+    v: 1,
+    data: hoje,
+    taxasDe: mercado?.cdi?.length ? mercado.cdi[mercado.cdi.length - 1][0] : null,
+    tesouroDe: mercado?.tesouro?.data || null,
+    total: { valor: c2(carteira.bruto), guardado: c2(carteira.custo), rendimento: c2(carteira.ganho), semIR: c2(carteira.liquido), esteMes: c2(carteira.esteMes) },
+    itens: carteira.itens.map(({ inv, r }) => ({
+      id: inv.id, nome: inv.nome, tipo: inv.tipo, grupo: grupoDoTipo(inv.tipo),
+      valor: c2(r.bruto), guardado: c2(r.custo), rendimento: c2(r.ganho), semIR: c2(r.liquido),
+      ...(r.qtd > 0 ? { qtd: Math.round(r.qtd * 1e6) / 1e6 } : {}),
+      ...(inv.tipo === "rv" && inv.cotacao?.data ? { cotacaoDe: inv.cotacao.data } : {}),
+    })),
+  };
+}
+// Só grava de uma leitura boa: a carteira abriu, as taxas chegaram agora (sem falha) e nenhum investimento ficou sem taxa.
+export const podeGravarResumo = ({ carregado, buscando, falhou, carteira }) => !!carregado && !buscando && !falhou && !!carteira && !carteira.semTaxa;
 
 /* ---------------- buscar taxas e preços ---------------- */
 
