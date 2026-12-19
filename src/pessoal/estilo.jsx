@@ -156,6 +156,32 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 }
 @media (prefers-reduced-motion:reduce){.mc-moeda3d{display:none}}
 
+/* ---------------- cartão verde que encolhe ao rolar (19/12/2026) ----------------
+   Ele fica preso no alto (sticky) e a borda de baixo acompanha a lista até virar uma faixa; os filtros grudam logo embaixo.
+   O JS (pessoal/encolhe.js) só dá --p (0 aberto, 1 faixa), --enc-corte e o lugar do porquinho (--pq-*).
+   O cartão nunca muda de altura de verdade (só é recortado), então a lista não pula. */
+.mc-pagina{--enc-t:10px;--enc-h1:72px;--enc-gap:12px;--enc-rot-y:-11px;--enc-num-y:-20px;--enc-raio:30px}
+.mc-pagina.mc-larga{--enc-t:94px;--enc-h1:82px;--enc-gap:16px;--enc-rot-y:-15px;--enc-num-y:-28px;--enc-raio:32px}
+.mc-encolhe{--p:0;position:sticky;top:var(--enc-t);z-index:7}
+.mc-encolhe[data-encolhendo]{clip-path:inset(-64px 0 var(--enc-corte,0px) 0 round 0 0 calc(var(--enc-raio) - 6px * var(--p)) calc(var(--enc-raio) - 6px * var(--p)))}
+.mc-encolhe .mc-heroi3-linha,.mc-encolhe .mc-heroi3-txt > .mc-heroi3-pil,.mc-encolhe .mc-heroi-pils{opacity:calc(1 - var(--p) * 3.2)}
+.mc-encolhe .mc-olho{opacity:calc(1 - var(--p) * 2)}
+.mc-encolhe[data-faixa] .mc-heroi3-linha,.mc-encolhe[data-faixa] .mc-heroi3-pil,.mc-encolhe[data-faixa] .mc-olho{pointer-events:none;visibility:hidden}
+.mc-encolhe .mc-hero-topo2{translate:0 calc(var(--p) * var(--enc-rot-y))}
+.mc-encolhe .mc-hero-rot{transform-origin:0 50%;scale:calc(1 - .14 * var(--p))}
+.mc-encolhe .mc-hero-num{transform-origin:0 0;translate:0 calc(var(--p) * var(--enc-num-y));scale:calc(1 - .5 * var(--p))}
+.mc-encolhe > .mc-porco3d{translate:var(--pq-x,0px) var(--pq-y,0px);scale:var(--pq-s,1)}
+.mc-encolhe > .mc-porco3d::before,.mc-encolhe > .mc-porco3d::after,.mc-encolhe > .mc-heroi3-bola,.mc-encolhe > .mc-heroi3-sombra{opacity:calc(1 - var(--p) * 2.5)}
+.mc-encolhe > .fx-enfeite,.mc-encolhe[data-faixa] > .mc-moeda3d{opacity:calc(1 - var(--p) * 6)}
+/* na faixa as luzinhas de Natal sairiam por cima do texto: elas se apagam enquanto o cartão encolhe */
+.mc-encolhe .fx-pisca{opacity:calc(1 - var(--p) * 1.4)}
+/* filtros: grudam embaixo da faixa; o fundinho creme atrás deles cobre a lista que passa por baixo */
+.mc-pagina .mc-lista-card{display:flow-root}
+.mc-pagina .mc-encolhe ~ .mc-fbar{position:sticky;top:calc(var(--enc-t) + var(--enc-h1) + var(--enc-gap));z-index:6;margin-top:var(--enc-gap)}
+.mc-pagina .mc-encolhe ~ .mc-fbar::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;bottom:-8px;pointer-events:none;
+  height:calc(100% + 8px + var(--enc-t) + var(--enc-h1) + var(--enc-gap));background:var(--o-bg)}
+.mc-pagina.mc-larga .mc-encolhe ~ .mc-fbar::before{left:-10px;right:-10px}
+
 /* ---------------- filtros ---------------- */
 .mc-fbar{display:flex;align-items:center;gap:8px;margin-top:12px}
 .mc-chips{display:flex;align-items:center}
@@ -573,6 +599,7 @@ html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, va
    "Para onde foi"; embaixo a lista e, ao lado, o "A pagar" (ou o lançamento aberto). Colunas 1,3 : 1. */
 .mc-larga.mc-wrap{padding:26px 32px 28px}
 .mc-larga .mc-cab{gap:14px;min-height:46px;margin-bottom:22px}
+.mc-pagina.mc-larga > .mc-cab{position:sticky;top:0;z-index:9;margin-top:-26px;padding:26px 0 16px;margin-bottom:6px;background:var(--o-bg)}
 .mc-larga .mc-periodo{flex:0 0 auto;height:46px;padding:0 3px;border-radius:23px;gap:2px}
 .mc-larga .mc-periodo > .mc-ib{width:40px;height:40px;background:transparent}
 .mc-larga .mc-per-bt{min-width:140px;padding:0 8px;font-size:15px;gap:6px}
@@ -615,11 +642,10 @@ html[data-epoca] .mc-larga .mc-corpo{margin-top:34px}
 .mc-heroi-pils .mc-heroi3-pil:has(svg){padding-left:11px}
 /* Mac: à esquerda o cartão verde e a lista; à direita, do topo até embaixo, "Para onde foi" (ou o lançamento aberto) */
 .mc-larga .mc-corpo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
-.mc-larga .mc-corpo > .mc-heroi-mac{grid-column:1;grid-row:1}
-.mc-larga .mc-lista-card{grid-column:1;grid-row:2}
-.mc-larga .mc-lado{grid-column:2;grid-row:1 / span 2}
+.mc-larga .mc-lista-card{grid-column:1;grid-row:1}
+.mc-larga .mc-lado{grid-column:2;grid-row:1}
 /* sticky prende as janelas abertas daqui (categoria, data) numa camada: z-index acima do porquinho, luzinhas e filtros (e da barra lateral, 30) */
-.mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;z-index:31;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
+.mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:var(--enc-t,16px);z-index:31;max-height:calc(100vh - var(--enc-t,16px) - 16px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
 .mc-lado::-webkit-scrollbar{display:none}
 .mc-larga .mc-t{font-size:14.5px;line-height:1.22;white-space:normal;overflow-wrap:anywhere}
 .mc-lado-dica{color:var(--o-faint);font-size:12.5px;font-weight:700;text-align:center;padding:0 12px}

@@ -20,6 +20,7 @@ import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
+import { useCartaoEncolhe } from "./encolhe.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -119,6 +120,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const largaInterna = useLarga();
   const larga = largaProp ?? largaInterna;
   const [prefs] = usePrefs();
+  // cartão verde que encolhe ao rolar a lista (fica preso no alto e vira uma faixa)
+  const [cartaoEl, setCartaoEl] = useState(null);
+  useCartaoEncolhe(cartaoEl, larga);
 
   // o app sempre abre no período de HOJE (mês, semana ou dia, conforme a preferência)
   const [periodo, setPeriodo] = useState(() => periodoCom(prefs.periodo));
@@ -639,7 +643,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const hero = larga ? (
     // Mac (proposta de dezembro): o mesmo cartão do celular, mais largo, com o porquinho grande à direita.
     // Com categorias no filtro, mostra a soma delas (pago e a pagar), como antes.
-    <section className={"mc-heroi3 mc-heroi-mac" + (somaCats ? "" : res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
+    <section ref={setCartaoEl} className={"mc-heroi3 mc-heroi-mac mc-encolhe" + (somaCats ? "" : res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
       <Enfeite />
       <span className="mc-heroi3-bola" aria-hidden="true" />
@@ -669,7 +673,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     </section>
   ) : (
     // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
-    <section className={"mc-heroi3" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
+    <section ref={setCartaoEl} className={"mc-heroi3 mc-encolhe" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
       <Pisca />
       <Enfeite />
       <span className="mc-heroi3-bola" aria-hidden="true" />
@@ -848,7 +852,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const nomeOpcaoPeriodo = (tipo) => nomePeriodo(periodoCom(tipo));
 
   return (
-    <div className={"mc-wrap" + (larga ? " mc-larga" : "") + (selecionando ? " mc-selecionando" : "")}>
+    <div className={"mc-wrap mc-pagina" + (larga ? " mc-larga" : "") + (selecionando ? " mc-selecionando" : "")}>
       <MCStyles />
 
       {/* topo numa linha só. Celular: porquinho, mês, busca e Configurações. Mac: título, quantos, mês, busca e Lançar */}
@@ -918,11 +922,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         )}
       </header>
 
-      {!larga && hero}
-
       <div className="mc-corpo">
-        {larga && hero}
         <section className="mc-lista-card">
+          {/* o cartão verde mora aqui dentro pra ficar preso no alto enquanto a lista rola (e os filtros logo embaixo dele) */}
+          {hero}
           <div className="mc-fbar">
             {selecionando ? (
               <div className="mc-chips mc-fpill">
