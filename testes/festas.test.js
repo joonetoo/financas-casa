@@ -188,7 +188,11 @@ describe("aparência da época", () => {
     localStorage.setItem("oink-festa-natal-2026", "visto");
     await montar(dia(2026, 12, 10, 9));
     expect(document.documentElement.dataset.epoca).toBe("natal");
-    expect(document.querySelector(".mc-hero [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    expect(document.querySelector(".mc-heroi3 [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    // o porquinho 3D vem depois das luzinhas e fica na frente delas (pedido do Joel), sem texto pro leitor de tela
+    const porco = document.querySelector(".mc-heroi3 .mc-porco3d");
+    expect(porco.getAttribute("alt")).toBe("");
+    expect(document.querySelector(".mc-heroi3 [data-pisca]").compareDocumentPosition(porco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector(".fx-logo-gorro")).toBeTruthy();
     expect(document.querySelector(".fx-fundo-ano")).toBe(null);
     await desmontar();

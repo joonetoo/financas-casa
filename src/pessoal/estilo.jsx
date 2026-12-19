@@ -127,6 +127,36 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-mini.s small i{background:var(--o-rosa)}
 .mc-mini.a small i{background:#FFD66B}
 .mc-mini b{font-size:14.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* celular (proposta de dezembro): cartão verde mais baixo e o porquinho 3D saindo por cima.
+   O porquinho fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
+.mc-heroi3{position:relative;margin-top:30px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
+.mc-heroi3-bola{position:absolute;right:12px;top:10px;width:160px;height:160px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+.mc-heroi3-sombra{position:absolute;right:38px;bottom:16px;width:104px;height:16px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+.o-porco3d{display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.mc-porco3d{position:absolute;right:-22px;top:-42px;width:216px;height:216px;z-index:4;transform-origin:50% 92%}
+.mc-porco3d.aperta{animation:mc-aperta .5s var(--o-chega) .2s}
+/* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 3) */
+.mc-moeda3d{position:absolute;right:86px;top:-62px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
+  background:radial-gradient(circle at 36% 30%,#F7DA78,#D29E22 62%,#A87512);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);animation:mc-moeda3d .62s cubic-bezier(.5,0,.75,0)}
+@keyframes mc-moeda3d{0%{opacity:0;transform:translateY(-14px)}18%{opacity:1}100%{opacity:1;transform:translateY(46px)}}
+.mc-heroi3-txt{position:relative;z-index:5;max-width:min(198px,calc(100% - 124px))}
+.mc-hero-topo2{display:flex;align-items:center;gap:8px;min-height:34px}
+.mc-hero-topo2 .mc-hero-rot{font-size:13.5px;opacity:.9}
+.mc-heroi3 .mc-olho{position:relative;width:34px;height:34px;background:rgba(255,255,255,.14);color:inherit}
+.mc-heroi3 .mc-olho::after{content:"";position:absolute;inset:-5px}
+.mc-heroi3 .mc-olho:focus-visible{outline-color:var(--o-sobre)}
+.mc-heroi3 .mc-hero-num{display:flex;align-items:flex-end;gap:6px;margin-top:6px;line-height:1;color:var(--o-sobre)}
+.mc-heroi3-linha{display:flex;flex-wrap:wrap;column-gap:4px;margin-top:9px;font-size:12.5px;font-weight:700;opacity:.86}
+.mc-heroi3-linha span{white-space:nowrap}
+.mc-heroi3-pil{display:inline-flex;align-items:center;gap:7px;height:36px;margin-top:12px;padding:0 14px 0 11px;border-radius:18px;background:rgba(255,255,255,.13);
+  font-size:13px;font-weight:800;white-space:nowrap}
+@media (max-width:374px){
+  .mc-porco3d{width:184px;height:184px;right:-24px;top:-30px}
+  .mc-heroi3-txt{max-width:calc(100% - 108px)}
+  .mc-heroi3-bola{width:136px;height:136px;right:14px;top:14px}
+  .mc-heroi3-sombra{right:34px;width:88px}
+}
+@media (prefers-reduced-motion:reduce){.mc-porco3d.aperta{animation:none}.mc-moeda3d{display:none}}
 /* cartão verde sozinho (a aba Investimentos usa esta peça) */
 .mc-hero-card{position:relative;overflow:hidden;border-radius:30px;padding:16px 18px;background:var(--o-heroi);color:var(--o-sobre)}
 .mc-hero-card .mc-hero-num{font-size:40px;margin:6px 0 10px}

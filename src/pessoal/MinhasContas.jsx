@@ -4,8 +4,9 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   LayoutGrid, Tags, History, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat,
+  Icone, nomeCat, Relogio,
 } from "../visual/Icone.jsx";
+import PORCO_PARADO from "../visual/img/porquinho-parado.webp";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
@@ -178,6 +179,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const doMesTodos = useMemo(() => doPeriodo(lancs, periodo, prefs.ordem), [lancs, periodo, prefs.ordem]);
   const tot = useMemo(() => totais(doMesTodos), [doMesTodos]);
   const aPagar = useMemo(() => totais(doMesTodos.filter((l) => !l.pago)).saidas, [doMesTodos]);
+  // quantas contas formam o "A pagar" (mesma regra do total: saídas não pagas que contam na soma)
+  const nAPagar = useMemo(() => doMesTodos.filter((l) => !l.pago && l.tipo !== "receita" && !l.foraSoma).length, [doMesTodos]);
   const visiveis = useMemo(
     () => doMesTodos.filter((l) =>
       (estado === "todas" || (estado === "receitas" ? l.tipo === "receita" : estado === "pagas" ? l.pago : !l.pago)) &&
@@ -512,8 +515,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
   const hoje = hojeISO();
   const res = tot.resultado;
+  const mesHero = MESES[Number(periodo.de.slice(5, 7)) - 1].toLowerCase();
   const rotHero = periodo.tipo === "mes"
-    ? (res < 0 ? "Faltam pra fechar o mês" : "Sobra no mês")
+    ? (res < 0 ? `Faltam pra fechar ${mesHero}` : `Sobra em ${mesHero}`)
     : (res < 0 ? "Faltam no período" : "Sobra no período");
   const [inteiro, centavos] = fmtValor(Math.abs(res)).split(",");
   const comSinal = (n) => (n < 0 ? "−" : n > 0 ? "+" : "") + v(Math.abs(n));
@@ -553,7 +557,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         {mini("a", "A pagar", comSinal(somaCats.apagar))}
       </div>
     </div>
-  ) : (
+  ) : larga ? (
     <div className={"mc-hero o-heroi" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")}>
       <Pisca />
       <div className="mc-hero-topo"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
@@ -564,6 +568,23 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         {mini("a", "A pagar", v(aPagar))}
       </div>
     </div>
+  ) : (
+    // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
+    <section className={"mc-heroi3" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
+      <Pisca />
+      <span className="mc-heroi3-bola" aria-hidden="true" />
+      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
+      <img key={moedaCaindo} className={"o-porco3d mc-porco3d" + (moedaCaindo > 0 ? " aperta" : "")} src={PORCO_PARADO} alt="" width="216" height="216" decoding="async" />
+      <div className="mc-heroi3-txt">
+        <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
+        {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
+        <div className="mc-heroi3-linha mc-vl" key={oculto ? "lo" : "lv"}><span>Entrou {v(tot.entradas)}</span> <span>· Saiu {v(tot.saidas)}</span></div>
+        <span className="mc-heroi3-pil mc-vl" key={oculto ? "po" : "pv"}>
+          <Relogio size={16} /> A pagar {v(aPagar)}{nAPagar > 0 && ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}`}
+        </span>
+      </div>
+    </section>
   );
 
   // cartão "Para onde foi" (coluna da direita, só no Mac)

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Mail, Lock, Hourglass, Ban } from "./visual/Icone.jsx";
 import { supabase, erroDoLinkNaChegada } from "./supa.js";
 import { perfilDoEmail, emailPodeEntrar } from "./perfil.js";
-import { TemaStyles, useTemaNoDocumento, lerPrefs, IconeOink } from "./tema.jsx";
+import { TemaStyles, useTemaNoDocumento, lerPrefs } from "./tema.jsx";
+import PORCO_PARADO from "./visual/img/porquinho-parado.webp";
 
 // Tela de entrada (login) — mockup aprovado em 2026-10-06.
 // Link no e-mail OU código de 6 números (o código é o caminho garantido no
@@ -231,7 +232,9 @@ export default function TelaEntrada({ estadoFixo }) {
       <div className="oe-tela">
         {est === "entrar" && (
           <div className="oe-marca">
-            <IconeOink size={104} />
+            <div className="oe-porco-caixa" aria-hidden="true">
+              <img className="oe-porco" src={PORCO_PARADO} alt="" width="340" height="340" decoding="async" />
+            </div>
             <div className="oe-logo oink-logo">oink<i>.</i></div>
             <div className="oe-frase">suas contas sem susto</div>
           </div>
@@ -253,7 +256,22 @@ const CSS = `
 .oe-tela{position:relative;width:100%;max-width:492px;min-height:100%;display:flex;flex-direction:column;align-items:stretch;
   padding:calc(24px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
 .oe-marca{flex:1;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 0 36px;animation:oe-chega .5s var(--o-chega)}
+/* o porquinho 3D: no celular numa faixa verde que ocupa o alto da tela (como o quadro); no Mac, solto acima do logo */
+.oe-porco-caixa{position:relative;display:flex;align-items:flex-end;justify-content:center}
+.oe-porco{display:block;width:220px;height:220px;pointer-events:none;user-select:none;-webkit-user-drag:none}
 .oe-logo{font-size:60px;margin-top:20px;color:var(--o-ink)}
+@media (max-width:767px){
+  .oe-entrar .oe-bola{display:none}
+  .oe-entrar .oe-tela{padding-top:0}
+  .oe-entrar .oe-marca{flex:0 0 auto;min-height:0;align-items:flex-start;justify-content:flex-start;padding:0 8px 22px}
+  .oe-porco-caixa{align-self:stretch;margin:0 -24px;height:clamp(240px,42vh,452px);padding-top:env(safe-area-inset-top);border-radius:0 0 44px 44px;
+    background:var(--o-heroi);overflow:hidden}
+  .oe-porco-caixa::before{content:"";position:absolute;left:50%;top:54%;width:82%;max-width:320px;aspect-ratio:1;border-radius:50%;background:var(--o-heroi2);transform:translate(-50%,-50%)}
+  .oe-porco-caixa::after{content:"";position:absolute;left:50%;bottom:6%;width:34%;height:16px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(6px);transform:translateX(-50%)}
+  .oe-porco{position:relative;z-index:1;width:auto;height:96%;aspect-ratio:1;margin-bottom:-4%}
+  .oe-entrar .oe-logo{font-size:50px;margin-top:26px;line-height:1}
+  .oe-entrar .oe-frase{font-size:17px;margin-top:6px;color:var(--o-soft);font-weight:800}
+}
 .oe-frase{color:var(--o-soft);font-weight:700;font-size:16px;margin-top:8px}
 .oe-cartao{display:flex;flex-direction:column;align-items:stretch;background:var(--o-sf);border-radius:32px;padding:22px 20px 20px;animation:oe-sobe .55s var(--o-chega)}
 @keyframes oe-chega{from{opacity:0;transform:translateY(10px)}}

@@ -120,7 +120,11 @@ export const CSS_CASA = `
 .fc-hero-rs{font-size:.42em;font-weight:800;letter-spacing:0;opacity:.75}
 .fc-hero-valor{display:inline-flex;align-items:baseline}
 .fc-hero-cent{font-size:.5em;opacity:.7}
-.fc-hero-porco{display:flex;flex-shrink:0}
+.fc-hero-resumo{position:relative}
+.fc-porco3d{position:absolute;right:-16px;top:-6px;width:156px;height:156px;z-index:3}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:38px}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 118px)}
+.fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:124px}
 .fc-hero-divide{display:flex;gap:4px;height:8px;margin:14px 0 10px}
 .fc-hero-divide i{display:block;height:100%;min-width:8px;border-radius:4px;transform-origin:left center;animation:fc-cresce .7s var(--o-chega) .1s backwards}
 .fc-div-a{background:var(--o-lima-base)}
@@ -329,7 +333,10 @@ export const CSS_CASA = `
   .fc-hero{flex:1 1 360px;max-width:400px;min-width:0;padding:20px 20px 12px}
   .fc-hero-eyebrow{margin-bottom:8px}
   .fc-hero-number{font-size:50px}
-  .fc-hero-porco{display:none}
+  .fc-porco3d{display:none}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:0}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:none}
+  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:0}
   .fc-hero-divide{margin:16px 0 8px}
   .fc-pessoas{display:flex;flex-direction:column;gap:0}
   .fc-pes{grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto;grid-template-areas:"av nome valor" "av nota valor";column-gap:11px;row-gap:0;
