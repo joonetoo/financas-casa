@@ -2,19 +2,19 @@
 // "esqueleto" do app (telas/botões), nunca os dados: esses continuam vindo
 // sempre da rede. Estratégia: tenta a rede primeiro (sempre a versão mais
 // nova quando tem internet); sem internet, cai pro que já foi guardado.
-const CACHE = "oink-shell-029f0791f8";
+const CACHE = "oink-shell-7dad052431";
 const ARQUIVOS = [
   "./",
   "./index.html",
-  "./assets/index-B2-q2T8V.js",
+  "./assets/index-BeW_3H5s.js",
   "./assets/index-BwUxfZeh.css",
-  "./assets/Investimentos-BVcXIYVO.js",
+  "./assets/Investimentos-Dut2VxvL.js",
   "./assets/arte-BmrlRvnG.js",
   "./manifest.json",
-  "./oink-favicon-32.png",
-  "./oink-192.png",
-  "./oink-512.png",
-  "./oink-apple-180.png"
+  "./porquinho-favicon-32.png",
+  "./porquinho-192.png",
+  "./porquinho-512.png",
+  "./porquinho-apple-180.png"
 ];
 
 self.addEventListener("install", (e) => {
