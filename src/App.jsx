@@ -13,22 +13,11 @@ import {
   idDaCopiaDeConflito, decidirLinhaLida, casaValida, legadoValido, valorDoCampoEditavel,
 } from "./sinc.js";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from "recharts";
-import {
   Plus,
   Trash2,
   ChevronRight,
   ChevronLeft,
   ChevronDown,
-  Home as HomeIcon,
   X,
   Check,
   Eye,
@@ -193,7 +182,6 @@ const semRS = (texto) => String(texto).replace(/^(-?)R\$\s?/, "$1");
 // nome curto das categorias nos chips do celular (o nome inteiro continua no Mac e nas listas)
 const CAT_CURTO = { servicos: "Serviços", feira: "Feira", combustivel: "Combustível", comprasCasa: "Compras" };
 
-const PERSON_COLORS = { joel: "#4CC38A", antonio: "#7FB0B8" };
 
 /* ------------------------------------------------------------------ */
 /* Ícones das categorias (SVG inline, sem dependência externa)         */
@@ -372,28 +360,6 @@ function EditableAmount({ value, onCommit, align = "right", className = "", mask
       {mask ? "••••••" : fmt(value)}
       {lapis && <Pencil size={13} strokeWidth={2.4} aria-hidden="true" className="fc-lapis" />}
     </button>
-  );
-}
-
-// O balão padrão do recharts é branco com texto preto — no tema escuro ele
-// aparece como um retângulo de luz no meio do gráfico. Este usa a superfície
-// elevada do app e lista só as categorias com valor no mês (das oito, quase
-// sempre a metade está zerada).
-function ChartTooltip({ active, payload, label, money }) {
-  if (!active || !payload || payload.length === 0) return null;
-  const itens = payload.filter((p) => Number(p.value) > 0);
-  if (itens.length === 0) return null;
-  return (
-    <div className="fc-chart-tip">
-      <div className="fc-chart-tip-title">{label}</div>
-      {itens.map((p) => (
-        <div className="fc-chart-tip-row" key={p.dataKey}>
-          <span className="fc-chart-tip-dot" style={{ background: p.color }} />
-          <span className="fc-chart-tip-name">{p.dataKey}</span>
-          <span className="fc-chart-tip-val fc-tabular">{money(p.value)}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 

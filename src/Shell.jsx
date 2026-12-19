@@ -4,7 +4,7 @@ import FinancasCasa, { STORAGE_KEY as CHAVE_CASA } from "./App.jsx";
 import MinhasContas from "./pessoal/MinhasContas.jsx";
 import Investimentos from "./invest/Investimentos.jsx";
 import Configuracoes, { AvisoDesfazerGeral } from "./Configuracoes.jsx";
-import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula, Protecao } from "./tema.jsx";
+import { TemaStyles, useTemaNoDocumento, usePilula, Protecao } from "./tema.jsx";
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";

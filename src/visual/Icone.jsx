@@ -23,7 +23,6 @@ export function Icone({ nome, size = 20, className, style, color, titulo }) {
 // Desenho da categoria da Minhas contas (chave salva → Solar) e da Contas da casa.
 export const nomeCat = (chave) => CAT[chave] || CAT.lista;
 export const nomeCatCasa = (chave) => CAT_CASA[chave] || CAT_CASA.contas;
-export const CHAVES_CAT = Object.keys(CAT);
 
 // Os mesmos nomes que o app importava do lucide-react: cada arquivo só troca de onde importa.
 const feito = (antigo) => {

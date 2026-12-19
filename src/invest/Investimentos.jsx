@@ -5,7 +5,7 @@ import {
 import { useDocNuvem, registrar } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
 import { CampoData } from "../pessoal/MinhasContas.jsx";
-import { Carregando, SemInternet, usePilula, IconeOink } from "../tema.jsx";
+import { Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { Pisca, LogoPorco } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import Calculadora, { CVStyles } from "./Calculadora.jsx";
