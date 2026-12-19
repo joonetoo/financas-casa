@@ -18,6 +18,8 @@ export const TROCA = {
   Filtro: "filter", Relogio: "clock-circle", TresPontos: "menu-dots", Caneta2: "pen-2", Calendario: "calendar",
   // etapa 4 (Mac): status de salvamento na barra lateral e "Entrou" no cartão verde
   Nuvem: "cloud-check", NuvemAviso: "danger-triangle", Sobe: "course-up",
+  // aba Investimentos nova (dezembro de 2026): desenho de cada tipo de investimento e "atualizar cotação"
+  Cofre: "safe-2", Nota: "banknote-2", Predios: "buildings-2", Predio: "buildings", Barras: "chart-2", Atualizar: "refresh-circle",
 };
 
 // Categorias da Minhas contas: a chave é o que fica salvo (categoria.icone) e NUNCA muda; só o desenho muda.
