@@ -128,7 +128,7 @@ export function useTemaNoDocumento() {
 export function TemaStyles() {
   return (
     <style>{`
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Fredoka:wght@500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Fredoka:wght@600&display=swap');
 
 /* ---------------- cores ---------------- */
 html[data-tema="escuro"]{
