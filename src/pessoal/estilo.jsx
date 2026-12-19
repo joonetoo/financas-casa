@@ -618,7 +618,8 @@ html[data-epoca] .mc-larga .mc-corpo{margin-top:34px}
 .mc-larga .mc-corpo > .mc-heroi-mac{grid-column:1;grid-row:1}
 .mc-larga .mc-lista-card{grid-column:1;grid-row:2}
 .mc-larga .mc-lado{grid-column:2;grid-row:1 / span 2}
-.mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
+/* sticky prende as janelas abertas daqui (categoria, data) numa camada: z-index acima do porquinho, luzinhas e filtros (e da barra lateral, 30) */
+.mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;z-index:31;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
 .mc-lado::-webkit-scrollbar{display:none}
 .mc-larga .mc-t{font-size:14.5px;line-height:1.22;white-space:normal;overflow-wrap:anywhere}
 .mc-lado-dica{color:var(--o-faint);font-size:12.5px;font-weight:700;text-align:center;padding:0 12px}
