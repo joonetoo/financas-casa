@@ -2,13 +2,13 @@
 // "esqueleto" do app (telas/botões), nunca os dados: esses continuam vindo
 // sempre da rede. Estratégia: tenta a rede primeiro (sempre a versão mais
 // nova quando tem internet); sem internet, cai pro que já foi guardado.
-const CACHE = "oink-shell-a722a5a7b5";
+const CACHE = "oink-shell-bbba4cde60";
 const ARQUIVOS = [
   "./",
   "./index.html",
-  "./assets/index-Cfy2X2Fz.js",
+  "./assets/index-DUuA0qXl.js",
   "./assets/index-BwUxfZeh.css",
-  "./assets/Investimentos-Cv1YgmIM.js",
+  "./assets/Investimentos-n7n84MJv.js",
   "./assets/arte-BmrlRvnG.js",
   "./manifest.json",
   "./porquinho-favicon-32.png",
