@@ -130,6 +130,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const [sel, setSel] = useState(() => new Set());
   const [escolhendoCatSel, setEscolhendoCatSel] = useState(false);
   const [moedaCaindo, setMoedaCaindo] = useState(0);
+  const [festa, setFesta] = useState(0); // o porquinho comemora: lançou ou marcou pago/recebido
   const [novoId, setNovoId] = useState(null); // linha recém-lançada: pisca uma vez (só aparência)
   useEffect(() => {
     if (!novoId) return undefined;
@@ -247,6 +248,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     irPara(p.data);
     setNovoId(p.id);
     setMoedaCaindo((n) => n + 1);
+    setFesta((n) => n + 1);
     mostrarToast(`${p.desc} lançado`, () => {
       trocar(novos, []);
       registrarLanc("desfez", `Você desfez o lançamento de ${p.desc}`, novos, []);
@@ -349,6 +351,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     const verbo = item.tipo === "receita" ? (novo.pago ? "marcou como recebido" : "desmarcou o recebido de")
       : (novo.pago ? "marcou como pago" : "desmarcou o pago de");
     registrarLanc(novo.pago ? "pagou" : "despagou", `Você ${verbo} ${nomeCompleto(item)}`, [item], [novo]);
+    if (novo.pago) setFesta((n) => n + 1);
     // desmarcar costuma ser toque sem querer: dá 10 s pra voltar
     if (!novo.pago) {
       mostrarToast(`${item.tipo === "receita" ? "Recebido desmarcado" : "Pago desmarcado"}: ${item.desc}`, () => {
@@ -615,7 +618,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       <span className="mc-heroi3-bola" aria-hidden="true" />
       <span className="mc-heroi3-sombra" aria-hidden="true" />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
-      <Porquinho className="o-porco3d mc-porco3d" />
+      <Porquinho className="o-porco3d mc-porco3d" pulo={festa} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
         {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}

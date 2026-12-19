@@ -150,7 +150,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 /* nas épocas ele usa chapéu: o cartão desce um pouco e o porquinho também, pro chapéu não encostar no topo */
 html[data-epoca] .mc-heroi3{margin-top:46px}
 html[data-epoca] .mc-porco3d{top:-30px}
-.mc-porco3d.aperta{animation:mc-aperta .5s var(--o-chega) .2s}
 /* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 3) */
 .mc-moeda3d{position:absolute;right:86px;top:-62px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
   background:radial-gradient(circle at 36% 30%,#F7DA78,#D29E22 62%,#A87512);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);animation:mc-moeda3d .62s cubic-bezier(.5,0,.75,0)}
@@ -173,7 +172,7 @@ html[data-epoca] .mc-porco3d{top:-30px}
   .mc-heroi3-bola{width:136px;height:136px;right:14px;top:14px}
   .mc-heroi3-sombra{right:34px;width:88px}
 }
-@media (prefers-reduced-motion:reduce){.mc-porco3d.aperta{animation:none}.mc-moeda3d{display:none}}
+@media (prefers-reduced-motion:reduce){.mc-moeda3d{display:none}}
 /* cartão verde sozinho (a aba Investimentos usa esta peça) */
 .mc-hero-card{position:relative;overflow:hidden;border-radius:30px;padding:16px 18px;background:var(--o-heroi);color:var(--o-sobre)}
 .mc-hero-card .mc-hero-num{font-size:40px;margin:6px 0 10px}

@@ -3,7 +3,7 @@
 // (producao-de-videos/animacao-3d/projetos/004. porquinho-oink). Só aparência: não lê nem grava dado.
 // As peças têm a câmera mais aberta que a imagem parada antiga (o boneco ocupa 87,5%), então o palco
 // é 1/0,875 maior que a caixa, com o mesmo centro: o boneco fica do tamanho e no lugar de antes.
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useEpocaAtual } from "../festas/Epoca.jsx";
 import corpoComum from "./img/vivo/corpo-largo.webp";
 import corpoNatal from "./img/vivo/corpo-natal.webp";
@@ -46,28 +46,113 @@ const Peca = ({ src, className = "" }) => (
   <img className={className} src={src} alt="" width="640" height="640" decoding="async" draggable="false" />
 );
 
-// tam (px) é opcional: sem ele, quem usa dá o tamanho pelo CSS (className)
-export default function Porquinho({ tam, humor = "parado", epoca, className = "" }) {
+const semMovimento = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// as curvas do app (tema.jsx: --o-chega e --o-muda), sem quique
+const CHEGA = "cubic-bezier(.16,1,.3,1)";
+const MUDA = "cubic-bezier(.65,0,.35,1)";
+
+// tam (px) é opcional: sem ele, quem usa dá o tamanho pelo CSS (className).
+// pulo: um número; cada vez que ele muda, o porquinho dá um pulinho curto (pagou, lançou).
+export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, className = "" }) {
   const daTela = useEpocaAtual();
   const p = pecasDoPorquinho(epoca !== undefined ? epoca : daTela, humor);
+  const raiz = useRef(null);
+  const corpo = useRef(null);
+  const [ativo, setAtivo] = useState(true); // na tela e com o app aberto
+  const [piscando, setPiscando] = useState(false);
+  const [todas, setTodas] = useState(false); // as outras caras, buscadas depois que a tela abriu
+
+  // fora da tela ou com o app escondido: tudo para (CSS pausado e sem piscar)
+  useEffect(() => {
+    const el = raiz.current;
+    let visivel = true;
+    let naTela = true;
+    const atualizar = () => setAtivo(visivel && naTela);
+    const vis = () => { visivel = document.visibilityState !== "hidden"; atualizar(); };
+    document.addEventListener("visibilitychange", vis);
+    let io;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(([e]) => { naTela = e.isIntersecting; atualizar(); });
+      io.observe(el);
+    }
+    vis();
+    const t = setTimeout(() => setTodas(true), 1500);
+    return () => { document.removeEventListener("visibilitychange", vis); io?.disconnect(); clearTimeout(t); };
+  }, []);
+
+  // pisca de vez em quando: a cada 4 a 7 s, sorteado, por uns 120 ms
+  useEffect(() => {
+    if (!ativo || p.humor !== "parado" || semMovimento()) return undefined;
+    let t;
+    const proximo = () => {
+      t = setTimeout(() => {
+        setPiscando(true);
+        t = setTimeout(() => { setPiscando(false); proximo(); }, 120);
+      }, 4000 + Math.random() * 3000);
+    };
+    proximo();
+    return () => { clearTimeout(t); setPiscando(false); };
+  }, [ativo, p.humor]);
+
+  // pulinho: sobe rápido e desce macio, sem quicar (só transform)
+  const primeiroPulo = useRef(pulo);
+  useEffect(() => {
+    if (pulo === primeiroPulo.current || semMovimento() || !corpo.current?.animate) return;
+    corpo.current.animate([
+      { transform: "translateY(0)", easing: CHEGA },
+      { transform: "translateY(-7%)", offset: 0.42, easing: MUDA },
+      { transform: "translateY(0)" },
+    ], { duration: 640, delay: 160 });
+  }, [pulo]);
+
+  // susto: treme um instante quando a cara muda pra susto
+  useEffect(() => {
+    if (p.humor !== "susto" || semMovimento() || !corpo.current?.animate) return;
+    corpo.current.animate([
+      { transform: "translateX(0)" }, { transform: "translateX(-1.2%)" }, { transform: "translateX(1.2%)" },
+      { transform: "translateX(-.8%)" }, { transform: "translateX(.6%)" }, { transform: "translateX(0)" },
+    ], { duration: 460, easing: "linear" });
+  }, [p.humor]);
+
+  const cara = (h) => (h === p.humor || todas) && (
+    <Peca key={h} src={CABECAS[h]} className={"pq-cara" + (h === p.humor && !(h === "parado" && piscando) ? " on" : "")} />
+  );
   return (
-    <span className={"pq " + className} aria-hidden="true" data-humor={p.humor} style={tam ? { width: tam, height: tam } : undefined}>
+    <span ref={raiz} className={"pq " + className} aria-hidden="true" data-humor={p.humor} data-quieto={ativo ? undefined : ""}
+      style={tam ? { width: tam, height: tam } : undefined}>
       <style>{CSS_PQ}</style>
-      <span className="pq-palco">
-        <Peca src={p.corpo} />
-        <Peca src={p.braco} />
-        <span className="pq-cab">
-          <Peca src={p.cabeca} />
-          {p.chapeu && <Peca src={p.chapeu} />}
+      <span className="pq-palco" ref={corpo}>
+        <span className="pq-resp">
+          <Peca src={p.corpo} />
+          <span className="pq-braco"><Peca src={p.braco} /></span>
+          <span className="pq-cab">
+            {cara("parado")}
+            {p.humor === "parado" && <Peca src={cabPisca} className={"pq-cara" + (piscando ? " on" : "")} />}
+            {cara("feliz")}
+            {cara("susto")}
+            {p.chapeu && <Peca src={p.chapeu} />}
+          </span>
         </span>
       </span>
     </span>
   );
 }
 
+// movimento só com transform e opacity (nada mexe no layout). Respira devagar, a cabeça acompanha,
+// o braço com a moeda balança de leve. Com "reduzir movimento" ele fica parado; fora da tela, pausa.
 const CSS_PQ = `
 /* :where = peso zero: o className de quem usa (posição, tamanho) sempre vale por cima */
 :where(.pq){position:relative;display:block;flex-shrink:0;pointer-events:none;user-select:none;-webkit-user-select:none}
 .pq-palco{position:absolute;inset:-7.1429%}
-.pq-palco img,.pq-palco>span{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;display:block;-webkit-user-drag:none}
+.pq-palco img,.pq-palco span{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;display:block;-webkit-user-drag:none}
+.pq-cara{opacity:0;transition:opacity .12s linear}
+.pq-cara.on{opacity:1}
+.pq-resp{transform-origin:50% 90%;animation:pq-resp 3.6s ease-in-out infinite}
+@keyframes pq-resp{50%{transform:scale(.994,1.016)}}
+.pq-cab{transform-origin:50% 58%;animation:pq-cab 3.6s ease-in-out infinite}
+@keyframes pq-cab{50%{transform:translateY(-1%) rotate(-1.4deg)}}
+.pq-braco{transform-origin:62% 64%;animation:pq-braco 2.9s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes pq-braco{50%{transform:rotate(-5deg)}}
+.pq[data-quieto] span{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.pq-resp,.pq-cab,.pq-braco{animation:none}.pq-cara{transition:none}}
 `;
