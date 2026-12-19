@@ -1756,20 +1756,15 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
         )}
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
-            {/* celular: o porquinho 3D sai por cima do cartão, na frente das luzinhas (some no Mac) */}
+            {/* celular: o enfeite de Carnaval/Páscoa fica em cima do cartão */}
             {!soLeitura && !larga && <Enfeite />}
-            {!soLeitura && !larga && <Porquinho className="o-porco3d fc-porco3d" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />}
             {!soLeitura && <section className="fc-hero o-heroi">
               <Pisca />
-              {/* Mac: o porquinho grande fica dentro do cartão, à direita (enfeites de época atrás dele) */}
-              {larga && (
-                <>
-                  <Enfeite />
-                  <span className="fc-hero-bola" aria-hidden="true" />
-                  <span className="fc-hero-sombra" aria-hidden="true" />
-                  <Porquinho className="o-porco3d fc-porco-mac" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />
-                </>
-              )}
+              {/* o porquinho fica dentro do cartão, à direita, em pé na sombra (enfeites de época atrás dele) */}
+              {larga && <Enfeite />}
+              <span className="fc-hero-bola" aria-hidden="true" />
+              <span className="fc-hero-sombra" aria-hidden="true" />
+              <Porquinho className="o-porco3d fc-porco-mac" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">
                   <span className="fc-hero-eyebrow">Total de {month.label}</span>

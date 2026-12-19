@@ -118,19 +118,17 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-hero-num.longo .mc-hero-int{font-size:34px}
 .mc-hero-num.longo .mc-hero-cent{font-size:18px;margin-bottom:4px}
 .mc-hero-num.longo .mc-hero-rs{font-size:15px;margin-bottom:6px}
-/* celular (proposta de dezembro): cartão verde mais baixo e o porquinho 3D saindo por cima.
-   O porquinho fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
-.mc-heroi3{position:relative;margin-top:30px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
-.mc-heroi3-bola{position:absolute;right:12px;top:10px;width:160px;height:160px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-.mc-heroi3-sombra{position:absolute;right:38px;bottom:16px;width:104px;height:16px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+/* celular: o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base, como no Mac), nunca solto no alto.
+   Ele fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
+.mc-heroi3{position:relative;margin-top:12px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
+.mc-heroi3-bola{position:absolute;right:6px;bottom:22px;width:144px;height:144px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+.mc-heroi3-sombra{position:absolute;right:30px;bottom:8px;width:96px;height:14px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
 .o-porco3d{display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
-/* 190 px: a cabeça dele (desenho novo, mais larga) começa onde a coluna do texto acaba */
-.mc-porco3d{position:absolute;right:-18px;top:-16px;width:190px;height:190px;z-index:4;transform-origin:50% 92%}
-/* nas épocas ele usa chapéu: o cartão desce um pouco e o porquinho também, pro chapéu não encostar no topo */
-html[data-epoca] .mc-heroi3{margin-top:46px}
-html[data-epoca] .mc-porco3d{top:-4px}
-/* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 3) */
-.mc-moeda3d{position:absolute;right:86px;top:-62px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
+.mc-porco3d{position:absolute;right:-6px;bottom:6px;width:168px;height:168px;z-index:4;transform-origin:50% 92%}
+/* Carnaval e Páscoa têm enfeite em cima do cartão: ele desce pra dar lugar */
+.mc-heroi3:has(> .fx-enfeite){margin-top:46px}
+/* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 4) */
+.mc-moeda3d{position:absolute;right:66px;top:-34px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
   background:radial-gradient(circle at 36% 30%,#F7DA78,#D29E22 62%,#A87512);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);animation:mc-moeda3d .62s cubic-bezier(.5,0,.75,0)}
 @keyframes mc-moeda3d{0%{opacity:0;transform:translateY(-14px)}18%{opacity:1}100%{opacity:1;transform:translateY(46px)}}
 .mc-heroi3-txt{position:relative;z-index:5;max-width:min(198px,calc(100% - 124px))}
@@ -145,11 +143,11 @@ html[data-epoca] .mc-porco3d{top:-4px}
 .mc-heroi3-pil{display:inline-flex;align-items:center;gap:7px;height:36px;margin-top:12px;padding:0 14px 0 11px;border-radius:18px;background:rgba(255,255,255,.13);
   font-size:13px;font-weight:800;white-space:nowrap}
 @media (max-width:374px){
-  .mc-porco3d{width:162px;height:162px;right:-12px;top:-8px}
-  html[data-epoca] .mc-porco3d{top:0}
+  .mc-porco3d{width:146px;height:146px}
   .mc-heroi3-txt{max-width:calc(100% - 108px)}
-  .mc-heroi3-bola{width:136px;height:136px;right:14px;top:14px}
-  .mc-heroi3-sombra{right:34px;width:88px}
+  .mc-heroi3-bola{width:126px;height:126px;right:4px}
+  .mc-heroi3-sombra{right:25px;width:84px}
+  .mc-moeda3d{right:55px}
 }
 @media (prefers-reduced-motion:reduce){.mc-moeda3d{display:none}}
 

@@ -121,10 +121,12 @@ export const CSS_CASA = `
 .fc-hero-valor{display:inline-flex;align-items:baseline}
 .fc-hero-cent{font-size:.5em;opacity:.7}
 .fc-hero-resumo{position:relative}
-.fc-porco3d{position:absolute;right:-16px;top:-6px;width:156px;height:156px;z-index:3}
-.fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:38px}
-.fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 118px)}
-.fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:124px}
+/* o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base); o texto ocupa a coluna da esquerda */
+.fc-hero.o-heroi::before{display:none}
+.fc-hero-bola{position:absolute;right:10px;bottom:18px;width:128px;height:128px;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
+.fc-hero-sombra{position:absolute;right:30px;bottom:6px;width:88px;height:14px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
+.fc-porco-mac{position:absolute;right:0;bottom:4px;width:148px;height:148px;z-index:4;transform-origin:50% 92%}
+.fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% - 132px)}
 .fc-hero-divide{display:flex;gap:4px;height:8px;margin:14px 0 10px}
 .fc-hero-divide i{display:block;height:100%;min-width:8px;border-radius:4px;transform-origin:left center;animation:fc-cresce .7s var(--o-chega) .1s backwards}
 .fc-div-a{background:var(--o-lima-base)}
@@ -328,17 +330,13 @@ export const CSS_CASA = `
   html[data-epoca="natal"] .fc-hero{padding-top:26px}
   .fc-hero-eyebrow{margin-bottom:4px;font-size:13px}
   .fc-hero-number{font-size:36px}
-  .fc-porco3d{right:-10px;top:-4px;width:128px;height:128px}
-  .fc-hero-resumo:has(.fc-porco3d) .fc-hero{margin-top:30px}
-  /* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa tem enfeite em cima do cartão): cartão e porquinho descem um pouco */
-  html[data-epoca] .fc-hero-resumo:has(.fc-porco3d){padding-top:14px}
-  html[data-epoca] .fc-porco3d{top:10px}
+  /* Carnaval e Páscoa têm enfeite em cima do cartão: ele desce pra dar lugar */
+  .fc-hero-resumo:has(> .fx-enfeite){padding-top:46px}
   .fc-hero-resumo > .fx-enfeite{top:2px}
-  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-total{max-width:calc(100% - 100px)}
-  .fc-hero-resumo:has(.fc-porco3d) .fc-hero-divide{margin-right:104px}
   .fc-hero-divide{margin:12px 0 8px}
-  .fc-pessoas{column-gap:14px}
-  .fc-pes{display:flex;align-items:center;gap:6px;padding:0;background:transparent}
+  /* Antonio e Joel um embaixo do outro, na coluna do texto (o porquinho fica à direita) */
+  .fc-pessoas{display:flex;flex-direction:column;gap:2px}
+  .fc-pes{display:flex;align-items:center;gap:6px;min-height:26px;padding:0;background:transparent}
   .fc-hero-avatar{display:none}
   .fc-pes-nome{font-size:12.5px;flex-shrink:0}
   .fc-hero-chip-value{font-size:14px}
@@ -364,7 +362,13 @@ export const CSS_CASA = `
   .fc-linha-txt b{font-size:15px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
   .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
   .fc-linha-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
-  @media (max-width:374px){ .fc-pessoas .fc-so-cel{display:none} }
+  @media (max-width:374px){
+    .fc-hero-number{font-size:32px}
+    .fc-porco-mac{width:128px;height:128px}
+    .fc-hero-bola{width:110px;height:110px;right:9px}
+    .fc-hero-sombra{right:26px;width:76px}
+    .fc-hero-topo, .fc-hero-divide, .fc-pessoas{max-width:calc(100% - 112px)}
+  }
   .fc-linha-editando .fc-icon-btn-solid{width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
 }
 
@@ -416,15 +420,16 @@ export const CSS_CASA = `
   html[data-epoca] .fc-hero-resumo:has(.fc-hero){margin-top:34px}
   .fc-hero{grid-area:hero;align-self:stretch;position:relative;min-width:0;min-height:256px;padding:22px 26px 14px;border-radius:32px;container-type:inline-size}
   .fc-hero > .fx-enfeite{top:-42px}
-  .fc-hero.o-heroi::before{display:none}
   html[data-epoca="natal"] .fc-hero{padding-top:34px}
-  .fc-hero-bola{position:absolute;bottom:26px;right:44px;width:min(214px,34cqw);height:min(214px,34cqw);border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-  .fc-hero-sombra{position:absolute;right:calc(4px + min(292px,46cqw) * .27);bottom:12px;width:calc(min(292px,46cqw) * .46);height:20px;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
-  .fc-porco-mac{position:absolute;bottom:4px;right:4px;width:min(292px,46cqw);height:min(292px,46cqw);z-index:4;transform-origin:50% 92%}
-  .fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% + 34px - min(292px,46cqw))}
+  /* Mac: o cartão da Casa é mais alto que o da Minhas contas, então o porquinho é maior aqui (--pq é o lado da caixa dele) */
+  .fc-hero > *{--pq:min(340px,54cqw)}
+  .fc-hero-bola{bottom:30px;right:calc(4px + var(--pq) * .13);width:calc(var(--pq) * .74);height:calc(var(--pq) * .74)}
+  .fc-hero-sombra{right:calc(4px + var(--pq) * .27);bottom:12px;width:calc(var(--pq) * .46);height:20px}
+  .fc-porco-mac{bottom:4px;right:4px;width:var(--pq);height:var(--pq)}
+  .fc-hero-topo, .fc-hero-divide, .fc-pessoas{max-width:calc(100% + 34px - var(--pq))}
   .fc-hero-eyebrow{margin-bottom:8px}
   .fc-hero-number{font-size:60px}
-  .fc-porco3d,.fc-hero-resumo > .fx-enfeite{display:none}
+  .fc-hero-resumo > .fx-enfeite{display:none}
   .fc-hero-divide{margin:16px 0 8px}
   .fc-pessoas{display:flex;flex-direction:column;gap:0}
   .fc-pes{grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto;grid-template-areas:"av nome valor" "av nota valor";column-gap:11px;row-gap:0;
@@ -433,7 +438,7 @@ export const CSS_CASA = `
   .fc-pes-nome{align-self:end;font-size:15px;font-weight:800;opacity:1}
   .fc-pes-nota{display:block;grid-area:nota;align-self:start;font-size:12px;font-weight:700;opacity:.75}
   /* cartão estreito (janela menor): some a notinha e o nome ocupa as duas linhas. Tem que vir DEPOIS das regras acima, senão elas ganham e o nome cai em cima da notinha */
-  @container (max-width:520px){ .fc-hero-number{font-size:48px} .fc-pes-nota{display:none} .fc-pes-nome{align-self:center;grid-row:1 / span 2} }
+  @container (max-width:520px){ .fc-hero > *{--pq:46cqw} .fc-hero-number{font-size:48px} .fc-pes-nota{display:none} .fc-pes-nome{align-self:center;grid-row:1 / span 2} }
   .fc-hero-chip-value{justify-self:end;padding-right:12px;font-size:15.5px}
   .fc-hero .fc-amount-btn{justify-self:end;flex-direction:row-reverse;justify-content:center;gap:7px;height:36px;padding:0 12px;border-radius:18px;background:rgba(255,255,255,.14)}
   .fc-hero .fc-amount-btn::after{inset:-4px}
