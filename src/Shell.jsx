@@ -8,6 +8,7 @@ import { TemaStyles, useTemaNoDocumento, IconeOink, usePilula, Protecao } from "
 import { CremeStyles } from "./visual/Creme.jsx";
 import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
+import BoasVindas, { boasPendentes, tutorialDaVersao } from "./BoasVindas.jsx";
 import AvisoFesta from "./festas/AvisoFesta.jsx";
 import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoTexto } from "./festas/Epoca.jsx";
 import AvisoVersao from "./AvisoVersao.jsx";
@@ -121,7 +122,9 @@ export default function Shell({ perfil }) {
   }, []);
 
   // novidades da versão: aparece uma vez por aparelho; Configurações → Novidades abre de novo
-  const [verNovidades, setVerNovidades] = useState(() => (perfil === "joel" || ehAntonio) && novidadesPendentes());
+  // nesta versão o tutorial de boas-vindas (src/BoasVindas.jsx) entra NO LUGAR do cartão: nunca os dois em seguida
+  const [verBoas, setVerBoas] = useState(() => (perfil === "joel" || ehAntonio) && boasPendentes());
+  const [verNovidades, setVerNovidades] = useState(() => (perfil === "joel" || ehAntonio) && !boasPendentes() && novidadesPendentes());
   // aviso de Natal (25 a 31/12) e de Ano novo (1 a 7/01): uma vez por aparelho por ano, pela data do aparelho.
   // Vem antes das Novidades. Se o app ficou aberto na virada do dia, confere de novo quando volta pra tela.
   const [festa, setFesta] = useState(() => avisoPendente());
@@ -134,7 +137,7 @@ export default function Shell({ perfil }) {
   // aparência de Natal / Ano novo (cores, pisca, balões): src/festas/Epoca.jsx
   const epoca = useEpoca();
   useEffect(() => {
-    const abrir = () => setVerNovidades(true);
+    const abrir = () => (tutorialDaVersao() ? setVerBoas(true) : setVerNovidades(true));
     window.addEventListener("oink-novidades", abrir);
     return () => window.removeEventListener("oink-novidades", abrir);
   }, []);
@@ -267,7 +270,8 @@ export default function Shell({ perfil }) {
         </Protecao>
       )}
       {festa && <AvisoFesta aviso={festa} onFechar={fecharFesta} />}
-      {verNovidades && !festa && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
+      {verBoas && !festa && <BoasVindas perfil={perfil} onFechar={(lista) => { setVerBoas(false); if (lista) setVerNovidades(true); }} />}
+      {verNovidades && !festa && !verBoas && <Novidades perfil={perfil} onFechar={() => setVerNovidades(false)} />}
       <AvisoVersao larga={larga} />
     </EpocaProvider>
   );

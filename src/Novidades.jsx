@@ -6,17 +6,22 @@
 // sem trocar VERSAO, o cartão não aparece de novo.
 // Só guarda neste aparelho qual versão já foi vista (localStorage). Não lê nem grava dados.
 import React, { useEffect } from "react";
-import { Home, Eye, Sparkles } from "./visual/Icone.jsx";
+import { Home, Sparkles, PiggyBank, Pencil, Calculator, LayoutGrid, ShieldCheck } from "./visual/Icone.jsx";
 import { IconeOink } from "./tema.jsx";
 
-export const VERSAO = "2026-12-10";
-const DATA = "10 de dezembro";
+export const VERSAO = "2026-12-19"; // = VERSAO_BOAS em BoasVindas.jsx: nesta versão o tutorial entra no lugar deste cartão
+const DATA = "19 de dezembro";
 const CHAVE = "oink-novidades-vista";
 
 // soJoel / soAntonio: cada um vê só o que faz sentido pra conta dele
 export const ITENS = [
-  { icone: Home, cor: "#3F86D6", titulo: "Contas da casa pra acompanhar", texto: "Agora você vê os orçamentos, os lançamentos e as fixas da casa. É só pra ver: quem lança e muda é o Joel.", soAntonio: true },
-  { icone: Eye, cor: "#3F86D6", titulo: "O Antonio vê as Contas da casa", texto: "Ele acompanha os orçamentos, os lançamentos e as fixas, sem o total do mês e sem poder mexer em nada.", soJoel: true },
+  { icone: PiggyBank, cor: "#D6457A", titulo: "O porquinho ganhou corpo", texto: "Ele fica no cartão verde, comemora quando sobra, se assusta quando passa e se veste pra cada festa do ano." },
+  { icone: Pencil, cor: "#3F86D6", titulo: "Trocar o valor com um toque", texto: "Toque no valor de uma conta pra mudar só ele, sem abrir o lançamento inteiro." },
+  { icone: Calculator, cor: "#E0733F", titulo: "Lançar começa pelo valor", texto: "O teclado abre nos números e as categorias que você mais usa vêm primeiro." },
+  { icone: Home, cor: "#2FA886", titulo: "Na Casa, um botão só pra lançar", texto: "O botão redondo abre o lançamento. Editar e apagar ficaram nos três pontinhos de cada linha.", soJoel: true },
+  { icone: LayoutGrid, cor: "#3D4BB0", titulo: "Ícones novos", texto: "O do app e os de dentro dele, mais cheios e fáceis de ler. No Mac, a barra lateral e as telas também mudaram.", soJoel: true },
+  { icone: LayoutGrid, cor: "#3D4BB0", titulo: "Ícones novos", texto: "O do app e os de dentro dele, mais cheios e fáceis de ler.", soAntonio: true },
+  { icone: ShieldCheck, cor: "#1A7F55", titulo: "Seus dados mais protegidos", texto: "Antes de apagar tudo da Casa o app guarda uma cópia, a Casa ganhou registro de atividades e o restaurar confere se o backup é seu.", soJoel: true },
 ];
 
 export function novidadesPendentes() {
