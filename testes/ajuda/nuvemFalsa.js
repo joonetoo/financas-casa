@@ -36,6 +36,7 @@ export function criarNuvemFalsa() {
   const pedidos = []; // tudo que o app pediu, na ordem
   let regra = () => "ok";
   // o cofre (app_historico) tem regra própria: "ok" | "falha" | "sem-rede" | "pendura" | uma promessa
+  //   | "recusa" (o cofre recusa a remessa: status 403, como a regra do banco faria)
   let regraCofre = () => "ok";
   let lerCofreFalha = false; // true = ler o cofre dá erro
   const envios = []; // cada remessa mandada ao cofre, com o que aconteceu
@@ -128,6 +129,7 @@ export function criarNuvemFalsa() {
             }
             if (modo === "falha") return Promise.resolve({ error: { message: "falha de mentira" } });
             if (modo === "sem-rede") return Promise.reject(new TypeError("Failed to fetch (de mentira)"));
+            if (modo === "recusa") return Promise.resolve({ error: { message: "new row violates row-level security policy", code: "42501" }, status: 403 });
             if (modo === "pendura") return new Promise(() => {});
             historico.push(...copia(itens));
             return Promise.resolve({ error: null });

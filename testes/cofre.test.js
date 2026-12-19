@@ -140,4 +140,74 @@ describe("fila do cofre", () => {
     await respirar();
     expect(resumos(cofre.filaToda(A))).toEqual(["na memória"]);
   });
+
+  // Etapa 5 (2026-12-19): antes, se o cofre recusasse UM registro (erro 4xx), a remessa inteira
+  // falhava toda vez e a fila daquela linha ficava presa pra sempre, crescendo no aparelho.
+  describe("registro recusado pelo cofre", () => {
+    const ruimRecusa = (itens) => (itens.some((e) => e.resumo === "ruim") ? "recusa" : "ok");
+    async function filaCom(resumosNaOrdem) {
+      nuvem.quandoCofre(() => "falha");
+      for (const r of resumosNaOrdem) cofre.registrar(A, { acao: "x", resumo: r });
+      await respirar();
+      nuvem.envios.length = 0;
+    }
+
+    it("não prende a fila: os outros vão pro cofre e ele continua guardado no aparelho", async () => {
+      await filaCom(["1", "ruim", "3"]);
+      nuvem.quandoCofre(ruimRecusa);
+      await cofre.enviarFila(A);
+      expect(resumos(nuvem.historico)).toEqual(["1", "3"]);
+      expect(resumos(naFilaDoAparelho(A))).toEqual(["ruim"]);
+      // e aparece no histórico como "ainda no aparelho"
+      const h = await cofre.lerHistorico(A);
+      expect(h.itens.filter((e) => e.pendente).map((e) => e.resumo)).toEqual(["ruim"]);
+    });
+
+    it("é tentado de novo depois: se o cofre passar a aceitar, sai da fila", async () => {
+      await filaCom(["1", "ruim"]);
+      nuvem.quandoCofre(ruimRecusa);
+      await cofre.enviarFila(A);
+      nuvem.quandoCofre(() => "ok");
+      cofre.registrar(A, { acao: "x", resumo: "4" });
+      await respirar();
+      expect(resumos(nuvem.historico)).toEqual(["1", "ruim", "4"]);
+      expect(cofre.filaToda(A)).toEqual([]);
+    });
+
+    it("cofre recusa tudo (ex.: sem permissão): nada sai da fila, na ordem, e para logo", async () => {
+      await filaCom(["1", "2", "3"]);
+      nuvem.quandoCofre(() => "recusa");
+      await cofre.enviarFila(A);
+      expect(nuvem.historico).toHaveLength(0);
+      expect(resumos(naFilaDoAparelho(A))).toEqual(["1", "2", "3"]);
+      expect(nuvem.envios).toHaveLength(4); // a remessa + um por um, uma vez só
+    });
+
+    it("rede cai no meio do um por um: o que foi sai, o resto espera, nada some", async () => {
+      await filaCom(["1", "ruim", "3", "4"]);
+      nuvem.quandoCofre((itens) => {
+        if (itens.length > 1) return "recusa";
+        if (itens[0].resumo === "ruim") return "recusa";
+        if (itens[0].resumo === "3") return "sem-rede";
+        return "ok";
+      });
+      await cofre.enviarFila(A);
+      expect(resumos(nuvem.historico)).toEqual(["1"]);
+      expect(resumos(naFilaDoAparelho(A))).toEqual(["ruim", "3", "4"]);
+      nuvem.quandoCofre(ruimRecusa);
+      await cofre.enviarFila(A);
+      expect(resumos(nuvem.historico)).toEqual(["1", "3", "4"]);
+      expect(resumos(naFilaDoAparelho(A))).toEqual(["ruim"]);
+    });
+
+    it("cofre fora do ar (5xx) ou sem rede: não tenta um por um, só espera", async () => {
+      await filaCom(["1", "2"]);
+      nuvem.quandoCofre(() => "falha");
+      await cofre.enviarFila(A);
+      nuvem.quandoCofre(() => "sem-rede");
+      await cofre.enviarFila(A);
+      expect(nuvem.envios).toHaveLength(2);
+      expect(resumos(naFilaDoAparelho(A))).toEqual(["1", "2"]);
+    });
+  });
 });

@@ -143,36 +143,64 @@ export function registrar(chave, entrada) {
   enviarFila(chave);
 }
 
+// O cofre recusou o que foi mandado (erro 4xx: permissão, registro grande ou estragado). Rede caída,
+// cofre fora do ar (5xx), sessão vencendo (401), demora (408) e excesso de pedidos (429) não contam:
+// nesses casos não é culpa do registro e tudo só espera a próxima tentativa.
+const recusaDoRegistro = (status) => status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+
 // Manda a fila em remessas pequenas, na ordem. Deu certo: tira da fila SÓ o que foi
 // enviado (pelo carimbo de cada registro, não pela posição: outra janela do app pode
 // ter mexido na fila nesse meio-tempo). Deu errado: fica tudo na fila pra próxima.
+// Se o cofre recusar a remessa, manda um por um: os que ele aceita saem da fila e os que ele
+// recusa CONTINUAM nela (nada se perde) e são tentados de novo da próxima vez. Antes, um único
+// registro recusado prendia a fila inteira daquela linha pra sempre.
 export async function enviarFila(chave) {
   if (enviando[chave]) return;
   enviando[chave] = true;
+  const recusados = new Set(); // marcas recusadas NESTA passada (só pra não tentar de novo agora)
   try {
     for (;;) {
-      const lote = filaToda(chave).slice(0, LOTE);
+      const lote = filaToda(chave).filter((e) => !recusados.has(marca(e))).slice(0, LOTE);
       if (!lote.length) return;
-      const { error } = await supabase.from("app_historico").insert(lote.map(semMarca));
-      if (error) return;
-      const enviados = new Set(lote.map(marca));
-      const fica = (e) => !enviados.has(marca(e));
-      const noAparelho = lerFila(chave).filter(fica);
-      const naMemoria = (filaMemoria[chave] || []).filter(fica);
-      // aproveita pra tentar guardar no aparelho o que estava só na memória
-      if (gravarFila(chave, noAparelho.concat(naMemoria))) filaMemoria[chave] = [];
-      else if (gravarFila(chave, noAparelho)) filaMemoria[chave] = naMemoria;
-      else {
-        // nem a fila menor coube: tudo passa pra memória (senão o que já foi seria mandado de novo sem parar)
-        try { localStorage.removeItem(filaKey(chave)); } catch (e) { filaMemoria[chave] = naMemoria; return; }
-        filaMemoria[chave] = noAparelho.concat(naMemoria);
+      const { error, status } = await supabase.from("app_historico").insert(lote.map(semMarca));
+      let foram = lote;
+      if (error) {
+        if (!recusaDoRegistro(status)) return;
+        foram = [];
+        for (const e of lote) {
+          let r;
+          try { r = await supabase.from("app_historico").insert([semMarca(e)]); } catch (x) { break; } // a rede caiu no meio
+          if (!r.error) foram.push(e);
+          else if (recusaDoRegistro(r.status)) recusados.add(marca(e));
+          else break;
+        }
+        // ninguém passou: não é coisa de um registro só (ex.: sem permissão pra nada); espera a próxima
+        if (!foram.length) return;
       }
+      if (!tirarDaFila(chave, foram)) return; // o aparelho não deixou mexer na fila: para aqui (senão mandaria de novo)
     }
   } catch (e) {
     /* sem rede: fica na fila */
   } finally {
     enviando[chave] = false;
   }
+}
+
+// tira da fila (aparelho + memória) os registros que já chegaram no cofre; false = não conseguiu
+function tirarDaFila(chave, foram) {
+  const enviados = new Set(foram.map(marca));
+  const fica = (e) => !enviados.has(marca(e));
+  const noAparelho = lerFila(chave).filter(fica);
+  const naMemoria = (filaMemoria[chave] || []).filter(fica);
+  // aproveita pra tentar guardar no aparelho o que estava só na memória
+  if (gravarFila(chave, noAparelho.concat(naMemoria))) filaMemoria[chave] = [];
+  else if (gravarFila(chave, noAparelho)) filaMemoria[chave] = naMemoria;
+  else {
+    // nem a fila menor coube: tudo passa pra memória (senão o que já foi seria mandado de novo sem parar)
+    try { localStorage.removeItem(filaKey(chave)); } catch (e) { filaMemoria[chave] = naMemoria; return false; }
+    filaMemoria[chave] = noAparelho.concat(naMemoria);
+  }
+  return true;
 }
 
 // Quando chegou no cofre a última "foto do dia" desta linha (2026-12-18, pro "Último backup"
