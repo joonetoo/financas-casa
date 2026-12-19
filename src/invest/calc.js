@@ -65,6 +65,9 @@ export function limparNumeros(s) {
   return out;
 }
 
+export const calcValido = (d) => !!d && typeof d === "object" && !Array.isArray(d)
+  && !!d.atual && typeof d.atual === "object" && (d.cenarios === undefined || Array.isArray(d.cenarios));
+
 export function normalizarCalc(doc) {
   const d = doc && typeof doc === "object" ? doc : {};
   return {

@@ -9,7 +9,7 @@ import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
 import { ICONES, CORES, CATEGORIAS_PADRAO } from "./categorias.js";
 import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, doMes, totais, aplicarNasProximas,
-  proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
+  proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
@@ -112,7 +112,7 @@ const nomeCompleto = (l) =>
   l.desc + (l.serie?.tipo === "parcela" ? ` ${l.serie.n}/${l.serie.total}` : "");
 
 export default function MinhasContas({ chave, ativo = true, larga: largaProp }) {
-  const nv = useDocNuvem(chave, { vazio, normalizar });
+  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
   const largaInterna = useLarga();
   const larga = largaProp ?? largaInterna;

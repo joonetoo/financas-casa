@@ -11,7 +11,7 @@ import { NumeroRola } from "../visual/NumeroRola.jsx";
 import Calculadora, { CVStyles } from "./Calculadora.jsx";
 import { IVStyles } from "./estilo.jsx";
 import {
-  TIPOS, vazio, normalizar, simular, calcularCarteira, evolucao, progressoMetas, primeiraData,
+  TIPOS, vazio, normalizar, docValido, simular, calcularCarteira, evolucao, progressoMetas, primeiraData,
   atualizarMercado, lerCacheMercado, fmt, fmtSinal, fmtPct, fmtQtd, lerNumero, uid, hojeISO,
   brData, dataLonga, faixaIR,
 } from "./logica.js";
@@ -73,7 +73,7 @@ const cdiAno = (m) => {
 /* ------------------------------------------------------------------ */
 
 export default function Investimentos({ chave, chaveCalc, chavePessoal, ativo = true, larga }) {
-  const nv = useDocNuvem(chave, { vazio, normalizar });
+  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
   const desde = useMemo(() => (doc ? primeiraData(doc) : null), [doc]);
   const mk = useMercado(desde, ativo);

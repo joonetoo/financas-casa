@@ -104,7 +104,8 @@ export const aparelho = () => {
 const filaKey = (chave) => `fc-hist-fila:${chave}`;
 const lerFila = (chave) => {
   try {
-    return JSON.parse(localStorage.getItem(filaKey(chave)) || "[]");
+    const f = JSON.parse(localStorage.getItem(filaKey(chave)) || "[]");
+    return Array.isArray(f) ? f : [];
   } catch (e) {
     return [];
   }
@@ -112,39 +113,55 @@ const lerFila = (chave) => {
 const gravarFila = (chave, fila) => {
   try {
     localStorage.setItem(filaKey(chave), JSON.stringify(fila));
-  } catch (e) { /* aparelho sem espaço: segue só na memória */ }
+    return true;
+  } catch (e) {
+    return false; // aparelho sem espaço
+  }
 };
 
+// O que não coube no aparelho (sem espaço) espera aqui, na memória, até ser enviado.
+// A fila inteira é sempre: o que está guardado no aparelho + o que está na memória, nessa ordem.
 const filaMemoria = {};
-let enviando = false;
+const enviando = {}; // uma remessa por vez POR LINHA (uma aba presa não segura a outra)
+const LOTE = 20;
+const marca = (e) => `${e.quando}|${e.acao}|${e.resumo || ""}`;
+export const filaToda = (chave) => lerFila(chave).concat(filaMemoria[chave] || []);
 
 // Guarda o registro primeiro NO APARELHO e depois manda pro cofre; se estiver
 // sem internet (ou o cofre ainda não existir), tenta de novo depois — nada se
 // perde no caminho.
 export function registrar(chave, entrada) {
   const item = { chave, quando: new Date().toISOString(), aparelho: aparelho(), ...entrada };
-  const fila = lerFila(chave).concat(filaMemoria[chave] || [], [item]);
-  filaMemoria[chave] = [];
-  gravarFila(chave, fila);
+  const fila = filaToda(chave).concat([item]);
+  if (gravarFila(chave, fila)) filaMemoria[chave] = [];
+  else filaMemoria[chave] = (filaMemoria[chave] || []).concat([item]);
   enviarFila(chave);
 }
 
+// Manda a fila em remessas pequenas, na ordem. Deu certo: tira da fila SÓ o que foi
+// enviado (pelo carimbo de cada registro, não pela posição: outra janela do app pode
+// ter mexido na fila nesse meio-tempo). Deu errado: fica tudo na fila pra próxima.
 export async function enviarFila(chave) {
-  if (enviando) return;
-  const fila = lerFila(chave);
-  if (!fila.length) return;
-  enviando = true;
+  if (enviando[chave]) return;
+  enviando[chave] = true;
   try {
-    const { error } = await supabase.from("app_historico").insert(fila);
-    if (!error) {
-      // tira só o que foi enviado (algo pode ter entrado na fila enquanto isso)
-      const atual = lerFila(chave);
-      gravarFila(chave, atual.slice(fila.length));
+    for (;;) {
+      const lote = filaToda(chave).slice(0, LOTE);
+      if (!lote.length) return;
+      const { error } = await supabase.from("app_historico").insert(lote);
+      if (error) return;
+      const enviados = new Set(lote.map(marca));
+      const fica = (e) => !enviados.has(marca(e));
+      const noAparelho = lerFila(chave).filter(fica);
+      const naMemoria = (filaMemoria[chave] || []).filter(fica);
+      // aproveita pra tentar guardar no aparelho o que estava só na memória
+      if (gravarFila(chave, noAparelho.concat(naMemoria))) filaMemoria[chave] = [];
+      else { gravarFila(chave, noAparelho); filaMemoria[chave] = naMemoria; }
     }
   } catch (e) {
     /* sem rede: fica na fila */
   } finally {
-    enviando = false;
+    enviando[chave] = false;
   }
 }
 
@@ -157,7 +174,7 @@ export async function lerHistorico(chave, limite = 300) {
       .order("quando", { ascending: false })
       .limit(limite);
     if (error) return { failed: true, error };
-    const pendentes = lerFila(chave).filter((e) => e.acao !== "foto").reverse();
+    const pendentes = filaToda(chave).filter((e) => e.acao !== "foto").reverse();
     return { itens: pendentes.map((e) => ({ ...e, pendente: true })).concat(data || []) };
   } catch (e) {
     return { failed: true };
@@ -166,7 +183,9 @@ export async function lerHistorico(chave, limite = 300) {
 
 /* ---------------- o gancho ---------------- */
 
-export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
+// `valido(valor)`: o que veio da nuvem tem o formato desta aba? Se a linha existe mas veio
+// num formato estranho, é tela de erro e NADA grava — nunca "começa do zero" por cima dela.
+export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true }) {
   const [doc, setDoc] = useState(null);
   const [carregado, setCarregado] = useState(false);
   const [erroCarregar, setErroCarregar] = useState(false);
@@ -210,6 +229,10 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
         return;
       }
       let d;
+      if (res.value != null && !valido(res.value)) {
+        setErroCarregar(true);
+        return;
+      }
       if (res.value) {
         d = normalizar(res.value);
         lastSyncedRef.current = res.updatedAt || null;
@@ -323,7 +346,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
       return falhou();
     }
     const res = await nuvem.get(chave);
-    if (res.failed || !res.value) return falhou();
+    if (res.failed || !res.value || !valido(res.value)) return falhou();
     // Arruma a versão da nuvem ANTES de mexer em qualquer marca: se ela vier
     // num formato que quebra o `normalizar`, nada pode ter mudado aqui (senão,
     // 5 s depois, este aparelho gravaria o dele por cima da versão do outro).
@@ -354,7 +377,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d }) {
       if (s.failed || !s.updatedAt) return;
       if (lastSyncedRef.current && Date.parse(s.updatedAt) === Date.parse(lastSyncedRef.current)) return;
       const res = await nuvem.get(chave);
-      if (res.failed || !res.value) return;
+      if (res.failed || !res.value || !valido(res.value)) return;
       if (dirtyRef.current || savingRef.current) return;
       let daNuvem; // arruma antes de mexer nas marcas: se quebrar, nada muda aqui
       try { daNuvem = normalizar(res.value); } catch (e) { return; }

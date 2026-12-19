@@ -213,6 +213,10 @@ export const proximasDaSerie = (lancs, item) =>
 export const proxMes = (item) => ({ ...item, data: somaMeses(item.data, 1) });
 
 // Garante o formato em dados antigos/importados (só acrescenta padrões).
+// A linha que veio da nuvem é mesmo da Minhas contas? (lista de lançamentos obrigatória)
+export const docValido = (d) => !!d && typeof d === "object" && !Array.isArray(d)
+  && Array.isArray(d.lancamentos) && (d.categorias === undefined || Array.isArray(d.categorias));
+
 export function normalizar(doc) {
   const out = { v: 1, ...doc };
   out.categorias = Array.isArray(doc?.categorias) ? doc.categorias : [];

@@ -6,7 +6,7 @@ import { uid } from "../pessoal/logica.js";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import {
-  PRESETS, NOMES_PRESETS, vazioCalc, normalizarCalc, limparNumeros, contas, mesHoje, mesDoK, kDoMes, mesAno, dur,
+  PRESETS, NOMES_PRESETS, vazioCalc, normalizarCalc, calcValido, limparNumeros, contas, mesHoje, mesDoK, kDoMes, mesAno, dur,
   brl, big, curto, tira, p0, degraus, aporteEm, mediasMinhasContas, mediaAportes, presetOink,
 } from "./calc.js";
 
@@ -180,7 +180,7 @@ function Grafico({ s, c, modo, base, larga }) {
 /* ------------------------------------------------------------------ */
 
 export default function Calculadora({ chave, chavePessoal, docInvest, patrimonio, larga, ativo }) {
-  const nv = useDocNuvem(chave, { vazio: vazioCalc, normalizar: normalizarCalc });
+  const nv = useDocNuvem(chave, { vazio: vazioCalc, normalizar: normalizarCalc, valido: calcValido });
   const { doc, editar } = nv;
 
   const [modo, setModo] = useState(() => {

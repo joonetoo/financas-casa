@@ -27,6 +27,9 @@ export function vazio() {
   return { v: 1, investimentos: [], metas: [] };
 }
 
+export const docValido = (d) => !!d && typeof d === "object" && !Array.isArray(d)
+  && Array.isArray(d.investimentos) && (d.metas === undefined || Array.isArray(d.metas));
+
 export function normalizar(doc) {
   const d = doc && typeof doc === "object" ? doc : {};
   return {
