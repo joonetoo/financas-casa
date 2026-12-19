@@ -1,8 +1,9 @@
 // Aviso de Natal / Ano novo (aprovado pelo Joel em 2026-12-14, quadro "Oink · Avisos de Natal e Ano novo").
 // Aparece por cima do app na primeira abertura do período (ver src/festas.js) e só fecha no botão.
-// A arte e a animação vêm de ./arte.js (gerado do quadro). Não lê nem grava dado nenhum: só o "já vi" no aparelho.
+// A arte e a animação vêm de ./arte.js (gerado do quadro, baixado só quando precisa: useArte em Epoca.jsx).
+// Se a arte não chegar, o aviso aparece só com o texto e o botão. Não lê nem grava dado nenhum: só o "já vi" no aparelho.
 import React, { useEffect, useState } from "react";
-import { PALCO, CSS_FESTA } from "./arte.js";
+import { useArte } from "./Epoca.jsx";
 import Porquinho from "../visual/Porquinho.jsx";
 
 const TEXTOS = {
@@ -55,6 +56,7 @@ function PalcoNovo({ tipo, largo }) {
 export default function AvisoFesta({ aviso, onFechar }) {
   const [saindo, setSaindo] = useState(false);
   const [largo] = useState(() => typeof window !== "undefined" && window.innerWidth >= 700);
+  const [arte, falhou] = useArte();
   const fechar = () => {
     if (saindo) return;
     setSaindo(true);
@@ -68,6 +70,7 @@ export default function AvisoFesta({ aviso, onFechar }) {
 
   const { tipo, titulo } = aviso;
   const W = largo ? 440 : 342;
+  if (!arte && !falhou) return null; // a arte ainda está chegando (costuma ser instantâneo)
   return (
     <div className={"fx-aviso" + (saindo ? " fx-saindo" : "")} role="presentation">
       <style>{`
@@ -86,16 +89,16 @@ export default function AvisoFesta({ aviso, onFechar }) {
         .fx-bt{height:54px;width:100%;border:none;border-radius:27px;background:var(--o-lima);color:var(--o-lima-ink);font:900 16px 'Nunito',sans-serif;
           cursor:pointer;transition:transform .14s ease-out}
         .fx-bt:active{transform:scale(.97)}
-        ${CSS_FESTA}
+        ${arte ? arte.CSS_FESTA : ""}
       `}</style>
       <div className="fx-veu"><div className="fx-veu-in" style={{ position: "absolute", inset: 0 }} /></div>
       <div className="fx-caixa">
         <div className="fx-entra">
           <div className="fx-cartao" role="dialog" aria-modal="true" aria-labelledby="fx-tit">
             {/* arte fixa do próprio app (gerada do quadro), sem nada vindo de fora */}
-            {PALCO[tipo]
-              ? <div dangerouslySetInnerHTML={{ __html: PALCO[tipo][largo ? "mac" : "cel"] }} />
-              : <PalcoNovo tipo={tipo} largo={largo} />}
+            {arte && (arte.PALCO[tipo]
+              ? <div dangerouslySetInnerHTML={{ __html: arte.PALCO[tipo][largo ? "mac" : "cel"] }} />
+              : <PalcoNovo tipo={tipo} largo={largo} />)}
             <div className="fx-corpo">
               <h2 id="fx-tit" className="fx-tx1">{titulo}<span>.</span></h2>
               <p className="fx-tx2">{TEXTOS[tipo]}</p>

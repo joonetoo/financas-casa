@@ -2,7 +2,7 @@
 // Carnaval e Páscoa (proposta de dezembro, etapa 3): datas móveis calculadas pela Páscoa, aparência e avisos.
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { pascoa, carnaval, aparenciaDoDia, avisoDoDia, avisoPendente, marcarAvisoVisto } from "../src/festas.js";
 import AvisoFesta from "../src/festas/AvisoFesta.jsx";
 
@@ -86,12 +86,13 @@ describe("avisos de Carnaval e Páscoa", () => {
     expect(avisoPendente(dia(2028, 2, 27), m)).toMatchObject({ chave: "oink-festa-carnaval-2028" });
     expect(avisoPendente(dia(2027, 3, 28), m)).toMatchObject({ tipo: "pascoa" });
   });
-  it("o aviso de Páscoa mostra o porquinho de orelhas de coelho, sem arte de fora", () => {
+  it("o aviso de Páscoa mostra o porquinho de orelhas de coelho, sem arte de fora", async () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
     const raiz = createRoot(el);
-    act(() => raiz.render(React.createElement(AvisoFesta, { aviso: avisoDoDia(dia(2027, 3, 28)), onFechar() {} })));
-    expect(el.textContent).toContain("Feliz Páscoa");
+    await act(async () => raiz.render(React.createElement(AvisoFesta, { aviso: avisoDoDia(dia(2027, 3, 28)), onFechar() {} })));
+    // a arte da época é baixada sob demanda (Epoca.jsx, useArte)
+    await vi.waitFor(() => expect(el.textContent).toContain("Feliz Páscoa"));
     expect(el.querySelector('img[src*="chapeu-pascoa"]')).toBeTruthy();
     expect(el.querySelector('img[src*="corpo-pascoa"]')).toBeTruthy();
     act(() => raiz.unmount());

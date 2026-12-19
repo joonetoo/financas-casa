@@ -7,9 +7,31 @@
 //   serpentina / ovinhos pintados num cantinho em cima do cartão verde (celular), sempre atrás do porquinho.
 // Só aparência: nada aqui lê ou grava dado. Com "reduzir movimento", tudo aparece parado e aceso.
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { aparenciaDoDia } from "../festas.js";
-import { GORRO_LOGO, FUNDO_ANO, CSS_FUNDO_ANO } from "./arte.js";
+import { aparenciaDoDia, avisoDoDia } from "../festas.js";
 import { IconeOink } from "../tema.jsx";
+
+// A arte das épocas (./arte.js, ~110 KB) só é baixada quando precisa: num dia de época ou de aviso.
+// Fora disso o app abre sem ela. Enquanto não chega, gorrinho, balões e o palco do aviso só não aparecem.
+let arteCarregada = null;
+let carregando = null;
+export function carregarArte() {
+  if (!carregando) carregando = import("./arte.js").then((m) => (arteCarregada = m), (e) => { carregando = null; throw e; });
+  return carregando;
+}
+// [arte, falhou]: arte = o módulo (ou null enquanto não chegou)
+export function useArte(precisa = true) {
+  const [arte, setArte] = useState(arteCarregada);
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    if (!precisa || arte) return;
+    let vivo = true;
+    carregarArte().then((m) => { if (vivo) setArte(m); }, () => { if (vivo) setFalhou(true); });
+    return () => { vivo = false; };
+  }, [precisa, arte]);
+  return [arte, falhou];
+}
+// hoje é dia de época ou de aviso: começa a baixar já ao abrir o app
+try { if (aparenciaDoDia() || avisoDoDia()) carregarArte().catch(() => {}); } catch (e) { /* sem data: baixa quando precisar */ }
 
 const EpocaCtx = createContext(null);
 export const useEpocaAtual = () => useContext(EpocaCtx);
@@ -38,6 +60,7 @@ export function EpocaProvider({ epoca, children }) {
 }
 
 export function EpocaStyles() {
+  const [arte] = useArte(useEpocaAtual() === "ano");
   return (
     <style>{`
 /* cor de destaque da época: troca o lima de botão, pago, "+" e Salvar (o que é legenda/gráfico usa --o-lima-base e não muda) */
@@ -74,7 +97,7 @@ html[data-tema="escuro"] .fx-pisca{color:#56705F}
 .fx-com-fundo{position:relative;isolation:isolate}
 .fx-fundo-ano{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:hidden}
 .fx-fundo-ano svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-${CSS_FUNDO_ANO}
+${arte ? arte.CSS_FUNDO_ANO : ""}
 
 @media (prefers-reduced-motion: reduce){
   .fx-lp,.fx-enfeite .fx-en,.fx-logo-gorro .fx-gorro,.fx-fundo-ano .fx-bal,.fx-fundo-ano .fx-serp{animation:none!important}
@@ -163,11 +186,12 @@ export function Pisca() {
 
 export function LogoPorco({ size = 40 }) {
   const epoca = useEpocaAtual();
+  const [arte] = useArte(epoca === "natal");
   if (epoca !== "natal") return <IconeOink size={size} />;
   return (
     <span className="fx-logo">
       <IconeOink size={size} />
-      <svg aria-hidden="true" className="fx-logo-gorro" width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: GORRO_LOGO }} />
+      {arte && <svg aria-hidden="true" className="fx-logo-gorro" width={size} height={size} viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: arte.GORRO_LOGO }} />}
     </span>
   );
 }
@@ -175,10 +199,11 @@ export function LogoPorco({ size = 40 }) {
 /* o logo escrito "oink." do topo do celular; no Natal o gorrinho fica em cima do "o" */
 export function LogoTexto() {
   const epoca = useEpocaAtual();
+  const [arte] = useArte(epoca === "natal");
   return (
     <span className="fx-logo fx-logo-txt">
       <span className="oink-logo">oink<i>.</i></span>
-      {epoca === "natal" && <svg aria-hidden="true" className="fx-logo-gorro" width="58" height="58" viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: GORRO_LOGO }} />}
+      {epoca === "natal" && arte && <svg aria-hidden="true" className="fx-logo-gorro" width="58" height="58" viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: arte.GORRO_LOGO }} />}
     </span>
   );
 }
@@ -187,10 +212,12 @@ export function LogoTexto() {
 
 export function FundoAno({ larga }) {
   const mac = !!larga;
+  const [arte] = useArte();
+  if (!arte) return null;
   return (
     <div className="fx-fundo-ano" aria-hidden="true">
       <svg viewBox={mac ? "0 0 1440 920" : "0 0 390 844"} preserveAspectRatio={mac ? "xMaxYMin slice" : "xMidYMin slice"}
-        dangerouslySetInnerHTML={{ __html: FUNDO_ANO[mac ? "mac" : "cel"] }} />
+        dangerouslySetInnerHTML={{ __html: arte.FUNDO_ANO[mac ? "mac" : "cel"] }} />
     </div>
   );
 }
