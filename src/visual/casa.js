@@ -324,6 +324,8 @@ export const CSS_CASA = `
 
   /* cartão verde mais baixo, Antonio e Joel numa linha */
   .fc-hero{padding:14px 16px 12px}
+  /* Natal: as luzinhas correm na borda de cima do cartão; o título desce pra não ficar embaixo delas */
+  html[data-epoca="natal"] .fc-hero{padding-top:26px}
   .fc-hero-eyebrow{margin-bottom:4px;font-size:13px}
   .fc-hero-number{font-size:36px}
   .fc-porco3d{right:-10px;top:-4px;width:128px;height:128px}
