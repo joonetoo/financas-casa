@@ -1280,8 +1280,10 @@ function avaliarCalc(expr) {
 function useConta(inicial) {
   const ini = lerValor(inicial);
   // fresh = o 1º número digitado troca o valor que já estava (operador continua a conta a partir dele)
+  // o valor que já estava vem com os dois centavos ("211,00"), pra o apagar começar pelo último 0
+  const comCentavos = (n) => n.toFixed(2).replace(".", ",");
   const [st, setSt] = useState(() => (Number.isFinite(ini) && ini > 0
-    ? { expr: String(ini).replace(".", ","), fresh: true }
+    ? { expr: comCentavos(ini), fresh: true }
     : { expr: "", fresh: false }));
   const expr = st.expr;
   const temOp = /[+−×÷]/.test(expr);
@@ -1300,7 +1302,7 @@ function useConta(inicial) {
   }));
   const apagar = () => setSt(({ expr: e }) => ({ expr: e.slice(0, -1), fresh: false }));
   const limpar = () => setSt({ expr: "", fresh: false });
-  const igual = () => { if (Number.isFinite(res)) setSt({ expr: String(res).replace(".", ","), fresh: false }); };
+  const igual = () => { if (Number.isFinite(res)) setSt({ expr: comCentavos(res), fresh: false }); };
   return { expr, fresh: st.fresh, ini, temOp, res, ok, dig, op, apagar, limpar, igual };
 }
 

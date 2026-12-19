@@ -125,6 +125,19 @@ describe("4 · trocar o valor com um toque", () => {
     expect(acoes()).toContain("lanc:desfez");
   });
 
+  it("apagar começa pelos centavos: 80,00 → apaga, apaga → 80,50 (Mac e celular usam o mesmo teclado)", async () => {
+    await montar();
+    await clicar(valorBt("Feira"));
+    await teclar("Apagar");
+    expect(folha().querySelector(".mc-vgrande-num").textContent).toContain("80,0");
+    expect(folha().querySelector(".mc-vgrande-num").textContent).not.toContain("80,00");
+    await teclar("Apagar", "5", "0");
+    expect(folha().querySelector(".mc-vgrande-num").textContent).toContain("80,50");
+    await clicar(botao("Salvar 80,50", folha()));
+    await andar(3000);
+    expect(lanc("l2").valor).toBe(80.5);
+  });
+
   it("a conta do teclado vale: 200 + 80 = 280", async () => {
     await montar();
     await clicar(valorBt("Feira"));
