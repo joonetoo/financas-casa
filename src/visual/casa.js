@@ -424,7 +424,6 @@ export const CSS_CASA = `
   .fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% + 34px - min(292px,46cqw))}
   .fc-hero-eyebrow{margin-bottom:8px}
   .fc-hero-number{font-size:60px}
-  @container (max-width:520px){ .fc-hero-number{font-size:48px} .fc-pes-nota{display:none} .fc-pes-nome{align-self:center;grid-row:1 / span 2} }
   .fc-porco3d,.fc-hero-resumo > .fx-enfeite{display:none}
   .fc-hero-divide{margin:16px 0 8px}
   .fc-pessoas{display:flex;flex-direction:column;gap:0}
@@ -433,6 +432,8 @@ export const CSS_CASA = `
   .fc-hero-avatar{width:34px;height:34px;font-size:15px}
   .fc-pes-nome{align-self:end;font-size:15px;font-weight:800;opacity:1}
   .fc-pes-nota{display:block;grid-area:nota;align-self:start;font-size:12px;font-weight:700;opacity:.75}
+  /* cartão estreito (janela menor): some a notinha e o nome ocupa as duas linhas. Tem que vir DEPOIS das regras acima, senão elas ganham e o nome cai em cima da notinha */
+  @container (max-width:520px){ .fc-hero-number{font-size:48px} .fc-pes-nota{display:none} .fc-pes-nome{align-self:center;grid-row:1 / span 2} }
   .fc-hero-chip-value{justify-self:end;padding-right:12px;font-size:15.5px}
   .fc-hero .fc-amount-btn{justify-self:end;flex-direction:row-reverse;justify-content:center;gap:7px;height:36px;padding:0 12px;border-radius:18px;background:rgba(255,255,255,.14)}
   .fc-hero .fc-amount-btn::after{inset:-4px}
