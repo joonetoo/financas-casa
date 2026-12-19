@@ -159,8 +159,10 @@ const CSS_PQ = `
 :where(.pq){position:relative;display:block;flex-shrink:0;pointer-events:none;user-select:none;-webkit-user-select:none}
 .pq-palco{position:absolute;inset:-7.1429%}
 .pq-palco img,.pq-palco span{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;display:block;-webkit-user-drag:none}
-.pq-cara{opacity:0;transition:opacity .12s linear}
-.pq-cara.on{opacity:1}
+/* a cara que entra aparece por cima da que está; a que sai só some DEPOIS (atraso), senão as duas
+   ficam meio apagadas ao mesmo tempo e dá pra ver através da cabeça */
+.pq-cara{opacity:0;transition:opacity .08s linear .08s}
+.pq-cara.on{opacity:1;transition-delay:0s}
 .pq-resp{transform-origin:50% 90%;animation:pq-resp 3.6s ease-in-out infinite}
 @keyframes pq-resp{50%{transform:scale(.994,1.016)}}
 .pq-cab{transform-origin:50% 58%;animation:pq-cab 3.6s ease-in-out infinite}

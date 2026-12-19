@@ -426,7 +426,8 @@ html[data-tema="escuro"] .mc-chave-trilho span{background:var(--o-faint)}
 .mc-fv-topo .mc-nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mc-fv-tit{font-size:15.5px;font-weight:900;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mc-fv-meta{font-size:12.5px;font-weight:700;color:var(--o-soft);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mc-fv-abrir{background:var(--o-bg);flex-shrink:0}
+.mc-fv-abrir,.mc-fv-fechar{background:var(--o-bg);flex-shrink:0}
+.mc-fv-fechar{margin-left:-4px}
 .mc-vgrande{display:flex;flex-direction:column;align-items:center;padding:2px 0 8px;border-bottom:3px solid var(--o-lima);margin:0 -16px;padding-left:16px;padding-right:16px}
 .mc-vgrande-conta{min-height:18px;font-size:14px;font-weight:800;color:var(--o-faint)}
 .mc-vgrande-num{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
@@ -583,10 +584,8 @@ html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, va
 .mc-larga .mc-cab:not(:has(.mc-fbusca)) .mc-btn-rosa{margin-left:auto}
 .mc-larga .mc-cab .mc-btn-rosa{height:46px}
 @media (max-width:1199px){.mc-larga .mc-per-bt{min-width:118px}.mc-larga .mc-fbusca{min-width:212px}}
-.mc-mac-topo{display:flex;align-items:stretch;gap:20px;margin-bottom:20px}
 /* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa o enfeite fica em cima do cartão): a fileira desce */
-html[data-epoca] .mc-mac-topo{margin-top:34px}
-.mc-mac-topo > .mc-onde{flex:1 1 0;min-width:0}
+html[data-epoca] .mc-larga .mc-corpo{margin-top:34px}
 .mc-wrap.mc-larga .mc-heroi-mac{flex:1.3 1 0;min-width:0;min-height:256px;margin-top:0;padding:22px 26px;border-radius:32px;container-type:inline-size}
 .mc-heroi-mac .mc-heroi3-bola{top:auto;bottom:26px;right:44px;width:min(214px,34cqw);height:min(214px,34cqw)}
 .mc-heroi-mac .mc-heroi3-sombra{right:calc(4px + min(292px,46cqw) * .27);bottom:12px;width:calc(min(292px,46cqw) * .46);height:20px}
@@ -611,15 +610,14 @@ html[data-epoca] .mc-mac-topo{margin-top:34px}
 .mc-heroi-pils{display:flex;flex-wrap:wrap;gap:8px;max-width:340px;margin-top:18px}
 .mc-heroi-pils .mc-heroi3-pil{margin-top:0;padding:0 14px}
 .mc-heroi-pils .mc-heroi3-pil:has(svg){padding-left:11px}
-.mc-larga .mc-corpo{display:flex;gap:20px;align-items:flex-start}
-.mc-larga .mc-lista-card{flex:1.3 1 0}
+/* Mac: à esquerda o cartão verde e a lista; à direita, do topo até embaixo, "Para onde foi" (ou o lançamento aberto) */
+.mc-larga .mc-corpo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+.mc-larga .mc-corpo > .mc-heroi-mac{grid-column:1;grid-row:1}
+.mc-larga .mc-lista-card{grid-column:1;grid-row:2}
+.mc-larga .mc-lado{grid-column:2;grid-row:1 / span 2}
 .mc-lado{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;scrollbar-width:none;border-radius:30px}
 .mc-lado::-webkit-scrollbar{display:none}
-.mc-apagar .mc-onde-topo{margin-bottom:4px}
-.mc-apagar .mc-linha-bt{gap:12px;padding:6px 0}
 .mc-larga .mc-t{font-size:14.5px;line-height:1.22;white-space:normal;overflow-wrap:anywhere}
-.mc-apagar-mais{width:100%;height:44px;margin-top:4px;border:none;border-radius:22px;background:var(--o-bg);color:var(--o-ink);font:800 13.5px 'Nunito',sans-serif;cursor:pointer}
-.mc-apagar-mais:hover{background:color-mix(in srgb, var(--o-ink) 7%, var(--o-bg))}
 .mc-lado-dica{color:var(--o-faint);font-size:12.5px;font-weight:700;text-align:center;padding:0 12px}
 .mc-lado .mc-form-lanc{flex:1 1 auto;min-height:320px;background:var(--o-sf);border-radius:28px;overflow:hidden}
 .mc-lado .mc-form-lanc > .mc-form-topo{padding:18px 20px 12px}

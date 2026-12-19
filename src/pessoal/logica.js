@@ -114,16 +114,6 @@ export function totais(itens) {
   return { entradas: reais(e), saidas: reais(s), resultado: reais(e - s) };
 }
 
-// Cartão "A pagar" do Mac (etapa 4): as saídas ainda não pagas do período que contam na soma (a mesma regra
-// do "A pagar" do cartão verde), da data mais cedo pra mais tarde. Devolve os itens, o total e o último dia.
-// Só lê.
-export function aPagarDoPeriodo(itens) {
-  const lista = itens.filter((l) => !l.pago && l.tipo !== "receita" && !l.foraSoma)
-    .slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
-  const total = reais(lista.reduce((t, l) => t + cent(l.valor), 0));
-  return { itens: lista, total, ate: lista.length ? lista[lista.length - 1].data : null };
-}
-
 // Soma do que está marcado no modo "Selecionar" (só pra ver; não grava nada).
 // Diferente de `totais`: conta também os "fora da soma", porque foi o Joel que
 // escolheu cada um na mão (decidido em 2026-12-06). Paga ou a pagar soma igual.
@@ -282,12 +272,6 @@ export function normalizar(doc) {
 export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
   "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 export const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-
-// "seg, 07": o dia curto das listas do Mac (cartão "A pagar")
-export function diaCurto(iso) {
-  const [a, m, d] = iso.split("-").map(Number);
-  return `${DIAS_SEMANA[new Date(a, m - 1, d).getDay()].toLowerCase()}, ${p2(d)}`;
-}
 
 export const nomeMes = (ym) => `${MESES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 export function nomeDia(iso) {

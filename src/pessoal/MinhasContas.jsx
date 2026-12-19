@@ -13,7 +13,7 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
-  podeVoltar, aPagarDoPeriodo, diaCurto,
+  podeVoltar,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
@@ -211,10 +211,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const abrirFiltroCat = () => { setBusca(null); setEscolhendoFiltro(true); };
   // "Para onde foi" (só no Mac): as saídas do período por categoria. Mesma base
   // do cartão do saldo (o período inteiro, sem os filtros da lista). Só lê.
-  // (etapa 4: as 4 maiores e "Outras", pra caber ao lado do cartão verde)
-  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos), 4), [doMesTodos]);
-  // cartão "A pagar" (Mac): o que ainda falta pagar no período, por data
-  const contasAPagar = useMemo(() => aPagarDoPeriodo(doMesTodos), [doMesTodos]);
+  const ondeFoi = useMemo(() => maioresEOutras(saidasPorCategoria(doMesTodos)), [doMesTodos]);
   const filtroEh = (ids) => catsFiltro.size === ids.length && ids.every((id) => catsFiltro.has(id));
   // tocar numa categoria liga o MESMO filtro de categorias da lista; tocar de novo tira
   const filtrarPorCats = (ids) => { setBusca(null); setCatsFiltro(filtroEh(ids) ? new Set() : new Set(ids)); };
@@ -504,6 +501,53 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     vv.addEventListener("scroll", medir);
     return () => { vv.removeEventListener("resize", medir); vv.removeEventListener("scroll", medir); };
   }, [folhaAberta]);
+  // celular: o risquinho em cima da folha promete que dá pra puxar. Arrastar pra baixo fecha (igual a tocar
+  // fora) e, com a folha aberta, puxar não recarrega a página. Só muda a posição na tela; nada grava.
+  useEffect(() => {
+    const folha = folhaRef.current?.firstElementChild;
+    if (!folhaAberta || !folha) return undefined;
+    const raiz = document.documentElement;
+    const antes = raiz.style.overscrollBehaviorY;
+    raiz.style.overscrollBehaviorY = "contain";
+    let y0 = null, dy = 0, t0 = 0, arrastando = false, saida = 0;
+    // começou em cima de uma lista que já foi rolada: é rolagem, não é fechar
+    const rolada = (alvo) => { for (let e = alvo; e && e !== folha; e = e.parentElement) if (e.scrollTop > 0) return true; return false; };
+    const ini = (e) => {
+      if (e.touches.length !== 1 || rolada(e.target)) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); arrastando = false;
+    };
+    const mov = (e) => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (!arrastando) { if (dy < 10) return; arrastando = true; folha.style.transition = "none"; }
+      e.preventDefault();
+      folha.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    };
+    const fim = () => {
+      if (y0 === null) return;
+      y0 = null;
+      if (!arrastando) return;
+      const rapido = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.5;
+      if (dy > 110 || rapido) {
+        folha.style.transition = "transform .2s var(--o-sai)";
+        folha.style.transform = "translateY(100%)";
+        saida = setTimeout(() => setPainel(null), 180);
+      } else {
+        folha.style.transition = "transform .25s var(--o-chega)";
+        folha.style.transform = "";
+      }
+    };
+    folha.addEventListener("touchstart", ini, { passive: true });
+    folha.addEventListener("touchmove", mov, { passive: false });
+    folha.addEventListener("touchend", fim);
+    folha.addEventListener("touchcancel", fim);
+    return () => {
+      raiz.style.overscrollBehaviorY = antes;
+      clearTimeout(saida);
+      folha.removeEventListener("touchstart", ini); folha.removeEventListener("touchmove", mov);
+      folha.removeEventListener("touchend", fim); folha.removeEventListener("touchcancel", fim);
+    };
+  }, [folhaAberta]);
 
   /* ---------------- telas de estado ---------------- */
 
@@ -758,7 +802,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
             <span className="mc-t">{l.desc}</span>
             <span className="mc-s">
               <span className="mc-s-txt">
-                {comData === "curta" ? `${diaCurto(l.data)} · ` : comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
+                {comData ? `${l.data.split("-").reverse().join("/")} · ` : ""}{c ? c.nome : "Sem categoria"}
                 {l.serie?.tipo === "fixo" && " · todo mês"}
                 {l.serie?.tipo === "parcela" && ` · ${l.serie.n} de ${l.serie.total}`}
               </span>
@@ -792,27 +836,6 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       </div>
     );
   };
-
-  // cartão "A pagar" (coluna da direita, só no Mac): as próximas contas, com o valor a um clique e o pago ao lado
-  const MAX_APAGAR = 6;
-  const cartaoAPagar = larga && (
-    <section className="mc-onde mc-apagar" aria-label="A pagar">
-      <div className="mc-onde-topo">
-        <h2>A pagar</h2>
-        {contasAPagar.itens.length > 0 && (
-          <span className="mc-vl" key={oculto ? "o" : "v"}>{v(contasAPagar.total)} até dia {contasAPagar.ate.slice(8, 10)}</span>
-        )}
-      </div>
-      {contasAPagar.itens.length === 0
-        ? <div className="mc-onde-vazio">Nada pra pagar neste período</div>
-        : <div className="mc-apagar-lista">{contasAPagar.itens.slice(0, MAX_APAGAR).map((l) => linha(l, "curta"))}</div>}
-      {contasAPagar.itens.length > MAX_APAGAR && (
-        <button className="mc-apagar-mais" onClick={() => { setBusca(null); setCatsFiltro(new Set()); setEstado("apagar"); }}>
-          Ver as {contasAPagar.itens.length} na lista
-        </button>
-      )}
-    </section>
-  );
 
   const abrirBusca = () => {
     setBusca("");
@@ -893,9 +916,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       </header>
 
       {!larga && hero}
-      {larga && <div className="mc-mac-topo">{hero}{paraOndeFoi}</div>}
 
       <div className="mc-corpo">
+        {larga && hero}
         <section className="mc-lista-card">
           <div className="mc-fbar">
             {selecionando ? (
@@ -1029,10 +1052,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
 
         {larga && (
           <aside className="mc-lado">
-            {/* com um lançamento aberto, o painel dele fica no lugar do "A pagar" */}
+            {/* com um lançamento aberto, o painel dele fica no lugar do "Para onde foi" */}
             {form || (
               <>
-                {cartaoAPagar}
+                {paraOndeFoi}
                 <div className="mc-lado-dica">Clique num lançamento pra ver, mudar ou apagar; no valor, troca só o valor.</div>
               </>
             )}
@@ -1364,6 +1387,7 @@ function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) 
           <span className="mc-fv-meta">{meta}</span>
         </span>
         <button className="mc-ib mc-fv-abrir" aria-label="Abrir o lançamento inteiro" title="Abrir o lançamento inteiro" onClick={onAbrirTudo}><Caneta2 size={20} /></button>
+        <button className="mc-ib mc-fv-fechar" aria-label="Cancelar" title="Cancelar (Esc)" onClick={onFechar}><X size={20} /></button>
       </div>
       <ValorGrande conta={conta} />
       {temProximas && (

@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Table2, ArrowUpDown, CalendarDays, Contrast, LayoutGrid, LogOut, Trash2, X, Undo2, Sparkles } from "./visual/Icone.jsx";
 import { nuvem, registrar, ultimaFoto } from "./pessoal/nuvem.js";
-import { usePrefs, IconeOink, usePilula } from "./tema.jsx";
+import { usePrefs, usePilula } from "./tema.jsx";
+import { VERSAO_ATUAL } from "./AvisoVersao.jsx";
+
+// "versão 5 · 19/12/2026": o número é o do visual (o 5 é o Oink novo de dezembro de 2026) e a data é a da
+// publicação que este aparelho está usando (sai do carimbo do build), pra saber se o aparelho já atualizou
+const VERSAO_TEXTO = "versão 5" + (/^\d{8}/.test(VERSAO_ATUAL) ? ` · ${VERSAO_ATUAL.slice(6, 8)}/${VERSAO_ATUAL.slice(4, 6)}/${VERSAO_ATUAL.slice(0, 4)}` : "");
 import { supabase } from "./supa.js";
 import { casaValida } from "./sinc.js";
 import { docValido as pessoalValido } from "./pessoal/logica.js";
@@ -497,7 +502,7 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, ch
 
         {msg && <div className="cf-msg" role="status"><span>{msg}</span><button aria-label="Fechar" onClick={() => setMsg("")}><X size={16} /></button></div>}
 
-        <div className="cf-fim"><IconeOink size={44} /><div className="oink-logo">oink<i>.</i></div><div>suas contas sem susto</div><small className="cf-credito">Ícones Solar, de 480 Design (CC BY 4.0)</small></div>
+        <div className="cf-fim"><img className="cf-icone" src={import.meta.env.BASE_URL + "icon-192.png"} width="56" height="56" alt="" /><div className="oink-logo">oink<i>.</i></div><div>suas contas sem susto</div><div className="cf-versao">{VERSAO_TEXTO}</div><small className="cf-credito">Ícones Solar, de 480 Design (CC BY 4.0)</small></div>
       </div>
 
       {exportando && (
