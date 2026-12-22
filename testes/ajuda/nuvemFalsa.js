@@ -15,6 +15,7 @@
 //   "grava-e-pendura" GRAVA e nunca responde
 //   "demora"          funciona, mas a resposta leva 3 s
 //   "recusa"          o servidor responde recusando (status 403): NÃO grava
+//   "recusa-calada"   NÃO grava e responde sem erro, com zero linhas (regra de acesso do banco)
 //   "lenta"           só chega no servidor depois de 40 s — se não for cancelado antes
 
 const instante = (t) => Date.parse(t);
@@ -78,6 +79,7 @@ export function criarNuvemFalsa() {
       if (modo === "pendura") return new Promise(() => {});
       if (modo === "falha") return Promise.resolve({ data: null, error: { message: "falha de mentira" }, status: 503 });
       if (modo === "recusa") return Promise.resolve({ data: null, error: { message: "permission denied", code: "42501" }, status: 403 });
+      if (modo === "recusa-calada") return Promise.resolve({ data: [], error: null });
       // rede lenta: o pedido só chega no servidor depois de 40 s — se não tiver sido cancelado antes
       if (modo === "lenta") {
         return new Promise((ok) => setTimeout(() => { if (!reg.cancelado) ok(aplicar(op)); }, 40000));

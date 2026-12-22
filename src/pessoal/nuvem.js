@@ -406,7 +406,8 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       const base = baseRef.current;
       let daOutra = null, junto = null;
       try {
-        if (linha.value && valido(linha.value)) { daOutra = normalizar(linha.value); junto = juntar(base, docRef.current, daOutra); }
+        // mesmo carimbo = ninguém gravou, foi a nuvem que recusou: juntar tentaria de novo sem parar
+        if (!mesmoInstante(linha.updatedAt, lastSyncedRef.current) && linha.value && valido(linha.value)) { daOutra = normalizar(linha.value); junto = juntar(base, docRef.current, daOutra); }
       } catch (e) { junto = null; } // formato estranho: segue pelo caminho da cópia
       if (junto) {
         lastSyncedRef.current = linha.updatedAt;

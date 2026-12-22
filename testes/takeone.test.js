@@ -463,8 +463,17 @@ describe("aparelhos em desacordo", () => {
     const junto = juntarAutomatica(base, mexer(base, "luz", { pago: true }), nuvem);
     expect(junto.lancamentos.find((x) => x.id === "luz").pago).toBe(true);
     expect(tirar(junto, "luz")).toEqual({ ...tirar(nuvem, "luz"), lancamentos: expect.arrayContaining(tirar(nuvem, "luz").lancamentos) });
-    // mexeram no mesmo item, ou o outro mexeu em coisa que não é do TakeOne: conflito de verdade
-    expect(juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 1 }), nuvem)).toBe(null);
+    // `undefined` na memória não existe na nuvem: não conta como mudança
+    expect(juntarAutomatica(mexer(base, "ext", { foraSoma: undefined }), mexer(mexer(base, "ext", { foraSoma: undefined }), "luz", { pago: true }), nuvem)).toBeTruthy();
+    // no mesmo item, o número dele vence: vale para o mês inteiro, sem dobrar com a que já saiu
+    let d = juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 8000 }), nuvem);
+    d = rodar(d, "2026-12-22", nova).doc;
+    expect([aConta(d).valor, doTakeOne(d)]).toEqual([6500, 8000]);
+    // marcou como recebida: o que já virou separada sai dela
+    d = juntarAutomatica(base, mexer(base, "c-2027-01-10", { pago: true }), nuvem);
+    expect(doTakeOne(d)).toBe(7200);
+    // o outro também mexeu à mão nesse item, ou em coisa que não é do TakeOne: conflito de verdade
+    expect(juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 1 }), mexer(nuvem, "c-2027-01-10", { valor: 2 }))).toBe(null);
     expect(juntarAutomatica(base, mexer(base, "luz", { pago: true }), mexer(nuvem, "ext", { valor: 1 }))).toBe(null);
   });
 });

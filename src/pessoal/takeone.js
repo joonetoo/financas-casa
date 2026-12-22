@@ -221,20 +221,36 @@ export function semDobrar(item, lancs) {
   return valor > 0 ? { ...item, valor, tk: { piso: cent(item.valor), ...item.tk, mes, fora, aplicado: valor } } : null;
 }
 
-// Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Se na nuvem só mudaram itens do TakeOne em que ninguém
-// mexeu aqui, junta as duas coisas. null = é conflito de verdade.
+// Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Se na nuvem só mudou o que é do TakeOne, junta as duas
+// coisas; no mesmo item, a mexida do Joel vence a mudança automática. null = é conflito de verdade.
 export function juntarAutomatica(base, local, nuvem) {
+  const limpo = (d) => JSON.parse(JSON.stringify(d)); // a nuvem não guarda campo vazio (undefined): compara sem eles
+  const [bd, ld, nd] = [base, local, nuvem].map(limpo);
   const resto = ({ lancamentos, takeone, ...r }) => r;
-  if (!igualJson(resto(base), resto(nuvem)) || !igualJson(base.takeone, local.takeone)) return null;
-  const [b, l, n] = [base, local, nuvem].map((d) => new Map(d.lancamentos.map((x) => [x.id, x])));
-  const mudou = [...new Set([...b.keys(), ...n.keys()])].filter((id) => !igualJson(b.get(id), n.get(id)));
-  if (!mudou.every((id) => (n.get(id) || b.get(id)).tk && igualJson(b.get(id), l.get(id)))) return null;
-  const fica = new Set(mudou);
-  return {
-    ...local, takeone: nuvem.takeone,
-    lancamentos: local.lancamentos.map((x) => (fica.has(x.id) ? n.get(x.id) : x)).filter(Boolean)
-      .concat(mudou.filter((id) => !l.has(id)).map((id) => n.get(id))),
+  if (!igualJson(resto(bd), resto(nd)) || !igualJson(bd.takeone, ld.takeone)) return null;
+  const [b, l, n] = [bd, ld, nd].map((d) => new Map(d.lancamentos.map((x) => [x.id, x])));
+  const memos = Object.values(nd.takeone || {});
+  const foiOApp = (id) => {
+    const de = b.get(id), para = n.get(id);
+    if (!de) return false;
+    if (!para) return memos.some((m) => m.guardada?.id === id || Object.values(m.voltou || {}).some((s) => s.id === id));
+    return !!para.tk && !mexida(para) && igualJson({ ...de, valor: 0, tk: 0 }, { ...para, valor: 0, tk: 0 });
   };
+  const daNuvem = new Set(), dele = new Set();
+  for (const id of new Set([...b.keys(), ...n.keys()])) {
+    if (igualJson(b.get(id), n.get(id))) continue;
+    if (igualJson(b.get(id), l.get(id))) {
+      if (!(n.get(id) || b.get(id)).tk) return null;
+      daNuvem.add(id);
+    } else if (foiOApp(id)) dele.add(id);
+    else return null;
+  }
+  const todos = local.lancamentos.map((x) => (daNuvem.has(x.id) ? n.get(x.id) : x)).filter(Boolean)
+    .concat([...daNuvem].filter((id) => !l.has(id)).map((id) => n.get(id)));
+  // a conta ainda sem a marca do TakeOne ganha a do valor de antes: assim o app sabe que este número é dele
+  const marcada = (x) => (x.tk || !n.get(x.id)?.tk ? x : { ...x, tk: { mes: n.get(x.id).tk.mes, piso: cent(b.get(x.id).valor), aplicado: b.get(x.id).valor } });
+  const lancamentos = todos.map((x) => (dele.has(x.id) ? semDobrar(marcada(x), todos) : x));
+  return lancamentos.includes(null) ? null : { ...local, takeone: nuvem.takeone, lancamentos };
 }
 
 // O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, meta?, nota?, videos?, reabriu?, velha?, parada? }

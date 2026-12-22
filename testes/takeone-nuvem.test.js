@@ -304,6 +304,27 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     expect(conflitos()).toEqual([]);
     expect(linha(c, "Aurora")).toBeTruthy();
   });
+  it("digita um valor na conta antes de puxar o que o outro aplicou: o número dele vence, sem cópia de conflito", async () => {
+    const c = await tela(JAN4);
+    await andar(2000);
+    await outroAplica(leitura(ag("b", "Bosque", 4500)));
+    await abrir(c, CONTA);
+    await digitar(c.querySelector(".mc-form .mc-inp-valor"), "8000");
+    await clicar(botao(c, "Salvar"));
+    await soEste(c);
+    expect(naNuvem()).toEqual({ c1: 8000 });
+    expect(conflitos()).toEqual([]);
+  });
+  it("a nuvem recusa a gravação sem ninguém ter mexido: não fica tentando sem parar", async () => {
+    const c = await tela(JAN4);
+    await andar(2000);
+    const n = nuvem.pedidos.length;
+    nuvem.quando((op) => (op.id === CHAVE && op.tipo === "atualizar" ? "recusa-calada" : "ok"));
+    await clicar(linha(c, "Luz").querySelector('[aria-label="Marcar como pago"]'));
+    await andar(1000);
+    expect(nuvem.pedidos.length - n).toBeLessThan(15);
+    expect(conflitos()).toHaveLength(1); // a mudança dele fica guardada na cópia
+  });
   it("a leitura demora num aparelho e o outro já separou: ninguém junta de volta", async () => {
     nuvem.por(TK, leitura(ag("a", "Aurora", 1500), ag("b", "Bosque", 3000)));
     await aparelho();
