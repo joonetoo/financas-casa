@@ -34,6 +34,14 @@ const mexer = (d, id, mudanca) => ({ ...d, lancamentos: d.lancamentos.map((x) =>
 const tirar = (d, id) => ({ ...d, lancamentos: d.lancamentos.filter((x) => x.id !== id) });
 const rodar = (d, quando, ags) => { const t = dia(quando); return passo(d, leitura(t, ags), t); };
 
+// números ao acaso, sempre os mesmos para a mesma semente (mulberry32: não repete no tamanho destes sorteios)
+const sorteador = (semente) => (n) => {
+  semente = (semente + 0x6d2b79f5) | 0;
+  let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+};
+
 describe("valor da conta aberta", () => {
   it("antes do dia 20, total menor ou igual ao mínimo: não mexe no valor nem registra", () => {
     for (const v of [100, 5999.99, 6000]) {
@@ -316,8 +324,7 @@ describe("voltar como estava é uma mexida do Joel", () => {
 
 describe("sorteio: fechar, reabrir e produzir em qualquer ordem", () => {
   it("sem mexida do Joel, aberta + separadas = total do mês (ou o mínimo), e dois aparelhos chegam no mesmo lugar", () => {
-    let semente = 7;
-    const dado = (n) => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente % n; };
+    const dado = sorteador(7);
     for (let vez = 0; vez < 150; vez++) {
       let d = docCom(3000 + dado(5) * 1000);
       const minimo = aConta(d).valor;
@@ -372,7 +379,8 @@ describe("nunca conta em dobro", () => {
   const trocar = (d, sai, volta) => {
     const ids = new Set(sai.concat(volta).map((x) => x.id)), v = new Set(volta.map((x) => x.id));
     const todos = d.lancamentos.filter((x) => !ids.has(x.id)).concat(volta);
-    return { ...d, lancamentos: todos.map((x) => (v.has(x.id) ? semDobrar(x, todos) : x)).filter(Boolean) };
+    const tinha = new Set(d.lancamentos.map((x) => x.id));
+    return { ...d, lancamentos: todos.map((x) => (v.has(x.id) ? semDobrar(x, todos, tinha.has(x.id)) : x)).filter(Boolean) };
   };
   it("voltar um registro do TakeOne anterior à separação", () => {
     const a = rodar(docCom(7200), "2026-12-22", G(1500, 5800, false));
@@ -408,6 +416,23 @@ describe("nunca conta em dobro", () => {
       expect(aConta(d)?.valor).toBe(sobra);
       expect(doTakeOne(d)).toBe(7300);
     }
+  });
+  it("a conta já foi paga com a agência dentro: voltar a separada antiga não põe o valor duas vezes", () => {
+    let d = rodar(docCom(1000), "2026-12-22", [ag("aurora", 1500, true)]).doc;
+    const antiga = sep(d, "aurora");
+    d = mexer(rodar(d, "2026-12-23", [ag("aurora", 1600)]).doc, ID, { pago: true });
+    d = rodar(trocar(d, [], [antiga]), "2026-12-23", [ag("aurora", 1600)]).doc;
+    expect(doTakeOne(d)).toBe(1600);
+  });
+  it("conta paga e separada legítima: apagar, desfazer, marcar e desmarcar a separada não some com ela", () => {
+    const base = mexer(rodar(docCom(7200), "2026-12-22", G()).doc, ID, { pago: true });
+    const s = sep(base, "aurora"), p = { ...s, pago: true };
+    expect(doTakeOne(trocar(tirar(base, SEP), [], [s]))).toBe(7300);
+    expect(doTakeOne(trocar(mexer(base, SEP, { pago: true }), [p], [s]))).toBe(7300);
+    // conta relançada à mão, ainda sem a ligação
+    const mao = mexer(base, ID, { tk: undefined });
+    expect(sep(trocar(tirar(mao, SEP), [], [s]), "aurora").valor).toBe(1500);
+    expect(sep(trocar(mexer(mao, SEP, { pago: true }), [p], [s]), "aurora").valor).toBe(1500);
   });
   it("separada aumentada à mão e o TakeOne alcança", () => {
     let d = rodar(docCom(7200), "2026-12-22", G()).doc;
@@ -465,16 +490,21 @@ describe("aparelhos em desacordo", () => {
     expect(tirar(junto, "luz")).toEqual({ ...tirar(nuvem, "luz"), lancamentos: expect.arrayContaining(tirar(nuvem, "luz").lancamentos) });
     // `undefined` na memória não existe na nuvem: não conta como mudança
     expect(juntarAutomatica(mexer(base, "ext", { foraSoma: undefined }), mexer(mexer(base, "ext", { foraSoma: undefined }), "luz", { pago: true }), nuvem)).toBeTruthy();
-    // no mesmo item, o número dele vence: vale para o mês inteiro, sem dobrar com a que já saiu
-    let d = juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 8000 }), nuvem);
-    d = rodar(d, "2026-12-22", nova).doc;
-    expect([aConta(d).valor, doTakeOne(d)]).toEqual([6500, 8000]);
-    // marcou como recebida: o que já virou separada sai dela
-    d = juntarAutomatica(base, mexer(base, "c-2027-01-10", { pago: true }), nuvem);
-    expect(doTakeOne(d)).toBe(7200);
-    // o outro também mexeu à mão nesse item, ou em coisa que não é do TakeOne: conflito de verdade
-    expect(juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 1 }), mexer(nuvem, "c-2027-01-10", { valor: 2 }))).toBe(null);
+    // o outro mexeu à mão em coisa que não é do TakeOne: conflito
     expect(juntarAutomatica(base, mexer(base, "luz", { pago: true }), mexer(nuvem, "ext", { valor: 1 }))).toBe(null);
+  });
+  it("mexeu aqui em qualquer coisa do TakeOne: é conflito, nunca mistura as duas versões", () => {
+    const aberta = [ag("aurora", 1500), ag("bosque", 5800)], S = "tk-2026-12-aurora", C = "c-2027-01-10";
+    const junta = rodar(docCom(7200), "2026-12-22", aberta).doc, separada = rodar(docCom(7200), "2026-12-22", nova).doc;
+    for (const [base, l] of [[docCom(7200), nova], [junta, nova], [separada, aberta]]) {
+      const nuvem = rodar(base, "2026-12-22", l).doc;
+      const mexidas = [{ valor: 8000 }, { pago: true }, { obs: "oi" }, { data: "2027-01-12" }, { catId: "x" }, { desc: "Outro nome" }, { foraSoma: true }];
+      for (const id of [C, S].filter((i) => base.lancamentos.some((x) => x.id === i))) {
+        for (const m of mexidas) expect(juntarAutomatica(base, mexer(base, id, m), nuvem), JSON.stringify([id, m])).toBe(null);
+        expect(juntarAutomatica(base, tirar(base, id), nuvem)).toBe(null);
+      }
+      expect(juntarAutomatica(base, mexer(base, "luz", { valor: 1 }), nuvem)).toBeTruthy();
+    }
   });
 });
 
@@ -503,8 +533,7 @@ describe("receita solta e conta já recebida", () => {
 
 describe("sorteio: milhares de sequências ao acaso", () => {
   it("nunca some nem sobra dinheiro, a mexida dele vence e paga não muda", () => {
-    let s = 2026;
-    const R = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; };
+    const R = sorteador(2026);
     const ID = "c-2027-01-10";
     for (let v = 0; v < 1500; v++) {
       let d = docCom(3000 + R(5) * 1000), d0 = 5, apagou = false;
@@ -539,5 +568,29 @@ describe("sorteio: milhares de sequências ao acaso", () => {
         }
       }
     }
+  }, 30000);
+  it("dois aparelhos: ou vira conflito, ou fica igual a ter feito uma coisa depois da outra", () => {
+    const R = sorteador(77);
+    let juntou = 0, conflito = 0;
+    for (let v = 0; v < 3000; v++) {
+      const ags = ["aurora", "bosque", "cais"].map((i) => ag(i, R(40) * 70 + 35, R(2) === 0));
+      const lerDe = (t) => leitura(t, ags.map((a) => ({ ...a })));
+      const t1 = new Date(2026, 11, 5 + R(20), 12), t2 = new Date(+t1 + (1 + R(3)) * 3600e3);
+      let base = docCom(3000 + R(5) * 1000);
+      if (R(4)) base = passo(base, lerDe(t1), t1).doc; // às vezes a conta ainda não tem a ligação
+      for (let k = 0; k <= R(3); k++) { const a = ags[R(3)]; if (R(2)) a.fechado = !a.fechado; else a.valor += 35; }
+      const l2 = lerDe(t2), nuvem = passo(base, l2, t2).doc; // o que o outro aparelho gravou
+      const x = base.lancamentos[R(base.lancamentos.length)], op = R(5);
+      const faz = (d) => op === 0 ? tirar(d, x.id) : op === 1 ? { ...d, lancamentos: d.lancamentos.concat({ ...x, id: "novo", tk: undefined, tipo: "despesa" }) }
+        : mexer(d, x.id, op === 2 ? { pago: !x.pago } : op === 3 ? { obs: "oi" } : { valor: x.valor + 10 });
+      const junto = juntarAutomatica(base, faz(base), nuvem);
+      if (!junto) { conflito++; continue; }
+      juntou++;
+      const ordem = (d) => ({ ...d, lancamentos: [...d.lancamentos].sort((p, q) => (p.id < q.id ? -1 : 1)) });
+      expect(ordem(junto), JSON.stringify([v, op, x.id])).toEqual(ordem(faz(nuvem)));
+      expect(atualizar(junto, l2, t2)).toBe(null); // nada a corrigir depois
+    }
+    expect(juntou).toBeGreaterThan(500);
+    expect(conflito).toBeGreaterThan(300);
   }, 30000);
 });

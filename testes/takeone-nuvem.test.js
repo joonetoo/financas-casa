@@ -304,7 +304,7 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     expect(conflitos()).toEqual([]);
     expect(linha(c, "Aurora")).toBeTruthy();
   });
-  it("digita um valor na conta antes de puxar o que o outro aplicou: o número dele vence, sem cópia de conflito", async () => {
+  it("digita um valor na conta antes de puxar o que o outro aplicou: fica a versão do outro, e o número dele vai para a cópia, com aviso", async () => {
     const c = await tela(JAN4);
     await andar(2000);
     await outroAplica(leitura(ag("b", "Bosque", 4500)));
@@ -312,8 +312,10 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     await digitar(c.querySelector(".mc-form .mc-inp-valor"), "8000");
     await clicar(botao(c, "Salvar"));
     await soEste(c);
-    expect(naNuvem()).toEqual({ c1: 8000 });
-    expect(conflitos()).toEqual([]);
+    expect(naNuvem()).toEqual({ c1: 4500 });
+    expect(conflitos()).toHaveLength(1);
+    expect(nuvem.ler(conflitos()[0]).lancamentos.find((l) => l.id === "c1").valor).toBe(8000);
+    expect(c.textContent).toContain("Carreguei a versão mais nova");
   });
   it("a nuvem recusa a gravação sem ninguém ter mexido: não fica tentando sem parar", async () => {
     const c = await tela(JAN4);

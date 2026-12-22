@@ -207,10 +207,16 @@ export function comoMexida(antes, depois) {
   });
 }
 
-// Desfazer e "Voltar como estava" devolvem a conta de antes. Se ela volta PAGA (o app não mexe em paga) e nesse meio-tempo
-// alguma agência virou separada, o valor dela sai da conta aqui: senão o mesmo dinheiro ficaria nas duas.
-// null = tudo dela já está separado, não volta.
-export function semDobrar(item, lancs) {
+// Desfazer e "Voltar como estava" devolvem itens de antes, e o app não mexe em conta PAGA: o acerto é aqui, senão o mesmo
+// dinheiro ficaria na conta e na separada. `lancs` = a lista já com os devolvidos; `tinha` = o item ainda estava na lista.
+//  - a conta volta paga, e alguma agência virou separada nesse meio-tempo: o valor dela sai da conta;
+//  - uma separada volta, e a conta já foi paga com o valor dela dentro: ela não volta.
+// null = não volta.
+export function semDobrar(item, lancs, tinha = false) {
+  if (item.tk?.ag && !tinha) {
+    const conta = acharConta(lancs, item.tk.mes);
+    return conta?.pago && conta.tk && conta.tk.fora?.[item.tk.ag] === undefined ? null : item;
+  }
   if (!item.pago || !ehConta(item)) return item;
   const mes = item.tk?.mes || somaYm(item.data.slice(0, 7), -1);
   const novas = lancs.filter((l) => l.tk?.ag && l.tk.mes === mes && item.tk?.fora?.[l.tk.ag] === undefined);
@@ -221,36 +227,26 @@ export function semDobrar(item, lancs) {
   return valor > 0 ? { ...item, valor, tk: { piso: cent(item.valor), ...item.tk, mes, fora, aplicado: valor } } : null;
 }
 
-// Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Se na nuvem só mudou o que é do TakeOne, junta as duas
-// coisas; no mesmo item, a mexida do Joel vence a mudança automática. null = é conflito de verdade.
+// Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Junta as duas coisas só quando não há dúvida: na nuvem
+// só mudou o que é do TakeOne, e aqui ninguém mexeu em nada dele (a conta e as separadas se acertam entre si: misturar
+// duas versões some com dinheiro ou conta em dobro). null = é conflito, com cópia guardada e aviso na tela.
 export function juntarAutomatica(base, local, nuvem) {
   const limpo = (d) => JSON.parse(JSON.stringify(d)); // a nuvem não guarda campo vazio (undefined): compara sem eles
   const [bd, ld, nd] = [base, local, nuvem].map(limpo);
   const resto = ({ lancamentos, takeone, ...r }) => r;
   if (!igualJson(resto(bd), resto(nd)) || !igualJson(bd.takeone, ld.takeone)) return null;
   const [b, l, n] = [bd, ld, nd].map((d) => new Map(d.lancamentos.map((x) => [x.id, x])));
-  const memos = Object.values(nd.takeone || {});
-  const foiOApp = (id) => {
-    const de = b.get(id), para = n.get(id);
-    if (!de) return false;
-    if (!para) return memos.some((m) => m.guardada?.id === id || Object.values(m.voltou || {}).some((s) => s.id === id));
-    return !!para.tk && !mexida(para) && igualJson({ ...de, valor: 0, tk: 0 }, { ...para, valor: 0, tk: 0 });
+  const doTakeOne = (x) => !!x && (!!x.tk || ehConta(x));
+  const mudou = (de, para) => [...new Set([...de.keys(), ...para.keys()])].filter((id) => !igualJson(de.get(id), para.get(id)));
+  if (mudou(b, l).some((id) => doTakeOne(b.get(id)) || doTakeOne(l.get(id)))) return null;
+  const daNuvem = mudou(b, n);
+  if (!daNuvem.every((id) => (n.get(id) || b.get(id)).tk)) return null;
+  const veio = new Set(daNuvem);
+  return {
+    ...local, takeone: nuvem.takeone,
+    lancamentos: local.lancamentos.map((x) => (veio.has(x.id) ? n.get(x.id) : x)).filter(Boolean)
+      .concat(daNuvem.filter((id) => !l.has(id)).map((id) => n.get(id))),
   };
-  const daNuvem = new Set(), dele = new Set();
-  for (const id of new Set([...b.keys(), ...n.keys()])) {
-    if (igualJson(b.get(id), n.get(id))) continue;
-    if (igualJson(b.get(id), l.get(id))) {
-      if (!(n.get(id) || b.get(id)).tk) return null;
-      daNuvem.add(id);
-    } else if (foiOApp(id)) dele.add(id);
-    else return null;
-  }
-  const todos = local.lancamentos.map((x) => (daNuvem.has(x.id) ? n.get(x.id) : x)).filter(Boolean)
-    .concat([...daNuvem].filter((id) => !l.has(id)).map((id) => n.get(id)));
-  // a conta ainda sem a marca do TakeOne ganha a do valor de antes: assim o app sabe que este número é dele
-  const marcada = (x) => (x.tk || !n.get(x.id)?.tk ? x : { ...x, tk: { mes: n.get(x.id).tk.mes, piso: cent(b.get(x.id).valor), aplicado: b.get(x.id).valor } });
-  const lancamentos = todos.map((x) => (dele.has(x.id) ? semDobrar(marcada(x), todos) : x));
-  return lancamentos.includes(null) ? null : { ...local, takeone: nuvem.takeone, lancamentos };
 }
 
 // O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, meta?, nota?, videos?, reabriu?, velha?, parada? }

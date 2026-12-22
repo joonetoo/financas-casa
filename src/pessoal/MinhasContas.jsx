@@ -265,8 +265,8 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
         else if (!ids.has(l.id)) lista.push(l);
       }
       const todos = lista.concat([...novos.values()]);
-      const voltam = new Set(por.map((l) => l.id));
-      return { ...d, lancamentos: todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos) : l)).filter(Boolean) };
+      const voltam = new Set(por.map((l) => l.id)), tinha = new Set(d.lancamentos.map((l) => l.id));
+      return { ...d, lancamentos: todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, tinha.has(l.id)) : l)).filter(Boolean) };
     });
   }, [editar]);
 
