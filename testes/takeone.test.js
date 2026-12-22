@@ -442,6 +442,11 @@ describe("aparelhos em desacordo", () => {
     const velha = leitura(dia("2026-12-22", 10), [ag("aurora", 1500), ag("bosque", 9000)]);
     expect(atualizar(d, velha, dia("2026-12-22"))).toBe(null);
   });
+  it("tudo separado e o Mac parado há mais de um dia: a conta que saiu não volta", () => {
+    const d = rodar(docCom(4000), "2026-12-05", [ag("aurora", 4025, true)]).doc;
+    expect(aConta(d)).toBeUndefined();
+    expect(atualizar(d, leitura(dia("2026-12-05"), [ag("aurora", 3995, true)]), dia("2026-12-07"))).toBe(null);
+  });
   it("um no dia 19 e outro no dia 20: quem já desceu não volta", () => {
     let d = docCom(6000), n = 0;
     const l = leitura(dia("2026-12-19"), [ag("aurora", 5000)]);

@@ -76,8 +76,8 @@ function umMes(doc, mes, agencias, recente, hoje, lidoEm) {
   if (lido && Date.parse(lidoEm) < Date.parse(lido)) return null;
   const conta = acharConta(lancs, mes);
   if (divididaAMao(lancs, mes, conta || memo.guardada, ags, !!memo.separadas?.length)) return null;
-  // `base`: a conta em que dá para mexer, ou a que o próprio app tirou quando tudo fechou
-  const livre = conta ? !conta.pago && !conta.foraSoma : !!memo.guardada && !lancs.some((l) => l.id === memo.guardada.id);
+  // `base`: a conta em que dá para mexer, ou a que o próprio app tirou quando tudo fechou (leitura velha não a traz de volta)
+  const livre = conta ? !conta.pago && !conta.foraSoma : recente && !!memo.guardada && !lancs.some((l) => l.id === memo.guardada.id);
   const base = livre ? conta || memo.guardada : null;
 
   const mudou = new Map(); // id → item novo (ou null = sai)
