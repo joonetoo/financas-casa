@@ -14,7 +14,7 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
-  podeVoltar,
+  podeVoltar, cent,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
@@ -22,7 +22,7 @@ import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
 import { useTakeOne } from "./useTakeOne.js";
-import { comoMexida, textoAviso } from "./takeone.js";
+import { comoMexida, juntarAutomatica, semDobrar, textoAviso } from "./takeone.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -119,7 +119,7 @@ const nomeCompleto = (l) =>
 const VeioDoTakeOne = () => <span className="mc-veio"><Atualizar size={14} /> veio do TakeOne</span>;
 
 export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga: largaProp }) {
-  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
+  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido, juntar: juntarAutomatica });
   const { doc, editar } = nv;
   const largaInterna = useLarga();
   const larga = largaProp ?? largaInterna;
@@ -182,9 +182,10 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   useVoltar(selecionando, () => { setSelecionando(false); setSel(new Set()); });
   useVoltar(!!tela, fecharTela);
   useVoltar(!!painel, () => setPainel(null));
-  // "Meu Faturamento Mensal" vem do TakeOne: espera fechar o que estiver aberto
-  const doTakeOne = useTakeOne(chaveTakeOne, nv, !!(painel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir));
   const [toast, setToast] = useState(null);
+  // "Meu Faturamento Mensal" vem do TakeOne: espera fechar o formulário e passar o Desfazer
+  const comPainel = painel && (painel.modo === "novo" || !!doc?.lancamentos.some((l) => l.id === painel.id));
+  const doTakeOne = useTakeOne(chaveTakeOne, nv, !!(comPainel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir || toast?.desfazer));
   const toastId = useRef(0);
   const [oculto, setOculto] = useState(() => {
     try { return localStorage.getItem(OLHO_KEY) === "1"; } catch (e) { return false; }
@@ -263,7 +264,9 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
         if (novos.has(l.id)) { lista.push(novos.get(l.id)); novos.delete(l.id); }
         else if (!ids.has(l.id)) lista.push(l);
       }
-      return { ...d, lancamentos: lista.concat([...novos.values()]) };
+      const todos = lista.concat([...novos.values()]);
+      const voltam = new Set(por.map((l) => l.id));
+      return { ...d, lancamentos: todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos) : l)).filter(Boolean) };
     });
   }, [editar]);
 
@@ -284,12 +287,21 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   };
 
   // escopo "esta" só vem da folha de trocar o valor (celular) num avulso: Desfazer na hora. Série sempre cai na pergunta.
-  const salvarEdicao = (antigo, form, escopo) => {
-    const valor = lerValor(form.valorTxt);
+  // `aberto` = o lançamento como estava quando o formulário abriu: o que o Joel não mudou nele fica como está AGORA
+  // (outro aparelho, ou o TakeOne, pode ter mudado o lançamento com o formulário aberto).
+  const salvarEdicao = (antigo, formDele, escopo, aberto = antigo) => {
+    const igual = (k, vazio) => (formDele[k] || vazio) === (aberto[k] || vazio);
+    const mudouValor = cent(lerValor(formDele.valorTxt)) !== cent(aberto.valor);
+    const valor = mudouValor ? lerValor(formDele.valorTxt) : antigo.valor;
+    const form = { ...formDele, obs: igual("obs", "") ? antigo.obs || "" : formDele.obs };
+    for (const k of ["tipo", "desc", "data", "catId", "pago", "foraSoma"]) if (igual(k, null)) form[k] = antigo[k];
     const novo = {
       ...antigo, tipo: form.tipo, desc: form.desc.trim() || antigo.desc, valor,
       data: form.data, catId: form.catId, pago: form.pago, obs: form.obs.trim(),
     };
+    novo.pago = !!form.pago;
+    // digitou olhando para o valor velho: o número dele vale para o mês como estava na tela
+    if (mudouValor && antigo.tk && aberto.valor !== antigo.valor) novo.tk = aberto.tk || { mes: antigo.tk.mes, piso: cent(valor), aplicado: aberto.valor };
     // um avulso que ganhou "repetir": vira uma série a partir desta data
     if (!antigo.serie && form.repetir) {
       const serie = criarLancamentos({ ...form, valor, pago: form.pago });
@@ -318,7 +330,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       });
       return;
     }
-    if (temProximas && levaveis) setPerguntaProximas(novo);
+    if (temProximas && levaveis) setPerguntaProximas(novo.tk && !mudouValor ? { ...novo, manterValor: true } : novo); // o valor do TakeOne é só daquele mês
     else if (temProximas && mudouSoma) setPerguntaSoma(novo);
   };
 
@@ -587,11 +599,11 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       item={editando}
       cat={catPorId[editando.catId]}
       temProximas={!!(editando.serie && proximasDaSerie(lancs, editando).length)}
-      onSalvar={(valorTxt, escopo) => {
+      onSalvar={(valorTxt, escopo, aberto) => {
         salvarEdicao(editando, {
           tipo: editando.tipo, desc: editando.desc, valorTxt, data: editando.data, catId: editando.catId,
           pago: !!editando.pago, obs: editando.obs || "", repetir: null, foraSoma: !!editando.foraSoma,
-        }, escopo);
+        }, escopo, { ...editando, valor: aberto.valor, tk: aberto.tk });
         setPainel(null);
       }}
       onAbrirTudo={() => setPainel({ modo: "editar", id: editando.id })}
@@ -612,8 +624,8 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
         salvarNovo(f);
         setPainel(deNovo ? { modo: "novo", n: (painel.n || 0) + 1 } : null);
       }}
-      onSalvarEdicao={(f) => {
-        salvarEdicao(editando, f);
+      onSalvarEdicao={(f, aberto) => {
+        salvarEdicao(editando, f, undefined, aberto);
         setPainel(null);
       }}
       onNavegar={(outro) => setPainel({ modo: "editar", id: outro.id })}
@@ -1388,16 +1400,17 @@ const valorDaConta = (c) => (c.temOp ? c.res : c.fresh ? c.ini : lerValor(c.expr
 
 // trocar só o valor de um lançamento (celular). Salva pelo MESMO caminho da edição completa.
 function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) {
-  const conta = useConta(fmtValor(item.valor));
+  const [aberto] = useState(item);
+  const conta = useConta(fmtValor(aberto.valor));
   const valor = valorDaConta(conta);
   const ok = Number.isFinite(valor) && valor > 0;
-  const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
+  const mudou = ok && cent(valor) !== cent(aberto.valor);
   // série: não escolhe nada aqui; depois de salvar vem a MESMA pergunta da edição inteira ("apenas este" / "atualizar próximos")
-  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? null : "esta"); };
+  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? null : "esta", aberto); };
   useTecladoConta({ dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: salvar, onFechar });
   const meta = [cat ? cat.nome : "Sem categoria",
     item.serie?.tipo === "fixo" ? `todo mês, dia ${item.data.slice(8)}` : item.serie?.tipo === "parcela" ? `${item.serie.n} de ${item.serie.total}` : null,
-    `era ${fmtValor(item.valor)}`].filter(Boolean).join(" · ");
+    `era ${fmtValor(aberto.valor)}`].filter(Boolean).join(" · ");
   return (
     <div className="mc-form mc-form-valor" role="dialog" aria-label={`Trocar o valor de ${item.desc}`}>
       <div className="mc-fv-topo">
@@ -1457,6 +1470,7 @@ function FormLancamento({
   onNavegar, onPagar, onCopiar, onProxMes, onExcluir, onCriarCategoria,
 }) {
   const dataPadrao = ymPadrao === ymHoje() ? hojeISO() : `${ymPadrao}-01`;
+  const [aberto] = useState(item);
   const [f, setF] = useState(() => item ? {
     tipo: item.tipo, desc: item.desc, valorTxt: fmtValor(item.valor), data: item.data, catId: item.catId,
     pago: !!item.pago, obs: item.obs || "", repetir: null, parcelas: 2, modoValor: "total", foraSoma: !!item.foraSoma,
@@ -1503,7 +1517,7 @@ function FormLancamento({
     setErro("");
     const pronto = { ...f, valorTxt, valor, parcelas: parcelasN };
     if (modo === "novo") onSalvarNovo(pronto, deNovo);
-    else onSalvarEdicao(pronto);
+    else onSalvarEdicao(pronto, aberto);
   };
 
   const catsDoTipo = cats.filter((c) => c.tipo === f.tipo && (!c.arquivada || c.id === f.catId));

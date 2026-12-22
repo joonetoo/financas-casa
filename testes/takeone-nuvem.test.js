@@ -201,3 +201,156 @@ describe("na lista da Minhas contas", () => {
     }
   });
 });
+
+// Achados da revisão independente (22/12/2026), na tela de verdade
+describe("Desfazer, formulário aberto e dois aparelhos", () => {
+  const JAN4 = "2027-01-04T12:00:00.000Z", JAN12 = "2027-01-12T12:00:00.000Z";
+  const clicar = (el) => act(async () => { expect(el, "botão não achado").toBeTruthy(); el.click(); });
+  const tela = async (d) => { vi.setSystemTime(new Date(d)); const c = await montar(React.createElement(MinhasContas, { chave: CHAVE, chaveTakeOne: TK, larga: true })); await andar(200); return c; };
+  const linha = (c, t) => [...c.querySelectorAll(".mc-linha")].find((l) => l.textContent.includes(t));
+  const abrir = (c, t) => clicar(linha(c, t).querySelector(".mc-linha-bt"));
+  const botao = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
+  const digitar = (el, v) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const mudarDia = async (c, dia) => {
+    await clicar(c.querySelector(".mc-form .mc-data-bt"));
+    await clicar([...c.querySelectorAll(".mc-cal-dia")].find((b) => b.textContent === dia));
+  };
+  const soEste = async (c) => { const b = botao(c, "Não, apenas este"); if (b) await clicar(b); await andar(65000); };
+  const fechouA = () => leitura(ag("a", "Aurora", 1500, true), ag("b", "Bosque", 3000));
+  // o outro aparelho aplica a leitura e grava as contas
+  const outroAplica = async (l) => {
+    const { atualizar } = await import("../src/pessoal/takeone.js");
+    nuvem.por(TK, l);
+    nuvem.por(CHAVE, atualizar(nuvem.ler(CHAVE), l, new Date()).doc, new Date().toISOString());
+  };
+  const conflitos = () => nuvem.ids(`${CHAVE}-conflito-`);
+
+  it("desmarcou o Recebido sem querer e tocou em Desfazer: volta como estava, sem dobrar", async () => {
+    const d = contas();
+    Object.assign(d.lancamentos[0], { valor: 4500, pago: true, tk: { mes: "2026-12", piso: 400000, aplicado: 4500 } });
+    nuvem.por(CHAVE, d, "2027-01-11T11:00:00.000Z");
+    vi.setSystemTime(new Date(JAN12));
+    nuvem.por(TK, leitura(ag("a", "Aurora", 1500, true), ag("b", "Bosque", 3000, true)));
+    const c = await tela(JAN12);
+    await andar(24000);
+    await clicar(linha(c, CONTA).querySelector('[aria-label="Recebido"]'));
+    await andar(8000);
+    expect(naNuvem()).toEqual({ c1: 4500 }); // espera o Desfazer sair da tela
+    await clicar(botao(c, "Desfazer"));
+    await andar(65000);
+    expect(naNuvem()).toEqual({ c1: 4500 });
+    expect(nuvem.ler(CHAVE).lancamentos[0].pago).toBe(true);
+  });
+  it("desmarcou, não desfez: passado o aviso, o app separa", async () => {
+    const d = contas();
+    Object.assign(d.lancamentos[0], { valor: 4500, pago: true, tk: { mes: "2026-12", piso: 400000, aplicado: 4500 } });
+    nuvem.por(CHAVE, d, "2027-01-11T11:00:00.000Z");
+    vi.setSystemTime(new Date(JAN12));
+    nuvem.por(TK, fechouA());
+    const c = await tela(JAN12);
+    await clicar(linha(c, CONTA).querySelector('[aria-label="Recebido"]'));
+    await andar(45000);
+    expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+  });
+  for (const [nome, espera] of [["antes de puxar", 3000], ["depois de puxar", 40000]]) {
+    it(`formulário aberto, o outro aparelho separa, e ele muda só o dia (${nome})`, async () => {
+      const c = await tela(JAN4);
+      await abrir(c, CONTA);
+      await andar(5000);
+      await outroAplica(fechouA());
+      await andar(espera);
+      await mudarDia(c, "11");
+      await clicar(botao(c, "Salvar"));
+      await soEste(c);
+      if (conflitos().length) { // mexeram na MESMA conta ao mesmo tempo: a edição dele fica na cópia, e nada dobra
+        expect(espera).toBe(3000);
+      } else expect(nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "c1").data).toBe("2027-01-11");
+      expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+    });
+  }
+  it("com o formulário aberto num valor velho, ele digita outro: vale para o mês inteiro, sem dobrar", async () => {
+    const c = await tela(JAN4);
+    await abrir(c, CONTA);
+    await andar(5000);
+    await outroAplica(fechouA());
+    await andar(40000);
+    await digitar(c.querySelector(".mc-form .mc-inp-valor"), "4200");
+    await clicar(botao(c, "Salvar"));
+    await soEste(c);
+    expect(naNuvem()).toEqual({ c1: 2700, "tk-2026-12-a": 1500 });
+  });
+  it("abre a conta com a gravação automática no ar e salva sem mudar nada", async () => {
+    vi.setSystemTime(new Date(JAN4));
+    nuvem.por(TK, fechouA());
+    nuvem.quando((op) => (op.id === CHAVE && op.tipo === "atualizar" ? "demora" : "ok"));
+    const c = await tela(JAN4);
+    await abrir(c, CONTA);
+    await andar(5000);
+    await clicar(botao(c, "Salvar"));
+    await soEste(c);
+    expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+  });
+  it("marca a luz como paga antes de puxar o que o outro aplicou: ficam as duas coisas, sem conflito", async () => {
+    const c = await tela(JAN4);
+    await andar(2000);
+    await outroAplica(fechouA());
+    await clicar(linha(c, "Luz").querySelector('[aria-label="Marcar como pago"]'));
+    await andar(5000);
+    expect(nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "luz").pago).toBe(true);
+    expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+    expect(conflitos()).toEqual([]);
+    expect(linha(c, "Aurora")).toBeTruthy();
+  });
+  it("a leitura demora num aparelho e o outro já separou: ninguém junta de volta", async () => {
+    nuvem.por(TK, leitura(ag("a", "Aurora", 1500), ag("b", "Bosque", 3000)));
+    await aparelho();
+    await andar(100);
+    nuvem.quando((op) => (op.id === TK ? "demora" : "ok"));
+    await andar(5000);
+    await outroAplica(fechouA());
+    const n = registros().length;
+    await andar(90000);
+    expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+    expect(registros()).toHaveLength(n);
+  });
+  it("resposta perdida e a rede caindo de novo em seguida: o registro de atividades não some", async () => {
+    nuvem.por(TK, fechouA());
+    let n = 0;
+    nuvem.quando((op) => (op.id === CHAVE && op.tipo === "atualizar" ? (++n === 1 ? "perde-resposta" : "falha") : op.id === CHAVE && n === 1 ? "falha" : "ok"));
+    await aparelho();
+    await andar(35000);
+    nuvem.semRegra();
+    await andar(120000);
+    expect(naNuvem()).toEqual({ c1: 3000, "tk-2026-12-a": 1500 });
+    expect(registros()).toHaveLength(1);
+  });
+  it("o outro aparelho apaga o item que está aberto aqui: o faturamento não fica parado", async () => {
+    const c = await tela(JAN4);
+    await abrir(c, "Luz");
+    const d = contas();
+    d.lancamentos.pop();
+    nuvem.por(CHAVE, d, new Date().toISOString());
+    nuvem.por(TK, leitura(ag("b", "Bosque", 4500)));
+    await andar(70000);
+    expect(naNuvem()).toEqual({ c1: 4500 });
+  });
+  it("mudar só o dia e levar para os próximos: o valor do TakeOne não vai junto", async () => {
+    const d = contas();
+    d.lancamentos.push({ ...d.lancamentos[0], id: "c2", data: "2027-02-10", valor: 7000 });
+    nuvem.por(CHAVE, d, "2026-12-22T11:00:00.000Z");
+    vi.setSystemTime(new Date(JAN4));
+    nuvem.por(TK, fechouA());
+    const c = await tela(JAN4);
+    await andar(1000);
+    await abrir(c, CONTA);
+    await mudarDia(c, "12");
+    await clicar(botao(c, "Salvar"));
+    await clicar(botao(c, "Sim, atualizar próximos"));
+    await andar(5000);
+    const c2 = nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "c2");
+    expect([c2.valor, c2.data]).toEqual([7000, "2027-02-12"]);
+  });
+});

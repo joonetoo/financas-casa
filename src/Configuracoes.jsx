@@ -429,8 +429,9 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, ch
       if (r.failed) throw new Error("sem conexão");
       const atual = r.value || { v: 1, categorias: [], lancamentos: [] };
       const quantos = atual.lancamentos?.length || 0;
+      const { takeone, ...resto } = atual; // sem lançamentos, o que o app lembrava do TakeOne também sai (senão a conta renasceria)
       // só entra no registro de atividades depois que a troca deu certo
-      await trocarComCopia([{ chave: chavePessoal, novo: { ...atual, lancamentos: [] }, nome: "Minhas contas" }], "zerar", () =>
+      await trocarComCopia([{ chave: chavePessoal, novo: { ...resto, lancamentos: [] }, nome: "Minhas contas" }], "zerar", () =>
         registrar(chavePessoal, { acao: "geral:zerou", resumo: `Você apagou todos os ${quantos} lançamentos de Minhas contas (as categorias ficaram)` }));
     } catch (e) { falhou(e); }
   };

@@ -4,8 +4,8 @@ import { useState, useEffect, useMemo } from "react";
 import { nuvem } from "./nuvem.js";
 import { atualizar, leituraValida, sinais } from "./takeone.js";
 
-// Devolve os sinais que a lista mostra (ver `sinais`). `chave` vazia (conta do Antonio, beta): não faz nada. `pausado`: tem formulário aberto; mudar o valor por baixo faria
-// o "Salvar" gravar o número antigo como se fosse uma mexida do Joel.
+// Devolve os sinais que a lista mostra (ver `sinais`). `chave` vazia (conta do Antonio, beta): não faz nada.
+// `pausado`: tem formulário ou Desfazer na tela; o valor não muda por baixo deles.
 export function useTakeOne(chave, nv, pausado) {
   const [leitura, setLeitura] = useState(null);
   const [volta, setVolta] = useState(0); // cada conferência aplica de novo: vira o dia 20, passa a queda da rede

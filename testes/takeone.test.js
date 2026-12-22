@@ -1,6 +1,6 @@
 // "Meu Faturamento Mensal" vem do TakeOne (src/pessoal/takeone.js). Nomes e números inventados.
 import { describe, it, expect } from "vitest";
-import { atualizar, leituraValida, comoMexida, sinais, textoAviso, CONTA } from "../src/pessoal/takeone.js";
+import { atualizar, leituraValida, comoMexida, semDobrar, juntarAutomatica, sinais, textoAviso, CONTA } from "../src/pessoal/takeone.js";
 import { cent } from "../src/pessoal/logica.js";
 
 const M = "2026-12";
@@ -361,5 +361,169 @@ describe("a faixa de aviso da linha", () => {
     expect(textoAviso(em(d), v, d)).toBe("Sem notícia do TakeOne desde ontem, 17h05. O valor pode ter mudado.");
     const depois = new Date(2026, 11, 26, 9, 0);
     expect(textoAviso(em(depois), v, depois)).toMatch(/desde 22\/12, 17h05/);
+  });
+});
+
+// Cenários achados pela revisão independente (22/12/2026): o mesmo dinheiro não pode ficar em dois lugares.
+describe("nunca conta em dobro", () => {
+  const G = (a = 1500, b = 5800, fechadoA = true) => [ag("aurora", a, fechadoA), ag("bosque", b)];
+  const ID = "c-2027-01-10", SEP = "tk-2026-12-aurora";
+  // o mesmo que a tela faz em Desfazer e "Voltar como estava"
+  const trocar = (d, sai, volta) => {
+    const ids = new Set(sai.concat(volta).map((x) => x.id)), v = new Set(volta.map((x) => x.id));
+    const todos = d.lancamentos.filter((x) => !ids.has(x.id)).concat(volta);
+    return { ...d, lancamentos: todos.map((x) => (v.has(x.id) ? semDobrar(x, todos) : x)).filter(Boolean) };
+  };
+  it("voltar um registro do TakeOne anterior à separação", () => {
+    const a = rodar(docCom(7200), "2026-12-22", G(1500, 5800, false));
+    let d = rodar(a.doc, "2026-12-22", G()).doc;
+    const e = a.eventos[0];
+    d = rodar(trocar(d, e.depois, comoMexida(e.antes, e.depois)), "2026-12-22", G()).doc;
+    expect(doTakeOne(d)).toBe(7200); // o mês volta aos 7200 dele
+    d = rodar(d, "2026-12-23", G(1500, 5870)).doc;
+    expect(aConta(d).valor).toBe(5870);
+    expect(doTakeOne(d)).toBe(7370);
+  });
+  it("voltar uma edição antiga da conta, com ou sem a ligação do TakeOne", () => {
+    const ligado = rodar(docCom(7200), "2026-12-22", G(1500, 5800, false)).doc;
+    for (const antiga of [aConta(ligado), aConta(docCom(7300))]) {
+      let d = rodar(ligado, "2026-12-22", G()).doc;
+      d = rodar(trocar(d, [aConta(d)], [antiga]), "2026-12-22", G()).doc;
+      expect(aConta(d).valor).toBe(5800);
+      expect(doTakeOne(d)).toBe(7300);
+    }
+  });
+  it("apagou a conta e lançou outra com o mesmo nome, já com o que restava", () => {
+    let d = tirar(rodar(docCom(7200), "2026-12-22", G()).doc, ID);
+    d = rodar({ ...d, lancamentos: d.lancamentos.concat({ ...conta(5800), id: ID, serie: undefined }) }, "2026-12-22", G()).doc;
+    expect(doTakeOne(d)).toBe(7300);
+  });
+  it("Desfazer de um Recebido depois que tudo, ou só uma parte, foi separado", () => {
+    for (const [todas, sobra] of [[true, undefined], [false, 5800]]) {
+      const ags = [ag("aurora", 1500, true), ag("bosque", 5800, todas)];
+      let d = rodar(docCom(7200), "2026-12-22", G(1500, 5800, false)).doc;
+      const paga = { ...aConta(d), pago: true }, novo = { ...paga, pago: false };
+      d = rodar(mexer(d, ID, { pago: false }), "2027-01-12", ags).doc;
+      d = rodar(trocar(d, [novo], [paga]), "2027-01-12", ags).doc;
+      expect(aConta(d)?.valor).toBe(sobra);
+      expect(doTakeOne(d)).toBe(7300);
+    }
+  });
+  it("separada aumentada à mão e o TakeOne alcança", () => {
+    let d = rodar(docCom(7200), "2026-12-22", G()).doc;
+    d = rodar(mexer(d, SEP, { valor: 1600 }), "2026-12-22", G()).doc;
+    d = rodar(d, "2026-12-23", G(1600)).doc;
+    expect(sep(d, "aurora").valor).toBe(1600);
+    expect(doTakeOne(d)).toBe(7400);
+  });
+  it("separada paga, a agência cai e o Joel digita na aberta: o número dele fica", () => {
+    let d = mexer(rodar(docCom(7200), "2026-12-22", G()).doc, SEP, { pago: true });
+    d = rodar(d, "2026-12-23", G(1400)).doc;
+    d = rodar(mexer(d, ID, { valor: 6000 }), "2026-12-23", G(1400)).doc;
+    expect(aConta(d).valor).toBe(6000);
+  });
+  it("agência separada que ficou sem vídeo no mês: a separada sai, a não ser que já esteja paga", () => {
+    const base = rodar(docCom(7200), "2026-12-22", G()).doc;
+    for (const l of [[ag("bosque", 5800)], G(0), G(0, 5800, false)]) {
+      const r = rodar(base, "2026-12-23", l);
+      expect(sep(r.doc, "aurora")).toBeUndefined();
+      expect(doTakeOne(r.doc)).toBe(5800);
+      const paga = rodar(mexer(base, SEP, { pago: true }), "2026-12-23", l);
+      expect(sep(paga.doc, "aurora").valor).toBe(1500);
+    }
+    expect(sep(rodar(base, "2026-12-23", G(0, 0)).doc, "aurora").valor).toBe(1500); // tudo zerado: na dúvida, não mexe
+  });
+});
+
+describe("aparelhos em desacordo", () => {
+  const nova = [ag("aurora", 1500, true), ag("bosque", 5800)];
+  it("leitura mais velha que a já aplicada não desfaz nada", () => {
+    const d = rodar(docCom(7200), "2026-12-22", nova).doc;
+    const velha = leitura(dia("2026-12-22", 10), [ag("aurora", 1500), ag("bosque", 9000)]);
+    expect(atualizar(d, velha, dia("2026-12-22"))).toBe(null);
+  });
+  it("um no dia 19 e outro no dia 20: quem já desceu não volta", () => {
+    let d = docCom(6000), n = 0;
+    const l = leitura(dia("2026-12-19"), [ag("aurora", 5000)]);
+    for (let i = 0; i < 10; i++) {
+      const r = atualizar(d, l, dia(i % 2 ? "2026-12-19" : "2026-12-20", i % 2 ? 23 : 0));
+      if (r) { n++; d = r.doc; }
+    }
+    expect(n).toBe(1);
+    expect(aConta(d).valor).toBe(5000);
+  });
+  it("editou aqui e o outro aplicou o TakeOne: ficam as duas mudanças", () => {
+    const base = docCom(7200), nuvem = rodar(base, "2026-12-22", nova).doc;
+    // a primeira ligação mexe na conta, que ainda não tinha a marca: ela ganha a marca na nuvem
+    const junto = juntarAutomatica(base, mexer(base, "luz", { pago: true }), nuvem);
+    expect(junto.lancamentos.find((x) => x.id === "luz").pago).toBe(true);
+    expect(tirar(junto, "luz")).toEqual({ ...tirar(nuvem, "luz"), lancamentos: expect.arrayContaining(tirar(nuvem, "luz").lancamentos) });
+    // mexeram no mesmo item, ou o outro mexeu em coisa que não é do TakeOne: conflito de verdade
+    expect(juntarAutomatica(base, mexer(base, "c-2027-01-10", { valor: 1 }), nuvem)).toBe(null);
+    expect(juntarAutomatica(base, mexer(base, "luz", { pago: true }), mexer(nuvem, "ext", { valor: 1 }))).toBe(null);
+  });
+});
+
+describe("receita solta e conta já recebida", () => {
+  const solta = { id: "free", tipo: "receita", desc: "Trabalho solto", valor: 300, data: "2027-01-20", catId: "sal", pago: false, obs: "" };
+  const com = (d, x) => ({ ...d, lancamentos: d.lancamentos.concat(x) });
+  it("depois que o app separou, outra receita na categoria não para nada", () => {
+    let d = rodar(docCom(7200), "2026-12-22", [ag("aurora", 1500, true), ag("bosque", 5800)]).doc;
+    d = passo(com(d, solta), leitura(dia("2026-12-23"), [ag("aurora", 1500, true), ag("bosque", 6500)]), dia("2026-12-23")).doc;
+    expect(aConta(d).valor).toBe(6500);
+  });
+  it("se ela divide o mês, o app para e avisa", () => {
+    const d = com(rodar(docCom(7200), "2026-12-22", [ag("aurora", 7300)]).doc, solta);
+    const l = leitura(dia("2026-12-23"), [ag("aurora", 7400)]);
+    expect(atualizar(d, l, dia("2026-12-23"))).toBe(null);
+    expect(sinais(d, l, dia("2026-12-23")).get("c-2027-01-10")).toEqual({ veio: false, parada: true });
+    expect(textoAviso({ parada: true }, String)).toMatch(/parei de atualizar/);
+  });
+  it("reabriu com a conta do mês já recebida: a separada fica e avisa", () => {
+    const d = mexer(rodar(docCom(7200), "2026-12-22", [ag("aurora", 1500, true), ag("bosque", 5800)]).doc, "c-2027-01-10", { pago: true });
+    const l = leitura(dia("2027-01-10"), [ag("aurora", 1500), ag("bosque", 5800)]);
+    expect(atualizar(d, l, dia("2027-01-10"))).toBe(null);
+    expect(sinais(d, l, dia("2027-01-10")).get("tk-2026-12-aurora").reabriu).toBe("conta");
+  });
+});
+
+describe("sorteio: milhares de sequências ao acaso", () => {
+  it("nunca some nem sobra dinheiro, a mexida dele vence e paga não muda", () => {
+    let s = 2026;
+    const R = (n) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; };
+    const ID = "c-2027-01-10";
+    for (let v = 0; v < 1500; v++) {
+      let d = docCom(3000 + R(5) * 1000), d0 = 5, apagou = false;
+      const ags = ["aurora", "bosque", "cais"].map((i) => ag(i, R(40) * 70 + 35));
+      const passos = [];
+      for (let i = 0; i < 16; i++) {
+        const op = R(13), c = aConta(d), seps = d.lancamentos.filter((x) => x.tk?.ag), sp = seps[R(seps.length || 1)];
+        let digitou = null;
+        if (op < 4) { const a = ags[R(3)]; a.valor = Math.max(35, a.valor + (R(5) - 1) * 35); }
+        else if (op < 7) { const a = ags[R(3)]; a.fechado = !a.fechado; }
+        else if (op === 7 && c && !c.pago && c.tk) { const n = c.valor + (R(9) - 4) * 50; if (n > 0 && n !== c.valor) { d = mexer(d, ID, { valor: n }); digitou = [ID, n]; } }
+        else if (op === 8 && sp && !sp.pago) { const n = sp.valor + (R(5) - 2) * 20; if (n > 0 && n !== sp.valor && n !== sp.tk.aplicado) { d = mexer(d, sp.id, { valor: n }); digitou = [sp.id, n]; } }
+        else if (op === 9 && sp) d = mexer(d, sp.id, { pago: !sp.pago });
+        else if (op === 10 && c && R(3) === 0) d = mexer(d, ID, { pago: !c.pago });
+        else if (op === 11 && sp && R(4) === 0) { d = tirar(d, sp.id); apagou = true; }
+        else d0 += R(4);
+        const agora = new Date(2026, 11, d0, 12, i), antes = d;
+        passos.push([op, d0, digitou, ags.map((a) => [a.valor, a.fechado])]);
+        const r = passo(d, leitura(agora, ags.map((a) => ({ ...a }))), agora);
+        d = r.doc;
+        const onde = JSON.stringify(passos);
+        for (const x of antes.lancamentos) if (x.pago) expect(d.lancamentos.find((y) => y.id === x.id), onde).toEqual(x);
+        const nc = aConta(d);
+        // a conta só fica fora da regra quando saiu com a agência que ele mexeu na mesma hora em que outra fechou
+        if (digitou && !r.eventos.length) expect(d.lancamentos.find((x) => x.id === digitou[0]).valor, onde).toBe(digitou[1]);
+        if (nc && !nc.pago && !apagou && d0 >= 20 && !nc.tk?.travado && nc.tk?.visto === undefined) {
+          const total = ags.reduce((t, a) => t + cent(a.valor), 0);
+          const dele = d.lancamentos.filter((x) => x.tk?.ag).reduce((t, x) => t + cent(x.valor) - Math.min(cent(x.valor), cent(ags.find((a) => a.id === x.tk.ag).valor)), 0);
+          const tem = cent(doTakeOne(d));
+          expect(tem, onde).toBeLessThanOrEqual(total + dele);
+          expect(tem + 100 * 100, onde).toBeGreaterThanOrEqual(total); // folga: o que ele mesmo baixou numa separada
+        }
+      }
+    }
   });
 });

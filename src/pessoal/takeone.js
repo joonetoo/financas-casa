@@ -9,7 +9,8 @@
 // Campos novos, todos opcionais:
 //   conta.tk    = { mes, piso, aplicado, fora?: { agencia: centavos }, travado?, visto? }
 //   separada.tk = { mes, ag, aplicado }
-//   doc.takeone = { [mes]: { separadas: [agencia], guardada?: conta, voltou?: { agencia: separada } } }
+//   doc.takeone = { [mes]: { separadas: [agencia], guardada?: conta, voltou?: { agencia: separada }, lido?, livre? } }
+//     lido = hora da última leitura que mudou algo (leitura mais velha que ela não desfaz nada); livre = já passou do dia 20
 // `piso` é o mínimo do Joel para o mês INTEIRO (em centavos); `aplicado` é o último valor que o app pôs:
 // diferente do valor atual = o Joel mexeu, e a mexida dele vence.
 import { cent, reais, somaYm, diasNoMes, p2, hojeISO, semAcento, fmtReais } from "./logica.js";
@@ -35,7 +36,6 @@ export const leituraRecente = (l, agora = new Date()) => {
   return idade < VALIDADE_MS && idade > -600e3;
 };
 
-const soma = (o) => Object.values(o || {}).reduce((t, c) => t + c, 0);
 const mexida = (l) => cent(l.valor) !== cent(l.tk.aplicado);
 const ehConta = (l) => l.tipo === "receita" && !l.tk?.ag && semAcento(l.desc) === semAcento(CONTA);
 
@@ -46,10 +46,16 @@ function acharConta(lancs, mes) {
   return c.length === 1 ? c[0] : null;
 }
 
-// O Joel já dividiu o mês à mão? (outra receita dele, na mesma categoria ou com o nome de uma agência)
-const divididaAMao = (lancs, mes, conta, ags) => lancs.some((l) =>
+// O Joel já dividiu o mês à mão? (outra receita dele com o nome de uma agência ou, se o app ainda não separou nada,
+// na mesma categoria: depois disso, uma receita solta na categoria é só mais uma receita)
+const divididaAMao = (lancs, mes, conta, ags, jaSeparou) => lancs.some((l) =>
   l.tipo === "receita" && !l.tk && l.id !== conta?.id && l.data.startsWith(somaYm(mes, 1)) &&
-  ((!!conta?.catId && l.catId === conta.catId) || ags.some((a) => semAcento(l.desc) === semAcento(a.nome))));
+  ((!jaSeparou && !!conta?.catId && l.catId === conta.catId) || ags.some((a) => semAcento(l.desc) === semAcento(a.nome))));
+
+const cuidada = (sep) => !!sep && !sep.pago && !mexida(sep); // separada que o app ainda atualiza
+// Quanto do total da agência (v) está fora da conta aberta. Paga, mexida ou apagada: o que saiu na hora (ou o que a separada
+// já cobre); o que o TakeOne somar além disso fica na conta aberta.
+const quantoFora = (sep, registrado, v) => (cuidada(sep) ? cent(sep.valor) : Math.min(v, Math.max(registrado, sep ? cent(sep.valor) : 0)));
 
 function novaSeparada(a, mes, catId, antiga) {
   const [ano, m] = somaYm(mes, 1).split("-").map(Number);
@@ -60,14 +66,16 @@ function novaSeparada(a, mes, catId, antiga) {
   };
 }
 
-function umMes(doc, mes, agencias, recente, hoje) {
+function umMes(doc, mes, agencias, recente, hoje, lidoEm) {
   const ags = agencias.filter((a) => cent(a.valor) > 0);
   const total = ags.reduce((t, a) => t + cent(a.valor), 0);
   if (!total) return null;
   const lancs = doc.lancamentos;
-  const memo = doc.takeone?.[mes] || {};
+  const { lido, livre: passou20, ...memo } = doc.takeone?.[mes] || {};
+  // o outro aparelho já aplicou uma leitura mais nova que a deste
+  if (lido && Date.parse(lidoEm) < Date.parse(lido)) return null;
   const conta = acharConta(lancs, mes);
-  if (divididaAMao(lancs, mes, conta || memo.guardada, ags)) return null;
+  if (divididaAMao(lancs, mes, conta || memo.guardada, ags, !!memo.separadas?.length)) return null;
   // `base`: a conta em que dá para mexer, ou a que o próprio app tirou quando tudo fechou
   const livre = conta ? !conta.pago && !conta.foraSoma : !!memo.guardada && !lancs.some((l) => l.id === memo.guardada.id);
   const base = livre ? conta || memo.guardada : null;
@@ -79,19 +87,28 @@ function umMes(doc, mes, agencias, recente, hoje) {
   const voltou = { ...memo.voltou };
   const fora = { ...base?.tk?.fora };
   let foraAgora = 0; // quanto do total do mês já está fora da conta aberta
+  let foraDele = 0; // desse tanto, quanto a conta já sabia que tinha saído (é o que o número digitado nela não inclui)
 
-  for (const a of ags) {
+  const separada = (id) => lancs.find((l) => l.tk?.ag === id && l.tk.mes === mes);
+  // agência já separada que ficou sem nenhum vídeo no mês: vem com zero ou nem vem
+  const vazias = lancs.filter((l) => l.tk?.ag && l.tk.mes === mes && !ags.some((a) => a.id === l.tk.ag))
+    .map((l) => ({ id: l.tk.ag, nome: l.desc, valor: 0, fechado: false }));
+  for (const a of ags.concat(vazias)) {
     const v = cent(a.valor);
-    let sep = lancs.find((l) => l.tk?.ag === a.id && l.tk.mes === mes);
-    const solta = sep && !sep.pago && !mexida(sep); // o app ainda cuida dela
-    if (solta && !a.fechado && base && recente) {
+    let sep = separada(a.id);
+    const solta = cuidada(sep);
+    const jaSabia = fora[a.id] !== undefined;
+    if (solta && !a.fechado && (base || !v) && recente) {
       mudou.set(sep.id, null);
       separadas = separadas.filter((x) => x !== a.id);
       voltou[a.id] = sep;
+      if (jaSabia) foraDele += cent(sep.valor);
       delete fora[a.id];
-      feito.push(`${a.nome} reabriu e voltou para ${CONTA}`);
+      feito.push(v ? `${a.nome} reabriu e voltou para ${CONTA}` : `${a.nome} saiu: não tem mais vídeo no mês`);
       continue;
     }
+    // a separada existe e a conta não sabe (voltou a uma versão antiga, ou foi lançada de novo): sem isto contaria em dobro
+    if (sep && !jaSabia) fora[a.id] = cent(sep.tk.aplicado);
     if (solta && a.fechado && v !== cent(sep.valor) && (v > cent(sep.valor) || recente)) {
       feito.push(`${sep.desc} de ${fmtReais(sep.valor)} para ${fmtReais(a.valor)}`);
       sep = { ...sep, valor: a.valor, tk: { ...sep.tk, aplicado: a.valor } };
@@ -105,18 +122,19 @@ function umMes(doc, mes, agencias, recente, hoje) {
       feito.push(`${a.nome} fechou e virou uma receita separada de ${fmtReais(a.valor)}`);
     }
     if (fora[a.id] === undefined) continue; // está na conta aberta
-    // paga, mexida ou apagada: vale o que saiu da conta naquela hora (o que entrar depois fica na conta aberta)
-    if (sep && !sep.pago && !mexida(sep)) fora[a.id] = cent(sep.valor);
-    foraAgora += Math.min(fora[a.id], sep && !sep.pago && !mexida(sep) ? Infinity : v);
+    if (cuidada(sep)) fora[a.id] = cent(sep.valor);
+    const saiu = quantoFora(sep, fora[a.id], v);
+    foraAgora += saiu;
+    if (jaSabia) foraDele += saiu;
   }
 
+  const depoisDoDia = passou20 || hoje >= `${mes}-${DIA_LIVRE}`; // `passou20`: aparelhos com datas diferentes não brigam
   let guardada = conta ? undefined : memo.guardada;
   if (base) {
     const atual = cent(base.valor);
     let { piso = atual, travado, visto } = base.tk || {};
-    const depoisDoDia = hoje >= `${mes}-${DIA_LIVRE}`;
     if (conta && base.tk && mexida(base)) {
-      piso = atual + soma(base.tk.fora);
+      piso = atual + foraDele;
       travado = depoisDoDia || undefined;
       visto = total; // o número dele fica até o TakeOne passar do total de agora
     }
@@ -148,6 +166,9 @@ function umMes(doc, mes, agencias, recente, hoje) {
   if (Object.keys(voltou).length) novoMemo.voltou = voltou;
   if (!mudou.size && !criadas.length && igualJson(novoMemo, memo)) return null;
 
+  if (recente || lido) novoMemo.lido = recente ? lidoEm : lido;
+  if (depoisDoDia) novoMemo.livre = true;
+
   const eventos = feito.length ? [{
     acao: "lanc:takeone", resumo: `TakeOne: ${feito.join("; ")}`,
     antes: lancs.filter((l) => mudou.has(l.id)), depois: [...mudou.values()].filter(Boolean).concat(criadas),
@@ -171,7 +192,7 @@ export function atualizar(doc, leitura, agora = new Date()) {
   const eventos = [];
   for (const mes of Object.keys(leitura.meses).sort()) {
     if (mes < MES_INICIAL || mes > hoje.slice(0, 7)) continue;
-    const r = umMes(atual, mes, leitura.meses[mes], leituraRecente(leitura, agora), hoje);
+    const r = umMes(atual, mes, leitura.meses[mes], leituraRecente(leitura, agora), hoje, leitura.lidoEm);
     if (r) { atual = r.doc; eventos.push(...r.eventos); }
   }
   return atual === doc ? null : { doc: atual, eventos };
@@ -186,9 +207,40 @@ export function comoMexida(antes, depois) {
   });
 }
 
-// O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, meta?, nota?, videos?, reabriu?, velha? }
+// Desfazer e "Voltar como estava" devolvem a conta de antes. Se ela volta PAGA (o app não mexe em paga) e nesse meio-tempo
+// alguma agência virou separada, o valor dela sai da conta aqui: senão o mesmo dinheiro ficaria nas duas.
+// null = tudo dela já está separado, não volta.
+export function semDobrar(item, lancs) {
+  if (!item.pago || !ehConta(item)) return item;
+  const mes = item.tk?.mes || somaYm(item.data.slice(0, 7), -1);
+  const novas = lancs.filter((l) => l.tk?.ag && l.tk.mes === mes && item.tk?.fora?.[l.tk.ag] === undefined);
+  if (!novas.length) return item;
+  const fora = { ...item.tk?.fora };
+  for (const s of novas) fora[s.tk.ag] = cent(s.tk.aplicado);
+  const valor = reais(cent(item.valor) - novas.reduce((t, s) => t + cent(s.tk.aplicado), 0));
+  return valor > 0 ? { ...item, valor, tk: { piso: cent(item.valor), ...item.tk, mes, fora, aplicado: valor } } : null;
+}
+
+// Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Se na nuvem só mudaram itens do TakeOne em que ninguém
+// mexeu aqui, junta as duas coisas. null = é conflito de verdade.
+export function juntarAutomatica(base, local, nuvem) {
+  const resto = ({ lancamentos, takeone, ...r }) => r;
+  if (!igualJson(resto(base), resto(nuvem)) || !igualJson(base.takeone, local.takeone)) return null;
+  const [b, l, n] = [base, local, nuvem].map((d) => new Map(d.lancamentos.map((x) => [x.id, x])));
+  const mudou = [...new Set([...b.keys(), ...n.keys()])].filter((id) => !igualJson(b.get(id), n.get(id)));
+  if (!mudou.every((id) => (n.get(id) || b.get(id)).tk && igualJson(b.get(id), l.get(id)))) return null;
+  const fica = new Set(mudou);
+  return {
+    ...local, takeone: nuvem.takeone,
+    lancamentos: local.lancamentos.map((x) => (fica.has(x.id) ? n.get(x.id) : x)).filter(Boolean)
+      .concat(mudou.filter((id) => !l.has(id)).map((id) => n.get(id))),
+  };
+}
+
+// O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, meta?, nota?, videos?, reabriu?, velha?, parada? }
 //  veio = o valor é o do TakeOne; falta/meta = do dia 20 em diante, quanto falta para o mínimo do Joel;
-//  nota/videos = o período fechou com outro valor; reabriu = o período reabriu e esta já foi "paga" ou "mexida" por ele;
+//  nota/videos = o período fechou com outro valor; reabriu = o período reabriu e esta já foi "paga" ou "mexida" por ele, ou a "conta" do mês já foi recebida;
+//  parada = o Joel lançou outra receita que divide o mês, e o app deixou de atualizar esta conta;
 //  velha = o Mac não lê o TakeOne há mais de 24 h (hora da última leitura).
 export function sinais(doc, leitura, agora = new Date()) {
   const r = new Map();
@@ -201,11 +253,17 @@ export function sinais(doc, leitura, agora = new Date()) {
       if (!a) continue;
       const s = { veio: !mexida(l) };
       if (a.fechado && a.nota !== undefined && cent(a.nota) !== cent(a.valor)) { s.nota = a.nota; s.videos = a.valor; }
-      if (!a.fechado && (l.pago || mexida(l))) s.reabriu = l.pago ? "paga" : "mexida";
+      const contaPaga = doc.lancamentos.some((x) => ehConta(x) && x.tk?.mes === l.tk.mes && x.pago);
+      if (!a.fechado && (l.pago || mexida(l) || contaPaga)) s.reabriu = l.pago ? "paga" : mexida(l) ? "mexida" : "conta";
       r.set(l.id, s);
     } else if (ehConta(l) && !l.pago) {
       const total = ags.reduce((t, a) => t + cent(a.valor), 0);
-      const s = { veio: !mexida(l) && cent(l.valor) === total - soma(l.tk.fora) };
+      const fora = ags.reduce((t, a) => {
+        const sep = doc.lancamentos.find((x) => x.tk?.ag === a.id && x.tk.mes === l.tk.mes);
+        return t + (l.tk.fora?.[a.id] === undefined ? 0 : quantoFora(sep, l.tk.fora[a.id], cent(a.valor)));
+      }, 0);
+      const s = { veio: !mexida(l) && cent(l.valor) === total - fora };
+      if (!s.veio && !mexida(l) && divididaAMao(doc.lancamentos, l.tk.mes, l, ags, !!doc.takeone?.[l.tk.mes]?.separadas?.length)) s.parada = true;
       if (l.tk.piso > total && hojeISO(agora) >= `${l.tk.mes}-${DIA_LIVRE}`) { s.falta = reais(l.tk.piso - total); s.meta = reais(l.tk.piso); }
       if (!leituraRecente(leitura, agora)) s.velha = leitura.lidoEm;
       r.set(l.id, s);
@@ -224,9 +282,11 @@ const quando = (iso, agora) => {
 // A faixa amarela da linha ("" = nada a avisar). `v` escreve os valores: com "esconder valores" ligado, eles somem aqui também.
 export function textoAviso(s, v, agora = new Date()) {
   const t = [];
-  if (s.reabriu) t.push(`O período reabriu no TakeOne. Você já tinha ${s.reabriu === "paga" ? "marcado como recebida" : "mudado o valor"}, então não mexi nela.`);
+  if (s.reabriu === "conta") t.push("O período reabriu no TakeOne. A conta do mês já foi recebida, então deixei esta separada.");
+  else if (s.reabriu) t.push(`O período reabriu no TakeOne. Você já tinha ${s.reabriu === "paga" ? "marcado como recebida" : "mudado o valor"}, então não mexi nela.`);
   if (s.nota !== undefined) t.push(`A nota foi de ${v(s.nota)} e os vídeos somam ${v(s.videos)}.`);
   if (s.falta) t.push(`Faltam ${v(s.falta)} para os seus ${v(s.meta)}.`);
+  if (s.parada) t.push("Você lançou outra receita que divide este mês, então parei de atualizar esta conta.");
   if (s.velha) t.push(`Sem notícia do TakeOne desde ${quando(s.velha, agora)}. O valor pode ter mudado.`);
   return t.join(" ");
 }

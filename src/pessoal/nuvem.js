@@ -240,7 +240,8 @@ export async function lerHistorico(chave, limite = 300) {
 
 // `valido(valor)`: o que veio da nuvem tem o formato desta aba? Se a linha existe mas veio
 // num formato estranho, é tela de erro e NADA grava — nunca "começa do zero" por cima dela.
-export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true }) {
+// `juntar(base, local, nuvem)`, opcional: outro aparelho gravou antes; dá pra ficar com as duas mudanças? (doc junto ou null)
+export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true, juntar }) {
   const [doc, setDoc] = useState(null);
   const [carregado, setCarregado] = useState(false);
   const [erroCarregar, setErroCarregar] = useState(false);
@@ -250,6 +251,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   const docRef = useRef(null);
   docRef.current = doc;
   const lastSyncedRef = useRef(null);
+  const baseRef = useRef(null); // o documento que está na nuvem com esse carimbo
   const dirtyRef = useRef(false);
   const fromServerRef = useRef(false);
   const savingRef = useRef(false);
@@ -263,7 +265,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   // nome da linha "-conflito-" do conflito em andamento (reaproveitado até resolver)
   const idConflitoRef = useRef(null);
   // mudança automática gravada SEM RESPOSTA: o registro dela só vai pro cofre quando se confirma que chegou
-  const semRespostaRef = useRef(null); // { carimbo, eventos }
+  const semRespostaRef = useRef([]); // [{ carimbo, eventos }]
 
   useEffect(() => {
     let vivo = true;
@@ -293,6 +295,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       if (res.value) {
         d = normalizar(res.value);
         lastSyncedRef.current = res.updatedAt || null;
+        baseRef.current = d;
         fromServerRef.current = true; // carregar não é editar
         fotoDoDia(chave, res.value);
       } else {
@@ -326,6 +329,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       if (r.conflict) bateu = true;
       else {
         lastSyncedRef.current = carimbo;
+        baseRef.current = agora;
         tentativasRef.current = []; // a linha mudou de carimbo: nenhuma antiga chega mais
         idConflitoRef.current = null;
         ok = true;
@@ -385,6 +389,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       const minha = acharMinhaGravacao(tentativasRef.current, linha);
       if (minha) {
         lastSyncedRef.current = linha.updatedAt;
+        baseRef.current = minha.doc;
         tentativasRef.current = [];
         idConflitoRef.current = null;
         pendingRef.current = false;
@@ -393,6 +398,27 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
         dirtyRef.current = falta;
         setErroSalvar(false);
         return falta ? "regravar" : undefined; // quem chamou grava de novo, depois de soltar a vez
+      }
+    }
+    if (juntar && baseRef.current) {
+      const linha = await nuvem.get(chave);
+      if (linha.failed) return falhou();
+      const base = baseRef.current;
+      let daOutra = null, junto = null;
+      try {
+        if (linha.value && valido(linha.value)) { daOutra = normalizar(linha.value); junto = juntar(base, docRef.current, daOutra); }
+      } catch (e) { junto = null; } // formato estranho: segue pelo caminho da cópia
+      if (junto) {
+        lastSyncedRef.current = linha.updatedAt;
+        baseRef.current = daOutra;
+        tentativasRef.current = [];
+        idConflitoRef.current = null;
+        pendingRef.current = false;
+        dirtyRef.current = true;
+        docRef.current = junto; // quem chamou grava já esta versão, sem esperar a tela
+        setDoc((atual) => juntar(base, atual, daOutra) || junto);
+        setErroSalvar(false);
+        return "regravar";
       }
     }
     if (!idConflitoRef.current) idConflitoRef.current = idDaCopiaDeConflito(chave, d);
@@ -416,6 +442,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       try { await nuvem.set(idCopia, docRef.current); } catch (e) { return falhou(); }
     }
     lastSyncedRef.current = res.updatedAt || null;
+    baseRef.current = daNuvem;
     tentativasRef.current = [];
     idConflitoRef.current = null; // resolvido: um conflito novo ganha linha nova
     dirtyRef.current = false;
@@ -439,10 +466,11 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       let daNuvem; // arruma antes de mexer nas marcas: se quebrar, nada muda aqui
       try { daNuvem = normalizar(res.value); } catch (e) { return; }
       lastSyncedRef.current = res.updatedAt || null;
+      baseRef.current = daNuvem;
       fromServerRef.current = true;
       setDoc(daNuvem);
-      if (mesmoInstante(semRespostaRef.current?.carimbo, res.updatedAt)) semRespostaRef.current.eventos.forEach((e) => registrar(chave, e));
-      semRespostaRef.current = null;
+      semRespostaRef.current.find((s) => mesmoInstante(s.carimbo, res.updatedAt))?.eventos.forEach((e) => registrar(chave, e));
+      semRespostaRef.current = [];
     } finally {
       puxandoRef.current = false;
     }
@@ -521,14 +549,15 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       else ok = true;
     } catch (e) {
       if (podeTerChegado(e)) {
-        semRespostaRef.current = { carimbo, eventos: r.eventos };
+        semRespostaRef.current = semRespostaRef.current.concat({ carimbo, eventos: r.eventos });
         tentativasRef.current = lembrarTentativa(tentativasRef.current, { carimbo, doc: r.doc });
       }
     }
     if (ok) {
       lastSyncedRef.current = carimbo;
+      baseRef.current = r.doc;
       tentativasRef.current = [];
-      semRespostaRef.current = null;
+      semRespostaRef.current = [];
       r.eventos.forEach((e) => registrar(chave, e));
       if (docRef.current === base && !dirtyRef.current) {
         fromServerRef.current = true;
