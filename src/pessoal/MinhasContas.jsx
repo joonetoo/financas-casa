@@ -21,6 +21,8 @@ import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
+import { useTakeOne } from "./useTakeOne.js";
+import { comoMexida } from "./takeone.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -114,7 +116,7 @@ export function CatIcone({ cat, size = 38 }) {
 const nomeCompleto = (l) =>
   l.desc + (l.serie?.tipo === "parcela" ? ` ${l.serie.n}/${l.serie.total}` : "");
 
-export default function MinhasContas({ chave, ativo = true, larga: largaProp }) {
+export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga: largaProp }) {
   const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
   const largaInterna = useLarga();
@@ -178,6 +180,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   useVoltar(selecionando, () => { setSelecionando(false); setSel(new Set()); });
   useVoltar(!!tela, fecharTela);
   useVoltar(!!painel, () => setPainel(null));
+  // "Meu Faturamento Mensal" vem do TakeOne: espera fechar o que estiver aberto
+  useTakeOne(chaveTakeOne, nv, !!(painel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir));
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
   const [oculto, setOculto] = useState(() => {
@@ -389,6 +393,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const copiar = (item) => {
     const c = { ...item, id: uid(), pago: false };
     delete c.serie;
+    delete c.tk; // a cópia é do Joel: não fica ligada ao TakeOne
     editar((d) => ({ ...d, lancamentos: d.lancamentos.concat([c]) }));
     registrarLanc("lancou", `Você copiou ${nomeCompleto(item)}`, [], [c]);
     setPainel({ modo: "editar", id: c.id });
@@ -402,8 +407,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const voltarComoEstava = (ev) => {
     if (!podeVoltar(ev)) return; // nada guardado pra trocar: não finge que voltou
     const [alvo] = String(ev.acao).split(":");
-    const antes = Array.isArray(ev.antes) ? ev.antes : [];
     const depois = Array.isArray(ev.depois) ? ev.depois : [];
+    const guardado = Array.isArray(ev.antes) ? ev.antes : [];
+    const antes = ev.acao === "lanc:takeone" ? comoMexida(guardado, depois) : guardado;
     if (alvo === "cat") {
       const ids = new Set(depois.map((c) => c.id));
       editar((d) => ({ ...d, categorias: d.categorias.filter((c) => !ids.has(c.id)).concat(antes) }));

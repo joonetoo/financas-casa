@@ -20,7 +20,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../supa.js";
 import { registrarSalvamento } from "../salvamento.js";
 import {
-  comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa, idDaCopiaDeConflito,
+  comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa, idDaCopiaDeConflito, mesmoInstante,
 } from "../sinc.js";
 
 // mesmo cliente da aba da casa (supa.js): a entrada vale pras duas
@@ -262,6 +262,8 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   const tentativasRef = useRef([]);
   // nome da linha "-conflito-" do conflito em andamento (reaproveitado até resolver)
   const idConflitoRef = useRef(null);
+  // mudança automática gravada SEM RESPOSTA: o registro dela só vai pro cofre quando se confirma que chegou
+  const semRespostaRef = useRef(null); // { carimbo, eventos }
 
   useEffect(() => {
     let vivo = true;
@@ -439,6 +441,8 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       lastSyncedRef.current = res.updatedAt || null;
       fromServerRef.current = true;
       setDoc(daNuvem);
+      if (mesmoInstante(semRespostaRef.current?.carimbo, res.updatedAt)) semRespostaRef.current.eventos.forEach((e) => registrar(chave, e));
+      semRespostaRef.current = null;
     } finally {
       puxandoRef.current = false;
     }
@@ -500,8 +504,48 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   // editar(fn): fn recebe o documento atual e devolve o novo (sem mexer no antigo)
   const editar = useCallback((fn) => setDoc((atual) => (atual ? fn(atual) : atual)), []);
 
+  // Mudança feita pelo app, não pelo Joel (hoje só o faturamento do TakeOne). fn(doc) → { doc, eventos } ou null.
+  // É uma gravação só, com a mesma trava de versão das outras, mas a tela só muda DEPOIS de a nuvem aceitar: se outro
+  // aparelho gravou antes, não há cópia de conflito nem aviso, só busca a versão nova (e quem chamou confere de novo).
+  const aplicarSozinho = useCallback(async (fn) => {
+    if (!carregado || dirtyRef.current || savingRef.current || puxandoRef.current || !lastSyncedRef.current) return;
+    const base = docRef.current;
+    const r = fn(base);
+    if (!r) return;
+    savingRef.current = true;
+    const carimbo = new Date().toISOString();
+    let ok = false, bateu = false;
+    try {
+      const w = await nuvem.setIfUnchanged(chave, r.doc, lastSyncedRef.current, carimbo);
+      if (w.conflict) bateu = true;
+      else ok = true;
+    } catch (e) {
+      if (podeTerChegado(e)) {
+        semRespostaRef.current = { carimbo, eventos: r.eventos };
+        tentativasRef.current = lembrarTentativa(tentativasRef.current, { carimbo, doc: r.doc });
+      }
+    }
+    if (ok) {
+      lastSyncedRef.current = carimbo;
+      tentativasRef.current = [];
+      semRespostaRef.current = null;
+      r.eventos.forEach((e) => registrar(chave, e));
+      if (docRef.current === base && !dirtyRef.current) {
+        fromServerRef.current = true;
+        setDoc(r.doc);
+      } else {
+        setDoc((atual) => fn(atual)?.doc || atual); // o Joel mexeu no meio: refaz a conta em cima do que ele fez
+      }
+    }
+    savingRef.current = false;
+    if (pendingRef.current) {
+      pendingRef.current = false;
+      flushSave();
+    } else if (bateu) puxarSeMudou();
+  }, [carregado, chave, flushSave, puxarSeMudou]);
+
   return {
-    doc, editar, carregado, erroCarregar, erroSalvar, conflito,
+    doc, editar, aplicarSozinho, carregado, erroCarregar, erroSalvar, conflito,
     fecharConflito: () => setConflito(null),
   };
 }
