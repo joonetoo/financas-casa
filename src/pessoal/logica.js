@@ -229,7 +229,7 @@ export function aplicarNasProximas(lancs, editado) {
     return {
       ...l,
       desc: editado.desc,
-      valor: editado.valor,
+      valor: editado.manterValor ? l.valor : editado.valor,
       catId: editado.catId,
       obs: editado.obs,
       tipo: editado.tipo,

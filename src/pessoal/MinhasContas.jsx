@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   Tags, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe,
+  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe, Atualizar,
 } from "../visual/Icone.jsx";
 import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -14,13 +14,15 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
-  podeVoltar,
+  podeVoltar, cent,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
 import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
+import { useTakeOne } from "./useTakeOne.js";
+import { comoMexida, juntarAutomatica, semDobrar, textoAviso, trocarLancs } from "./takeone.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -114,8 +116,10 @@ export function CatIcone({ cat, size = 38 }) {
 const nomeCompleto = (l) =>
   l.desc + (l.serie?.tipo === "parcela" ? ` ${l.serie.n}/${l.serie.total}` : "");
 
-export default function MinhasContas({ chave, ativo = true, larga: largaProp }) {
-  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
+const VeioDoTakeOne = () => <span className="mc-veio"><Atualizar size={14} /> veio do TakeOne</span>;
+
+export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga: largaProp }) {
+  const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido, juntar: juntarAutomatica });
   const { doc, editar } = nv;
   const largaInterna = useLarga();
   const larga = largaProp ?? largaInterna;
@@ -179,6 +183,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   useVoltar(!!tela, fecharTela);
   useVoltar(!!painel, () => setPainel(null));
   const [toast, setToast] = useState(null);
+  // "Meu Faturamento Mensal" vem do TakeOne: espera fechar o formulário e passar o Desfazer
+  const comPainel = painel && (painel.modo === "novo" || !!doc?.lancamentos.some((l) => l.id === painel.id));
+  const doTakeOne = useTakeOne(chaveTakeOne, nv, !!(comPainel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir || toast?.desfazer));
   const toastId = useRef(0);
   const [oculto, setOculto] = useState(() => {
     try { return localStorage.getItem(OLHO_KEY) === "1"; } catch (e) { return false; }
@@ -247,19 +254,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     registrar(chave, { acao: `lanc:${acao}`, resumo, antes, depois });
 
   // desfaz trocando exatamente os itens "depois" pelos "antes"
-  // (quem continua existindo fica no MESMO lugar da lista; só os novos vão pro fim)
-  const trocar = useCallback((tirar, por) => {
-    const ids = new Set(tirar.map((l) => l.id));
-    const novos = new Map(por.map((l) => [l.id, l]));
-    editar((d) => {
-      const lista = [];
-      for (const l of d.lancamentos) {
-        if (novos.has(l.id)) { lista.push(novos.get(l.id)); novos.delete(l.id); }
-        else if (!ids.has(l.id)) lista.push(l);
-      }
-      return { ...d, lancamentos: lista.concat([...novos.values()]) };
-    });
-  }, [editar]);
+  const trocar = useCallback((tirar, por) => editar((d) => ({ ...d, lancamentos: trocarLancs(d.lancamentos, tirar, por) })), [editar]);
 
   const salvarNovo = (form) => {
     const novos = criarLancamentos(form);
@@ -278,12 +273,23 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   };
 
   // escopo "esta" só vem da folha de trocar o valor (celular) num avulso: Desfazer na hora. Série sempre cai na pergunta.
-  const salvarEdicao = (antigo, form, escopo) => {
-    const valor = lerValor(form.valorTxt);
+  // `aberto` = o lançamento como estava quando o formulário abriu: o que o Joel não mudou nele fica como está AGORA
+  // (outro aparelho, ou o TakeOne, pode ter mudado o lançamento com o formulário aberto).
+  const salvarEdicao = (antigo, formDele, escopo, aberto = antigo) => {
+    const igual = (k, vazio) => (formDele[k] || vazio) === (aberto[k] || vazio);
+    const mudouValor = cent(lerValor(formDele.valorTxt)) !== cent(aberto.valor);
+    const valor = mudouValor ? lerValor(formDele.valorTxt) : antigo.valor;
+    const form = { ...formDele, obs: igual("obs", "") ? antigo.obs || "" : formDele.obs };
+    for (const k of ["tipo", "desc", "data", "catId", "pago", "foraSoma"]) if (igual(k, null)) form[k] = antigo[k];
     const novo = {
       ...antigo, tipo: form.tipo, desc: form.desc.trim() || antigo.desc, valor,
       data: form.data, catId: form.catId, pago: form.pago, obs: form.obs.trim(),
     };
+    novo.pago = !!form.pago;
+    // digitou olhando para o valor velho: o número dele vale para o mês como estava na tela
+    if (mudouValor && antigo.tk && aberto.valor !== antigo.valor) novo.tk = aberto.tk || { mes: antigo.tk.mes, piso: cent(valor), aplicado: aberto.valor };
+    // e já marcou como recebida: o app não mexe em conta paga, então o que virou separada com o formulário aberto sai aqui
+    if (novo.pago && novo.tk) Object.assign(novo, semDobrar(novo, lancs, true));
     // um avulso que ganhou "repetir": vira uma série a partir desta data
     if (!antigo.serie && form.repetir) {
       const serie = criarLancamentos({ ...form, valor, pago: form.pago });
@@ -312,7 +318,10 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       });
       return;
     }
-    if (temProximas && levaveis) setPerguntaProximas(novo);
+    if (temProximas && levaveis) {
+      // o valor do TakeOne é só daquele mês; o que ele digitou vai inteiro, sem o desconto das separadas
+      setPerguntaProximas(novo.tk && !mudouValor ? { ...novo, manterValor: true } : { ...novo, valor });
+    }
     else if (temProximas && mudouSoma) setPerguntaSoma(novo);
   };
 
@@ -389,6 +398,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const copiar = (item) => {
     const c = { ...item, id: uid(), pago: false };
     delete c.serie;
+    delete c.tk; // a cópia é do Joel: não fica ligada ao TakeOne
     editar((d) => ({ ...d, lancamentos: d.lancamentos.concat([c]) }));
     registrarLanc("lancou", `Você copiou ${nomeCompleto(item)}`, [], [c]);
     setPainel({ modo: "editar", id: c.id });
@@ -402,15 +412,28 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const voltarComoEstava = (ev) => {
     if (!podeVoltar(ev)) return; // nada guardado pra trocar: não finge que voltou
     const [alvo] = String(ev.acao).split(":");
-    const antes = Array.isArray(ev.antes) ? ev.antes : [];
     const depois = Array.isArray(ev.depois) ? ev.depois : [];
+    const guardado = Array.isArray(ev.antes) ? ev.antes : [];
+    const antes = ev.acao === "lanc:takeone" ? comoMexida(guardado, depois) : guardado;
     if (alvo === "cat") {
       const ids = new Set(depois.map((c) => c.id));
       editar((d) => ({ ...d, categorias: d.categorias.filter((c) => !ids.has(c.id)).concat(antes) }));
       registrar(chave, { acao: "cat:desfez", resumo: `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, antes: depois, depois: antes });
     } else {
-      trocar(depois, antes);
-      registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, depois, antes);
+      // recusado = não entrou na lista, ou ficou o que já estava nela
+      const fica = new Map(trocarLancs(lancs, depois, antes).map((l) => [l.id, l]));
+      const recusados = antes.filter((l) => !fica.has(l.id) || lancs.includes(fica.get(l.id)));
+      const semEles = (lista) => lista.filter((l) => !recusados.some((r) => r.id === l.id));
+      const recusado = recusados[0];
+      if (!recusado || semEles(antes).length) {
+        trocar(depois, antes);
+        registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, semEles(depois), semEles(antes));
+      }
+      if (recusado) {
+        mostrarToast(recusado.tk?.ag ? `${recusado.desc} não voltou: a conta do mês já foi recebida. Se faltar, lance à mão.`
+          : `${recusado.desc} não voltou: o valor dela já está nas receitas separadas.`);
+        return semEles(antes).length > 0; // nada voltou: o registro continua com o botão
+      }
     }
     mostrarToast("Voltou como estava");
   };
@@ -579,11 +602,11 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
       item={editando}
       cat={catPorId[editando.catId]}
       temProximas={!!(editando.serie && proximasDaSerie(lancs, editando).length)}
-      onSalvar={(valorTxt, escopo) => {
+      onSalvar={(valorTxt, escopo, aberto) => {
         salvarEdicao(editando, {
           tipo: editando.tipo, desc: editando.desc, valorTxt, data: editando.data, catId: editando.catId,
           pago: !!editando.pago, obs: editando.obs || "", repetir: null, foraSoma: !!editando.foraSoma,
-        }, escopo);
+        }, escopo, { ...editando, valor: aberto.valor, tk: aberto.tk });
         setPainel(null);
       }}
       onAbrirTudo={() => setPainel({ modo: "editar", id: editando.id })}
@@ -604,8 +627,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
         salvarNovo(f);
         setPainel(deNovo ? { modo: "novo", n: (painel.n || 0) + 1 } : null);
       }}
-      onSalvarEdicao={(f) => {
-        salvarEdicao(editando, f);
+      onSalvarEdicao={(f, aberto) => {
+        salvarEdicao(editando, f, undefined, aberto);
         setPainel(null);
       }}
       onNavegar={(outro) => setPainel({ modo: "editar", id: outro.id })}
@@ -786,6 +809,8 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
   const linha = (l, comData) => {
     const c = catPorId[l.catId];
     const sele = sel.has(l.id);
+    const tk = doTakeOne.get(l.id);
+    const avisoTk = tk ? textoAviso(tk, v) : "";
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
     // o valor vira um botão próprio, separado da linha: um toque troca só o valor (no Selecionar fica dentro dela)
     const valorSolto = !selecionando;
@@ -796,7 +821,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
     );
     return (
       <div key={l.id}
-        className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "")}
+        className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "") + (avisoTk ? " com-aviso" : "")}
         onAnimationEnd={novoId === l.id ? (e) => { if (e.target === e.currentTarget) setNovoId(null); } : undefined}>
         {selecionando && (
           <button className={"mc-caixa" + (sele ? " on" : "")} aria-label={sele ? "Desmarcar" : "Marcar"} aria-pressed={sele} onClick={() => alternarSel(l.id)}>
@@ -814,7 +839,9 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
                 {l.serie?.tipo === "parcela" && ` · ${l.serie.n} de ${l.serie.total}`}
               </span>
               {l.foraSoma && <span className="mc-fora-tag"><EyeOff size={11} /> fora da soma</span>}
+              {larga && tk?.veio && <VeioDoTakeOne />}
             </span>
+            {!larga && tk?.veio && <VeioDoTakeOne />}
           </span>
           {l.obs && (
             <span className="mc-icones">
@@ -840,6 +867,7 @@ export default function MinhasContas({ chave, ativo = true, larga: largaProp }) 
             <Selo pago={!!l.pago} size={larga ? 26 : 28} />
           </button>
         )}
+        {avisoTk && <div className="mc-tk-aviso"><span>{avisoTk}</span></div>}
       </div>
     );
   };
@@ -1375,16 +1403,17 @@ const valorDaConta = (c) => (c.temOp ? c.res : c.fresh ? c.ini : lerValor(c.expr
 
 // trocar só o valor de um lançamento (celular). Salva pelo MESMO caminho da edição completa.
 function FormValor({ item, cat, temProximas, onSalvar, onAbrirTudo, onFechar }) {
-  const conta = useConta(fmtValor(item.valor));
+  const [aberto] = useState(item);
+  const conta = useConta(fmtValor(aberto.valor));
   const valor = valorDaConta(conta);
   const ok = Number.isFinite(valor) && valor > 0;
-  const mudou = ok && Math.round(valor * 100) !== Math.round(item.valor * 100);
+  const mudou = ok && cent(valor) !== cent(aberto.valor);
   // série: não escolhe nada aqui; depois de salvar vem a MESMA pergunta da edição inteira ("apenas este" / "atualizar próximos")
-  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? null : "esta"); };
+  const salvar = () => { if (!ok) return; if (!mudou) return onFechar(); onSalvar(fmtValor(valor), temProximas ? null : "esta", aberto); };
   useTecladoConta({ dig: conta.dig, op: conta.op, apagar: conta.apagar, usar: salvar, onFechar });
   const meta = [cat ? cat.nome : "Sem categoria",
     item.serie?.tipo === "fixo" ? `todo mês, dia ${item.data.slice(8)}` : item.serie?.tipo === "parcela" ? `${item.serie.n} de ${item.serie.total}` : null,
-    `era ${fmtValor(item.valor)}`].filter(Boolean).join(" · ");
+    `era ${fmtValor(aberto.valor)}`].filter(Boolean).join(" · ");
   return (
     <div className="mc-form mc-form-valor" role="dialog" aria-label={`Trocar o valor de ${item.desc}`}>
       <div className="mc-fv-topo">
@@ -1444,6 +1473,7 @@ function FormLancamento({
   onNavegar, onPagar, onCopiar, onProxMes, onExcluir, onCriarCategoria,
 }) {
   const dataPadrao = ymPadrao === ymHoje() ? hojeISO() : `${ymPadrao}-01`;
+  const [aberto] = useState(item);
   const [f, setF] = useState(() => item ? {
     tipo: item.tipo, desc: item.desc, valorTxt: fmtValor(item.valor), data: item.data, catId: item.catId,
     pago: !!item.pago, obs: item.obs || "", repetir: null, parcelas: 2, modoValor: "total", foraSoma: !!item.foraSoma,
@@ -1490,7 +1520,7 @@ function FormLancamento({
     setErro("");
     const pronto = { ...f, valorTxt, valor, parcelas: parcelasN };
     if (modo === "novo") onSalvarNovo(pronto, deNovo);
-    else onSalvarEdicao(pronto);
+    else onSalvarEdicao(pronto, aberto);
   };
 
   const catsDoTipo = cats.filter((c) => c.tipo === f.tipo && (!c.arquivada || c.id === f.catId));
@@ -2165,7 +2195,7 @@ function TelaAtividades({ chave, catPorId, oculto, onVoltar, onFechar }) {
                   {podeVoltar(e) && (
                     feitos[chaveEv]
                       ? <div className="mc-fraco mc-peq"><Check size={14} /> Voltou como estava</div>
-                      : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { onVoltar(e); setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>
+                      : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { if (onVoltar(e) !== false) setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>
                           <Undo2 size={15} /> {acao === "apagou" ? "Recuperar" : acao === "lancou" ? "Desfazer lançamento" : "Voltar como estava"}
                         </button>
                   )}

@@ -35,6 +35,10 @@ export const CHAVE_INVEST = import.meta.env.DEV
 export const CHAVE_CALC = import.meta.env.DEV
   ? import.meta.env.VITE_CALC_KEY || "financas-calc-teste"
   : BETA ? "financas-beta-calc" : "financas-calc-v1";
+// Totais do app de produção, gravados por um serviço do Mac: aqui só se lê (src/pessoal/useTakeOne.js). O beta não usa.
+export const CHAVE_TAKEONE = import.meta.env.DEV
+  ? import.meta.env.VITE_TAKEONE_KEY || "financas-takeone-teste"
+  : BETA ? null : "financas-takeone-v1";
 export { CHAVE_CASA };
 // A Minhas contas do Antonio: linha só dele (o banco só deixa ele mexer nas "financas-pessoal-antonio*")
 export const CHAVE_PESSOAL_ANTONIO = chavePessoalDoAntonio({ dev: import.meta.env.DEV, beta: BETA });
@@ -227,7 +231,7 @@ export default function Shell({ perfil }) {
           {BETA && <div className="sh-beta">VERSÃO DE TESTE · os dados daqui são uma cópia</div>}
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "casa" ? "block" : "none" }}><Protecao onde="Contas da casa"><FinancasCasa ativo={aba === "casa"} soLeitura={ehAntonio} larga={larga} /></Protecao></div>
           <div className="o-aba" data-dir={dir.current} style={{ display: aba === "pessoal" ? "block" : "none" }}>
-            <Protecao onde="Minhas contas"><MinhasContas chave={chavePessoal} ativo={aba === "pessoal"} larga={larga} /></Protecao>
+            <Protecao onde="Minhas contas"><MinhasContas chave={chavePessoal} chaveTakeOne={ehAntonio ? null : CHAVE_TAKEONE} ativo={aba === "pessoal"} larga={larga} /></Protecao>
           </div>
           {!ehAntonio && (
             <div className="o-aba" data-dir={dir.current} style={{ display: aba === "invest" ? "block" : "none" }}>

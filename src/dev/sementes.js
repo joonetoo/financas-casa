@@ -313,12 +313,36 @@ function calc(hoje) {
 
 /* ------------------------------------------------------------------ */
 
+/* O faturamento que vem do TakeOne: a conta do mês que vem e a leitura do Mac.
+   Na prévia, ?takeone=aberto|fechado|todas|falta|avisos escolhe a situação. */
+function takeone(hoje, caso, contas) {
+  const mes = ymMais(hoje, 0);
+  const ag = (id, nome, dia, valor, fechado = false, nota) => ({ id, nome, dia, valor, fechado, ...(nota ? { nota } : {}) });
+  const todas = caso === "todas";
+  const ags = caso === "falta" ? [ag("brisa", "Estúdio Brisa", 5, 3000), ag("norte", "Casa Norte", 8, 2000)] : [
+    ag("brisa", "Estúdio Brisa", 5, 3100, todas),
+    ag("norte", "Casa Norte", 8, 1500, todas || caso === "fechado"),
+    ag("farol", "Farol Vídeos", 10, 2700, todas || caso === "avisos", caso === "avisos" ? 2820 : undefined),
+  ];
+  const conta = (valor, extra) => ({ id: "tk-conta", tipo: "receita", desc: "Meu Faturamento Mensal", valor, data: dia(hoje, 1, 10), catId: "cat-freelas", pago: false, obs: "", serie: { id: "serie-fat", tipo: "fixo", dia: 10 }, ...extra });
+  const sep = (id, desc, d, valor, extra) => ({ id: `tk-${mes}-${id}`, tipo: "receita", desc, valor, data: dia(hoje, 1, d), catId: "cat-freelas", pago: false, obs: "", tk: { mes, ag: id, aplicado: valor }, ...extra });
+  if (caso === "avisos") {
+    contas.lancamentos.push(conta(3100, { tk: { mes, piso: 600000, aplicado: 3100, fora: { norte: 150000, farol: 270000 } } }),
+      sep("norte", "Casa Norte", 8, 1500, { pago: true }), sep("farol", "Farol Vídeos", 10, 2700));
+    contas.takeone = { [mes]: { separadas: ["norte", "farol"] } };
+  } else contas.lancamentos.push(conta(6000));
+  return { v: 1, lidoEm: new Date(hoje.getTime() - (caso === "avisos" ? 26 * 3600e3 : 60e3)).toISOString(), meses: { [mes]: ags } };
+}
+
 // id da linha → documento. São as chaves que o servidor de desenvolvimento usa
 // (Shell.jsx e STORAGE_KEY do App.jsx, sem variáveis VITE_*_KEY).
 export function montarSementes(hoje = new Date()) {
+  const contas = pessoal(hoje);
+  const caso = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("takeone");
   return {
     "financas-casa-teste": casa(hoje),
-    "financas-pessoal-teste": pessoal(hoje),
+    ...(caso ? { "financas-takeone-teste": takeone(hoje, caso, contas) } : {}),
+    "financas-pessoal-teste": contas,
     "financas-invest-teste": invest(hoje),
     "financas-calc-teste": calc(hoje),
   };

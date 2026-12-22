@@ -20,7 +20,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "../supa.js";
 import { registrarSalvamento } from "../salvamento.js";
 import {
-  comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa, idDaCopiaDeConflito,
+  comLimiteOuErro, comSinal, erroDeGravacao, podeTerChegado, acharMinhaGravacao, lembrarTentativa, idDaCopiaDeConflito, mesmoInstante,
 } from "../sinc.js";
 
 // mesmo cliente da aba da casa (supa.js): a entrada vale pras duas
@@ -240,7 +240,8 @@ export async function lerHistorico(chave, limite = 300) {
 
 // `valido(valor)`: o que veio da nuvem tem o formato desta aba? Se a linha existe mas veio
 // num formato estranho, é tela de erro e NADA grava — nunca "começa do zero" por cima dela.
-export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true }) {
+// `juntar(base, local, nuvem)`, opcional: outro aparelho gravou antes; dá pra ficar com as duas mudanças? (doc junto ou null)
+export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () => true, juntar }) {
   const [doc, setDoc] = useState(null);
   const [carregado, setCarregado] = useState(false);
   const [erroCarregar, setErroCarregar] = useState(false);
@@ -250,6 +251,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   const docRef = useRef(null);
   docRef.current = doc;
   const lastSyncedRef = useRef(null);
+  const baseRef = useRef(null); // o documento que está na nuvem com esse carimbo
   const dirtyRef = useRef(false);
   const fromServerRef = useRef(false);
   const savingRef = useRef(false);
@@ -262,6 +264,8 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   const tentativasRef = useRef([]);
   // nome da linha "-conflito-" do conflito em andamento (reaproveitado até resolver)
   const idConflitoRef = useRef(null);
+  // mudança automática gravada SEM RESPOSTA: o registro dela só vai pro cofre quando se confirma que chegou
+  const semRespostaRef = useRef([]); // [{ carimbo, eventos }]
 
   useEffect(() => {
     let vivo = true;
@@ -291,6 +295,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       if (res.value) {
         d = normalizar(res.value);
         lastSyncedRef.current = res.updatedAt || null;
+        baseRef.current = d;
         fromServerRef.current = true; // carregar não é editar
         fotoDoDia(chave, res.value);
       } else {
@@ -324,6 +329,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       if (r.conflict) bateu = true;
       else {
         lastSyncedRef.current = carimbo;
+        baseRef.current = agora;
         tentativasRef.current = []; // a linha mudou de carimbo: nenhuma antiga chega mais
         idConflitoRef.current = null;
         ok = true;
@@ -383,6 +389,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       const minha = acharMinhaGravacao(tentativasRef.current, linha);
       if (minha) {
         lastSyncedRef.current = linha.updatedAt;
+        baseRef.current = minha.doc;
         tentativasRef.current = [];
         idConflitoRef.current = null;
         pendingRef.current = false;
@@ -391,6 +398,28 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
         dirtyRef.current = falta;
         setErroSalvar(false);
         return falta ? "regravar" : undefined; // quem chamou grava de novo, depois de soltar a vez
+      }
+    }
+    if (juntar && baseRef.current) {
+      const linha = await nuvem.get(chave);
+      if (linha.failed) return falhou();
+      const base = baseRef.current;
+      let daOutra = null, junto = null;
+      try {
+        // mesmo carimbo = ninguém gravou, foi a nuvem que recusou: juntar tentaria de novo sem parar
+        if (!mesmoInstante(linha.updatedAt, lastSyncedRef.current) && linha.value && valido(linha.value)) { daOutra = normalizar(linha.value); junto = juntar(base, docRef.current, daOutra); }
+      } catch (e) { junto = null; } // formato estranho: segue pelo caminho da cópia
+      if (junto) {
+        lastSyncedRef.current = linha.updatedAt;
+        baseRef.current = daOutra;
+        tentativasRef.current = [];
+        idConflitoRef.current = null;
+        pendingRef.current = false;
+        dirtyRef.current = true;
+        docRef.current = junto; // quem chamou grava já esta versão, sem esperar a tela
+        setDoc((atual) => juntar(base, atual, daOutra) || junto);
+        setErroSalvar(false);
+        return "regravar";
       }
     }
     if (!idConflitoRef.current) idConflitoRef.current = idDaCopiaDeConflito(chave, d);
@@ -414,6 +443,7 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       try { await nuvem.set(idCopia, docRef.current); } catch (e) { return falhou(); }
     }
     lastSyncedRef.current = res.updatedAt || null;
+    baseRef.current = daNuvem;
     tentativasRef.current = [];
     idConflitoRef.current = null; // resolvido: um conflito novo ganha linha nova
     dirtyRef.current = false;
@@ -437,8 +467,11 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
       let daNuvem; // arruma antes de mexer nas marcas: se quebrar, nada muda aqui
       try { daNuvem = normalizar(res.value); } catch (e) { return; }
       lastSyncedRef.current = res.updatedAt || null;
+      baseRef.current = daNuvem;
       fromServerRef.current = true;
       setDoc(daNuvem);
+      semRespostaRef.current.find((s) => mesmoInstante(s.carimbo, res.updatedAt))?.eventos.forEach((e) => registrar(chave, e));
+      semRespostaRef.current = [];
     } finally {
       puxandoRef.current = false;
     }
@@ -500,8 +533,49 @@ export function useDocNuvem(chave, { vazio, normalizar = (d) => d, valido = () =
   // editar(fn): fn recebe o documento atual e devolve o novo (sem mexer no antigo)
   const editar = useCallback((fn) => setDoc((atual) => (atual ? fn(atual) : atual)), []);
 
+  // Mudança feita pelo app, não pelo Joel (hoje só o faturamento do TakeOne). fn(doc) → { doc, eventos } ou null.
+  // É uma gravação só, com a mesma trava de versão das outras, mas a tela só muda DEPOIS de a nuvem aceitar: se outro
+  // aparelho gravou antes, não há cópia de conflito nem aviso, só busca a versão nova (e quem chamou confere de novo).
+  const aplicarSozinho = useCallback(async (fn) => {
+    if (!carregado || dirtyRef.current || savingRef.current || puxandoRef.current || !lastSyncedRef.current) return;
+    const base = docRef.current;
+    const r = fn(base);
+    if (!r) return;
+    savingRef.current = true;
+    const carimbo = new Date().toISOString();
+    let ok = false, bateu = false;
+    try {
+      const w = await nuvem.setIfUnchanged(chave, r.doc, lastSyncedRef.current, carimbo);
+      if (w.conflict) bateu = true;
+      else ok = true;
+    } catch (e) {
+      if (podeTerChegado(e)) {
+        semRespostaRef.current = semRespostaRef.current.concat({ carimbo, eventos: r.eventos });
+        tentativasRef.current = lembrarTentativa(tentativasRef.current, { carimbo, doc: r.doc });
+      }
+    }
+    if (ok) {
+      lastSyncedRef.current = carimbo;
+      baseRef.current = r.doc;
+      tentativasRef.current = [];
+      semRespostaRef.current = [];
+      r.eventos.forEach((e) => registrar(chave, e));
+      if (docRef.current === base && !dirtyRef.current) {
+        fromServerRef.current = true;
+        setDoc(r.doc);
+      } else {
+        setDoc((atual) => fn(atual)?.doc || atual); // o Joel mexeu no meio: refaz a conta em cima do que ele fez
+      }
+    }
+    savingRef.current = false;
+    if (pendingRef.current) {
+      pendingRef.current = false;
+      flushSave();
+    } else if (bateu) puxarSeMudou();
+  }, [carregado, chave, flushSave, puxarSeMudou]);
+
   return {
-    doc, editar, carregado, erroCarregar, erroSalvar, conflito,
+    doc, editar, aplicarSozinho, carregado, erroCarregar, erroSalvar, conflito,
     fecharConflito: () => setConflito(null),
   };
 }
