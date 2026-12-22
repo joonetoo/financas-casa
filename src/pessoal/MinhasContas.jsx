@@ -318,7 +318,10 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       });
       return;
     }
-    if (temProximas && levaveis) setPerguntaProximas(novo.tk && !mudouValor ? { ...novo, manterValor: true } : novo); // o valor do TakeOne é só daquele mês
+    if (temProximas && levaveis) {
+      // o valor do TakeOne é só daquele mês; o que ele digitou vai inteiro, sem o desconto das separadas
+      setPerguntaProximas(novo.tk && !mudouValor ? { ...novo, manterValor: true } : { ...novo, valor });
+    }
     else if (temProximas && mudouSoma) setPerguntaSoma(novo);
   };
 
@@ -417,15 +420,18 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       editar((d) => ({ ...d, categorias: d.categorias.filter((c) => !ids.has(c.id)).concat(antes) }));
       registrar(chave, { acao: "cat:desfez", resumo: `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, antes: depois, depois: antes });
     } else {
-      const ficam = new Set(trocarLancs(lancs, depois, antes).map((l) => l.id));
-      const voltaram = antes.filter((l) => ficam.has(l.id)), recusado = antes.find((l) => !ficam.has(l.id));
-      if (voltaram.length || !recusado) {
+      // recusado = não entrou na lista, ou ficou o que já estava nela
+      const fica = new Map(trocarLancs(lancs, depois, antes).map((l) => [l.id, l]));
+      const recusados = antes.filter((l) => !fica.has(l.id) || lancs.includes(fica.get(l.id)));
+      const semEles = (lista) => lista.filter((l) => !recusados.some((r) => r.id === l.id));
+      const recusado = recusados[0];
+      if (!recusado || semEles(antes).length) {
         trocar(depois, antes);
-        registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, depois, voltaram);
+        registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, semEles(depois), semEles(antes));
       }
       if (recusado) {
         mostrarToast(recusado.tk?.ag ? `${recusado.desc} não voltou: a conta do mês já foi recebida. Se faltar, lance à mão.`
-          : `${recusado.desc} não voltou: tudo do mês já está separado.`);
+          : `${recusado.desc} não voltou: o valor dela já está nas receitas separadas.`);
         return;
       }
     }

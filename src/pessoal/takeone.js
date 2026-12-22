@@ -228,13 +228,13 @@ export function semDobrar(item, lancs, tinha = false) {
 }
 
 // Troca os itens `tirar` pelos `por` (Desfazer e "Voltar como estava"), sem dobrar o que é do TakeOne.
-// Quem continua existindo fica no MESMO lugar da lista; só os novos vão pro fim.
+// Quem continua existindo fica no MESMO lugar da lista; só os novos vão pro fim. Item que não pode voltar: fica o de agora.
 export function trocarLancs(lancs, tirar, por) {
-  const ids = new Set(tirar.map((l) => l.id)), tinha = new Set(lancs.map((l) => l.id));
+  const ids = new Set(tirar.map((l) => l.id)), atual = new Map(lancs.map((l) => [l.id, l]));
   const voltam = new Map(por.map((l) => [l.id, l]));
   const todos = lancs.filter((l) => voltam.has(l.id) || !ids.has(l.id)).map((l) => voltam.get(l.id) || l)
-    .concat(por.filter((l) => !tinha.has(l.id)));
-  return todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, tinha.has(l.id)) : l)).filter(Boolean);
+    .concat(por.filter((l) => !atual.has(l.id)));
+  return todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, atual.has(l.id)) || atual.get(l.id) : l)).filter(Boolean);
 }
 
 // Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Junta as duas coisas só quando não há dúvida: na nuvem

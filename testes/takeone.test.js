@@ -430,6 +430,16 @@ describe("nunca conta em dobro", () => {
     expect(sep(d, "aurora").valor).toBe(1500);
     expect(doTakeOne(d)).toBe(7300);
   });
+  it("a versão antiga da conta não pode voltar: fica a de agora, e o dinheiro novo não some", () => {
+    const M = (a, b, c) => [ag("aurora", 1500, a), ag("bosque", 3000, b), ...(c ? [ag("cais", 2000)] : [])];
+    let d = rodar(docCom(4500), "2026-12-22", M(false, false)).doc;
+    const conta0 = aConta(d), luz = d.lancamentos.find((x) => x.id === "luz");
+    d = rodar(d, "2026-12-23", M(true, true, true)).doc;
+    expect(aConta(d).valor).toBe(2000);
+    d = trocar(d, [conta0, luz], [{ ...conta0, pago: true }, { ...luz, pago: true }]);
+    expect(d.lancamentos.find((x) => x.id === "luz").pago).toBe(true);
+    expect([aConta(d).valor, aConta(d).pago, doTakeOne(d)]).toEqual([2000, false, 6500]);
+  });
   it("conta paga e separada legítima: apagar, desfazer, marcar e desmarcar a separada não some com ela", () => {
     const base = mexer(rodar(docCom(7200), "2026-12-22", G()).doc, ID, { pago: true });
     const s = sep(base, "aurora"), p = { ...s, pago: true };

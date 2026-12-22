@@ -295,6 +295,41 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     expect(naNuvem()).toEqual({ c1: fica, "tk-2026-12-a": 1500 });
     expect(nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "c1").pago).toBe(true);
   });
+  it("o mesmo, levando para os próximos: vai o valor digitado, sem o desconto do que já saiu", async () => {
+    const d = contas();
+    d.lancamentos.push({ ...d.lancamentos[0], id: "c2", data: "2027-02-10", valor: 7000 });
+    nuvem.por(CHAVE, d, "2026-12-22T11:00:00.000Z");
+    const c = await tela(JAN4);
+    await abrir(c, CONTA);
+    await andar(5000);
+    await outroAplica(fechouA());
+    await andar(40000);
+    await digitar(c.querySelector(".mc-form .mc-inp-valor"), "8000");
+    await clicar([...c.querySelectorAll(".mc-form label")].find((l) => l.textContent.includes("Já recebi")).querySelector("input"));
+    await clicar(botao(c, "Salvar"));
+    await clicar(botao(c, "Sim, atualizar próximos"));
+    await andar(5000);
+    expect(naNuvem()).toEqual({ c1: 6500, c2: 8000, "tk-2026-12-a": 1500 });
+  });
+  it("Voltar como estava num lote com um recusado: volta o resto, a conta de agora fica e ele diz por quê", async () => {
+    const d = contas(), [c1, luz] = d.lancamentos;
+    const antes = [{ ...c1, valor: 4500, pago: true, tk: { mes: "2026-12", piso: 400000, aplicado: 4500 } }, { ...luz, pago: true }];
+    const sepDe = (id, desc, valor) => ({ id: `tk-2026-12-${id}`, tipo: "receita", desc, valor, data: "2027-01-08", catId: "sal", pago: false, obs: "", tk: { mes: "2026-12", ag: id, aplicado: valor } });
+    Object.assign(c1, { valor: 2000, tk: { mes: "2026-12", piso: 400000, aplicado: 2000, fora: { a: 150000, b: 300000 } } });
+    d.lancamentos.push(sepDe("a", "Aurora", 1500), sepDe("b", "Bosque", 3000));
+    nuvem.por(CHAVE, d, "2027-01-11T11:00:00.000Z");
+    nuvem.historico.push({ chave: CHAVE, acao: "lanc:despagou", quando: "2027-01-10T10:00:00.000Z", resumo: "Você desmarcou 2", antes, depois: antes.map((l) => ({ ...l, pago: false })) });
+    const c = await tela(JAN12);
+    await act(async () => { window.dispatchEvent(new CustomEvent("oink-abrir", { detail: "atividades" })); });
+    await andar(300);
+    await clicar([...c.querySelectorAll(".mc-ev")].find((e) => e.textContent.includes("desmarcou 2")).querySelector(".mc-voltar"));
+    expect(document.body.textContent).toContain(`${CONTA} não voltou`);
+    await andar(5000);
+    expect(naNuvem()).toEqual({ c1: 2000, "tk-2026-12-a": 1500, "tk-2026-12-b": 3000 });
+    expect(nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "luz").pago).toBe(true);
+    const reg = nuvem.historico.filter((e) => e.acao === "lanc:desfez");
+    expect(reg.map((e) => [e.antes.map((l) => l.id), e.depois.map((l) => l.id)])).toEqual([[["luz"], ["luz"]]]);
+  });
   it("Voltar como estava recusado: diz por quê, não muda nada e não registra que voltou", async () => {
     const d = contas();
     const tk = { mes: "2026-12", piso: 400000, aplicado: 4500 };
