@@ -282,6 +282,36 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     await soEste(c);
     expect(naNuvem()).toEqual({ c1: 2700, "tk-2026-12-a": 1500 });
   });
+  it.each([["digita outro valor", "8000", 6500], ["não mexe no valor", null, 3000]])("formulário aberto num valor velho, marca que recebeu e %s: não conta de novo o que saiu", async (_, digita, fica) => {
+    const c = await tela(JAN4);
+    await abrir(c, CONTA);
+    await andar(5000);
+    await outroAplica(fechouA());
+    await andar(40000);
+    if (digita) await digitar(c.querySelector(".mc-form .mc-inp-valor"), digita);
+    await clicar([...c.querySelectorAll(".mc-form label")].find((l) => l.textContent.includes("Já recebi")).querySelector("input"));
+    await clicar(botao(c, "Salvar"));
+    await soEste(c);
+    expect(naNuvem()).toEqual({ c1: fica, "tk-2026-12-a": 1500 });
+    expect(nuvem.ler(CHAVE).lancamentos.find((l) => l.id === "c1").pago).toBe(true);
+  });
+  it("Voltar como estava recusado: diz por quê, não muda nada e não registra que voltou", async () => {
+    const d = contas();
+    const tk = { mes: "2026-12", piso: 400000, aplicado: 4500 };
+    Object.assign(d.lancamentos[0], { valor: 4500, pago: true, tk });
+    nuvem.por(CHAVE, d, "2027-01-11T11:00:00.000Z");
+    const antiga = { id: "tk-2026-12-a", tipo: "receita", desc: "Aurora", valor: 1500, data: "2027-01-08", catId: "sal", pago: false, obs: "", tk: { mes: "2026-12", ag: "a", aplicado: 1500 } };
+    nuvem.historico.push({ chave: CHAVE, acao: "lanc:apagou", quando: "2027-01-10T10:00:00.000Z", resumo: "Você apagou Aurora", antes: [antiga], depois: [] });
+    const c = await tela(JAN12);
+    await act(async () => { window.dispatchEvent(new CustomEvent("oink-abrir", { detail: "atividades" })); });
+    await andar(300);
+    const n = nuvem.historico.length;
+    await clicar([...c.querySelectorAll(".mc-ev")].find((e) => e.textContent.includes("apagou Aurora")).querySelector(".mc-voltar"));
+    expect(document.body.textContent).toContain("Aurora não voltou: a conta do mês já foi recebida.");
+    await andar(5000);
+    expect(naNuvem()).toEqual({ c1: 4500 });
+    expect(nuvem.historico.slice(n).filter((e) => e.acao === "lanc:desfez")).toEqual([]);
+  });
   it("abre a conta com a gravação automática no ar e salva sem mudar nada", async () => {
     vi.setSystemTime(new Date(JAN4));
     nuvem.por(TK, fechouA());

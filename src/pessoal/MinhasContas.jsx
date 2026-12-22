@@ -22,7 +22,7 @@ import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
 import { useTakeOne } from "./useTakeOne.js";
-import { comoMexida, juntarAutomatica, semDobrar, textoAviso } from "./takeone.js";
+import { comoMexida, juntarAutomatica, semDobrar, textoAviso, trocarLancs } from "./takeone.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -254,21 +254,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
     registrar(chave, { acao: `lanc:${acao}`, resumo, antes, depois });
 
   // desfaz trocando exatamente os itens "depois" pelos "antes"
-  // (quem continua existindo fica no MESMO lugar da lista; só os novos vão pro fim)
-  const trocar = useCallback((tirar, por) => {
-    const ids = new Set(tirar.map((l) => l.id));
-    const novos = new Map(por.map((l) => [l.id, l]));
-    editar((d) => {
-      const lista = [];
-      for (const l of d.lancamentos) {
-        if (novos.has(l.id)) { lista.push(novos.get(l.id)); novos.delete(l.id); }
-        else if (!ids.has(l.id)) lista.push(l);
-      }
-      const todos = lista.concat([...novos.values()]);
-      const voltam = new Set(por.map((l) => l.id)), tinha = new Set(d.lancamentos.map((l) => l.id));
-      return { ...d, lancamentos: todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, tinha.has(l.id)) : l)).filter(Boolean) };
-    });
-  }, [editar]);
+  const trocar = useCallback((tirar, por) => editar((d) => ({ ...d, lancamentos: trocarLancs(d.lancamentos, tirar, por) })), [editar]);
 
   const salvarNovo = (form) => {
     const novos = criarLancamentos(form);
@@ -302,6 +288,8 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
     novo.pago = !!form.pago;
     // digitou olhando para o valor velho: o número dele vale para o mês como estava na tela
     if (mudouValor && antigo.tk && aberto.valor !== antigo.valor) novo.tk = aberto.tk || { mes: antigo.tk.mes, piso: cent(valor), aplicado: aberto.valor };
+    // e já marcou como recebida: o app não mexe em conta paga, então o que virou separada com o formulário aberto sai aqui
+    if (novo.pago && novo.tk) Object.assign(novo, semDobrar(novo, lancs, true));
     // um avulso que ganhou "repetir": vira uma série a partir desta data
     if (!antigo.serie && form.repetir) {
       const serie = criarLancamentos({ ...form, valor, pago: form.pago });
@@ -429,8 +417,17 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       editar((d) => ({ ...d, categorias: d.categorias.filter((c) => !ids.has(c.id)).concat(antes) }));
       registrar(chave, { acao: "cat:desfez", resumo: `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, antes: depois, depois: antes });
     } else {
-      trocar(depois, antes);
-      registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, depois, antes);
+      const ficam = new Set(trocarLancs(lancs, depois, antes).map((l) => l.id));
+      const voltaram = antes.filter((l) => ficam.has(l.id)), recusado = antes.find((l) => !ficam.has(l.id));
+      if (voltaram.length || !recusado) {
+        trocar(depois, antes);
+        registrarLanc("desfez", `Você voltou como estava: ${ev.resumo.replace(/^Você /, "")}`, depois, voltaram);
+      }
+      if (recusado) {
+        mostrarToast(recusado.tk?.ag ? `${recusado.desc} não voltou: a conta do mês já foi recebida. Se faltar, lance à mão.`
+          : `${recusado.desc} não voltou: tudo do mês já está separado.`);
+        return;
+      }
     }
     mostrarToast("Voltou como estava");
   };

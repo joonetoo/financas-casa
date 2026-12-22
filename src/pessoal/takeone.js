@@ -222,9 +222,19 @@ export function semDobrar(item, lancs, tinha = false) {
   const novas = lancs.filter((l) => l.tk?.ag && l.tk.mes === mes && item.tk?.fora?.[l.tk.ag] === undefined);
   if (!novas.length) return item;
   const fora = { ...item.tk?.fora };
-  for (const s of novas) fora[s.tk.ag] = cent(s.tk.aplicado);
-  const valor = reais(cent(item.valor) - novas.reduce((t, s) => t + cent(s.tk.aplicado), 0));
+  for (const s of novas) fora[s.tk.ag] = cent(s.tk.aplicado) || cent(s.valor); // aplicado 0 = voltou por "Voltar como estava"
+  const valor = reais(cent(item.valor) - novas.reduce((t, s) => t + fora[s.tk.ag], 0));
   return valor > 0 ? { ...item, valor, tk: { piso: cent(item.valor), ...item.tk, mes, fora, aplicado: valor } } : null;
+}
+
+// Troca os itens `tirar` pelos `por` (Desfazer e "Voltar como estava"), sem dobrar o que é do TakeOne.
+// Quem continua existindo fica no MESMO lugar da lista; só os novos vão pro fim.
+export function trocarLancs(lancs, tirar, por) {
+  const ids = new Set(tirar.map((l) => l.id)), tinha = new Set(lancs.map((l) => l.id));
+  const voltam = new Map(por.map((l) => [l.id, l]));
+  const todos = lancs.filter((l) => voltam.has(l.id) || !ids.has(l.id)).map((l) => voltam.get(l.id) || l)
+    .concat(por.filter((l) => !tinha.has(l.id)));
+  return todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, tinha.has(l.id)) : l)).filter(Boolean);
 }
 
 // Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Junta as duas coisas só quando não há dúvida: na nuvem

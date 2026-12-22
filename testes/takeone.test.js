@@ -1,6 +1,6 @@
 // "Meu Faturamento Mensal" vem do TakeOne (src/pessoal/takeone.js). Nomes e números inventados.
 import { describe, it, expect } from "vitest";
-import { atualizar, leituraValida, comoMexida, semDobrar, juntarAutomatica, sinais, textoAviso, CONTA } from "../src/pessoal/takeone.js";
+import { atualizar, leituraValida, comoMexida, trocarLancs, juntarAutomatica, sinais, textoAviso, CONTA } from "../src/pessoal/takeone.js";
 import { cent } from "../src/pessoal/logica.js";
 
 const M = "2026-12";
@@ -376,12 +376,7 @@ describe("nunca conta em dobro", () => {
   const G = (a = 1500, b = 5800, fechadoA = true) => [ag("aurora", a, fechadoA), ag("bosque", b)];
   const ID = "c-2027-01-10", SEP = "tk-2026-12-aurora";
   // o mesmo que a tela faz em Desfazer e "Voltar como estava"
-  const trocar = (d, sai, volta) => {
-    const ids = new Set(sai.concat(volta).map((x) => x.id)), v = new Set(volta.map((x) => x.id));
-    const todos = d.lancamentos.filter((x) => !ids.has(x.id)).concat(volta);
-    const tinha = new Set(d.lancamentos.map((x) => x.id));
-    return { ...d, lancamentos: todos.map((x) => (v.has(x.id) ? semDobrar(x, todos, tinha.has(x.id)) : x)).filter(Boolean) };
-  };
+  const trocar = (d, sai, volta) => ({ ...d, lancamentos: trocarLancs(d.lancamentos, sai, volta) });
   it("voltar um registro do TakeOne anterior à separação", () => {
     const a = rodar(docCom(7200), "2026-12-22", G(1500, 5800, false));
     let d = rodar(a.doc, "2026-12-22", G()).doc;
@@ -423,6 +418,17 @@ describe("nunca conta em dobro", () => {
     d = mexer(rodar(d, "2026-12-23", [ag("aurora", 1600)]).doc, ID, { pago: true });
     d = rodar(trocar(d, [], [antiga]), "2026-12-23", [ag("aurora", 1600)]).doc;
     expect(doTakeOne(d)).toBe(1600);
+  });
+  it("dois \"Voltar como estava\" seguidos: a separada que voltou sai da conta que volta paga", () => {
+    const junta = G(1500, 5800, false);
+    let d = rodar(docCom(7200), "2026-12-22", junta).doc;
+    const paga = { ...aConta(d), pago: true };
+    d = rodar(d, "2026-12-22", G()).doc;
+    const r = rodar(d, "2026-12-23", junta), e = r.eventos[0]; // reabriu
+    d = trocar(r.doc, e.depois, comoMexida(e.antes, e.depois));
+    d = rodar(trocar(d, [aConta(d)], [paga]), "2026-12-23", junta).doc;
+    expect(sep(d, "aurora").valor).toBe(1500);
+    expect(doTakeOne(d)).toBe(7300);
   });
   it("conta paga e separada legítima: apagar, desfazer, marcar e desmarcar a separada não some com ela", () => {
     const base = mexer(rodar(docCom(7200), "2026-12-22", G()).doc, ID, { pago: true });
