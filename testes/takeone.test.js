@@ -1,6 +1,6 @@
 // "Meu Faturamento Mensal" vem do TakeOne (src/pessoal/takeone.js). Nomes e números inventados.
 import { describe, it, expect } from "vitest";
-import { atualizar, leituraValida, comoMexida, sinais, CONTA } from "../src/pessoal/takeone.js";
+import { atualizar, leituraValida, comoMexida, sinais, textoAviso, CONTA } from "../src/pessoal/takeone.js";
 import { cent } from "../src/pessoal/logica.js";
 
 const M = "2026-12";
@@ -61,7 +61,7 @@ describe("valor da conta aberta", () => {
     expect(sinais(r.doc, leitura(dia("2026-12-19"), [ag("aurora", 5000)]), dia("2026-12-19")).get("c-2027-01-10")).toEqual({ veio: false });
     r = rodar(r.doc, "2026-12-20", [ag("aurora", 5000)]);
     expect(aConta(r.doc).valor).toBe(5000);
-    expect(sinais(r.doc, leitura(dia("2026-12-20"), [ag("aurora", 5000)]), dia("2026-12-20")).get("c-2027-01-10")).toEqual({ veio: true, falta: 1000 });
+    expect(sinais(r.doc, leitura(dia("2026-12-20"), [ag("aurora", 5000)]), dia("2026-12-20")).get("c-2027-01-10")).toEqual({ veio: true, falta: 1000, meta: 6000 });
   });
   it("mexida antes do dia 20 vira o mínimo novo; no dia 20 volta a seguir o total", () => {
     let r = rodar(docCom(6000), "2026-12-10", [ag("aurora", 6500)]);
@@ -256,7 +256,7 @@ describe("fechou o período, separa", () => {
       const r = rodar(d, "2026-12-23", TRES());
       expect(sep(r.doc, "aurora")).toEqual(sep(d, "aurora"));
       expect(aConta(r.doc).valor).toBe(5800);
-      expect(sinais(r.doc, leitura(dia("2026-12-23"), TRES()), dia("2026-12-23")).get("tk-2026-12-aurora").reabriu).toBe(true);
+      expect(sinais(r.doc, leitura(dia("2026-12-23"), TRES()), dia("2026-12-23")).get("tk-2026-12-aurora").reabriu).toBe(m.pago ? "paga" : "mexida");
     }
   });
   it("todas fechadas e uma reabre: a conta que o app tirou volta, igual à de antes", () => {
@@ -271,7 +271,7 @@ describe("fechou o período, separa", () => {
     const r = rodar(docCom(6000), "2026-12-22", l);
     const s = sinais(r.doc, leitura(dia("2026-12-22"), l), dia("2026-12-22"));
     expect(sep(r.doc, "aurora").valor).toBe(1500);
-    expect(s.get("tk-2026-12-aurora")).toEqual({ veio: true, nota: 1620 });
+    expect(s.get("tk-2026-12-aurora")).toEqual({ veio: true, nota: 1620, videos: 1500 });
     expect(s.get("tk-2026-12-cais")).toEqual({ veio: true });
   });
   it("a conta aberta já paga: quem fecha depois não vira receita nova", () => {
@@ -339,5 +339,27 @@ describe("sorteio: fechar, reabrir e produzir em qualquer ordem", () => {
         for (const x of ags) expect(!!sep(d, x.id)).toBe(x.fechado);
       }
     }
+  });
+});
+
+describe("a faixa de aviso da linha", () => {
+  const v = (n) => String(n);
+  it("nada a contar: vazia", () => { expect(textoAviso({ veio: true }, v)).toBe(""); });
+  it("cada aviso diz o que houve, e valor escondido fica escondido", () => {
+    expect(textoAviso({ veio: true, falta: 1000, meta: 6000 }, v)).toBe("Faltam 1000 para os seus 6000.");
+    expect(textoAviso({ veio: true, nota: 1620, videos: 1500 }, () => "••••")).toBe("A nota foi de •••• e os vídeos somam ••••.");
+    expect(textoAviso({ veio: true, reabriu: "paga" }, v)).toMatch(/marcado como recebida/);
+    expect(textoAviso({ veio: false, reabriu: "mexida" }, v)).toMatch(/mudado o valor/);
+  });
+  it("leitura com mais de 24 h avisa na conta aberta, com a hora; com menos, não", () => {
+    const l = [ag("aurora", 6500)];
+    const r = rodar(docCom(6000), "2026-12-22", l);
+    const lida = leitura(new Date(2026, 11, 22, 17, 5), l);
+    const em = (d) => sinais(r.doc, lida, d).get("c-2027-01-10");
+    expect(em(new Date(2026, 11, 23, 16, 0)).velha).toBeUndefined();
+    const d = new Date(2026, 11, 23, 18, 0);
+    expect(textoAviso(em(d), v, d)).toBe("Sem notícia do TakeOne desde ontem, 17h05. O valor pode ter mudado.");
+    const depois = new Date(2026, 11, 26, 9, 0);
+    expect(textoAviso(em(depois), v, depois)).toMatch(/desde 22\/12, 17h05/);
   });
 });

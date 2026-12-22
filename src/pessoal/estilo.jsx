@@ -264,6 +264,12 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-linha.fora .mc-ic,.mc-linha.fora .mc-t,.mc-linha.fora .mc-s-txt,.mc-linha.fora .mc-val,.mc-linha.fora .mc-icones{opacity:.5}
 .mc-linha.fora .mc-val{text-decoration:line-through;text-decoration-thickness:2px}
 .mc-fora-tag{display:inline-flex;align-items:center;gap:3px;height:19px;padding:0 7px;border-radius:99px;font-size:10.5px;font-weight:900;flex-shrink:0;background:var(--o-av-f);color:var(--o-av-t)}
+/* faturamento que vem do TakeOne: o sinal embaixo do nome e, só quando há o que contar, a faixa embaixo da linha */
+.mc-veio{display:flex;align-items:center;gap:4px;flex-shrink:0;font-size:12px;font-weight:800;color:var(--o-entrou);white-space:nowrap}
+.mc-linha.com-aviso{flex-wrap:wrap;row-gap:0}
+.mc-tk-aviso{flex:0 0 100%;box-sizing:border-box;padding:0 0 10px 53px} /* linha inteira: nunca sobe para o lado do valor */
+.mc-tk-aviso span{display:inline-block;padding:8px 12px;border-radius:14px;background:var(--o-av-f);color:var(--o-av-t);font-size:12.5px;font-weight:800;line-height:1.35}
+.mc-larga .mc-tk-aviso{padding:4px 0 10px 50px}
 .mc-fora-roda{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 18px;border-radius:22px;background:var(--o-sf);color:var(--o-faint);font-size:13px;font-weight:800}
 .mc-fora-roda b{margin-left:auto;color:var(--o-soft);font-weight:900}
 /* ícones da linha + balãozinho da observação (passar o mouse; no celular, tocar) */

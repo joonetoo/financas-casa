@@ -1,10 +1,10 @@
 // Liga as contas na leitura do TakeOne que o Mac grava (regras em takeone.js). Só LÊ essa linha, nunca grava nela.
 // Confere ao abrir, ao voltar para a tela e a cada 30 s; aplica sempre que a leitura ou as contas mudam.
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { nuvem } from "./nuvem.js";
-import { atualizar, leituraValida } from "./takeone.js";
+import { atualizar, leituraValida, sinais } from "./takeone.js";
 
-// `chave` vazia (conta do Antonio, beta): não faz nada. `pausado`: tem formulário aberto; mudar o valor por baixo faria
+// Devolve os sinais que a lista mostra (ver `sinais`). `chave` vazia (conta do Antonio, beta): não faz nada. `pausado`: tem formulário aberto; mudar o valor por baixo faria
 // o "Salvar" gravar o número antigo como se fosse uma mexida do Joel.
 export function useTakeOne(chave, nv, pausado) {
   const [leitura, setLeitura] = useState(null);
@@ -38,5 +38,6 @@ export function useTakeOne(chave, nv, pausado) {
     if (leitura && doc && !pausado) aplicarSozinho((d) => atualizar(d, leitura));
   }, [leitura, volta, doc, pausado, aplicarSozinho]);
 
-  return leitura;
+  // `volta` entra de propósito: o dia 20 e a leitura velha dependem da hora, não só dos dados
+  return useMemo(() => sinais(doc, leitura), [doc, leitura, volta]); // eslint-disable-line react-hooks/exhaustive-deps
 }

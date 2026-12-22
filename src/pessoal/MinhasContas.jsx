@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   Tags, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe,
+  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe, Atualizar,
 } from "../visual/Icone.jsx";
 import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -22,7 +22,7 @@ import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
 import { useTakeOne } from "./useTakeOne.js";
-import { comoMexida } from "./takeone.js";
+import { comoMexida, textoAviso } from "./takeone.js";
 
 const OLHO_KEY = "fc-hide-values";
 
@@ -116,6 +116,8 @@ export function CatIcone({ cat, size = 38 }) {
 const nomeCompleto = (l) =>
   l.desc + (l.serie?.tipo === "parcela" ? ` ${l.serie.n}/${l.serie.total}` : "");
 
+const VeioDoTakeOne = () => <span className="mc-veio"><Atualizar size={14} /> veio do TakeOne</span>;
+
 export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga: largaProp }) {
   const nv = useDocNuvem(chave, { vazio, normalizar, valido: docValido });
   const { doc, editar } = nv;
@@ -181,7 +183,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   useVoltar(!!tela, fecharTela);
   useVoltar(!!painel, () => setPainel(null));
   // "Meu Faturamento Mensal" vem do TakeOne: espera fechar o que estiver aberto
-  useTakeOne(chaveTakeOne, nv, !!(painel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir));
+  const doTakeOne = useTakeOne(chaveTakeOne, nv, !!(painel || selecionando || perguntaProximas || perguntaSoma || perguntaExcluir));
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
   const [oculto, setOculto] = useState(() => {
@@ -792,6 +794,8 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   const linha = (l, comData) => {
     const c = catPorId[l.catId];
     const sele = sel.has(l.id);
+    const tk = doTakeOne.get(l.id);
+    const avisoTk = tk ? textoAviso(tk, v) : "";
     const aoTocar = () => (selecionando ? alternarSel(l.id) : setPainel({ modo: "editar", id: l.id }));
     // o valor vira um botão próprio, separado da linha: um toque troca só o valor (no Selecionar fica dentro dela)
     const valorSolto = !selecionando;
@@ -802,7 +806,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
     );
     return (
       <div key={l.id}
-        className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "")}
+        className={"mc-linha" + (l.pago ? " pago" : "") + (l.foraSoma ? " fora" : "") + (editando && editando.id === l.id ? " sel" : "") + (sele ? " marcada" : "") + (novoId === l.id ? " o-nova" : "") + (avisoTk ? " com-aviso" : "")}
         onAnimationEnd={novoId === l.id ? (e) => { if (e.target === e.currentTarget) setNovoId(null); } : undefined}>
         {selecionando && (
           <button className={"mc-caixa" + (sele ? " on" : "")} aria-label={sele ? "Desmarcar" : "Marcar"} aria-pressed={sele} onClick={() => alternarSel(l.id)}>
@@ -820,7 +824,9 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
                 {l.serie?.tipo === "parcela" && ` · ${l.serie.n} de ${l.serie.total}`}
               </span>
               {l.foraSoma && <span className="mc-fora-tag"><EyeOff size={11} /> fora da soma</span>}
+              {larga && tk?.veio && <VeioDoTakeOne />}
             </span>
+            {!larga && tk?.veio && <VeioDoTakeOne />}
           </span>
           {l.obs && (
             <span className="mc-icones">
@@ -846,6 +852,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
             <Selo pago={!!l.pago} size={larga ? 26 : 28} />
           </button>
         )}
+        {avisoTk && <div className="mc-tk-aviso"><span>{avisoTk}</span></div>}
       </div>
     );
   };

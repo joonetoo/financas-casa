@@ -180,3 +180,24 @@ describe("na tela da Minhas contas", () => {
     expect(naNuvem()).toEqual({ c1: 4500 });
   });
 });
+
+describe("na lista da Minhas contas", () => {
+  it("mostra o sinal e a faixa na linha certa, e a chave vazia (Antonio) não mostra nada", async () => {
+    nuvem.por(TK, leitura(ag("a", "Aurora", 3000), ag("b", "Bosque", 500)), T0);
+    for (const [chaveTk, quantos] of [[TK, 1], [null, 0]]) {
+      const caixa = await montar(React.createElement(MinhasContas, { chave: CHAVE, chaveTakeOne: chaveTk, larga: true }));
+      await andar(1500);
+      await act(async () => { caixa.querySelector('[aria-label="Próximo período"]').click(); });
+      await andar(500);
+      const linhas = [...caixa.querySelectorAll(".mc-linha")].filter((l) => l.querySelector(".mc-veio"));
+      expect(linhas.length).toBe(quantos);
+      if (quantos) {
+        expect(linhas[0].textContent).toContain(CONTA);
+        expect(linhas[0].querySelector(".mc-tk-aviso").textContent).toBe("Faltam 500,00 para os seus 4.000,00.");
+        await act(async () => { caixa.querySelector('[aria-label="Esconder valores"]').click(); });
+        expect(linhas[0].querySelector(".mc-tk-aviso").textContent).toBe("Faltam •••• para os seus ••••.");
+        await act(async () => { caixa.querySelector('[aria-label="Mostrar valores"]')?.click(); });
+      }
+    }
+  });
+});

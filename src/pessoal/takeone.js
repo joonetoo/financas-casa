@@ -186,12 +186,13 @@ export function comoMexida(antes, depois) {
   });
 }
 
-// O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, nota?, reabriu? }
-//  veio = o valor é o do TakeOne; falta = do dia 20 em diante, quanto falta para o mínimo do Joel;
-//  nota = o período fechou com outro valor; reabriu = o período reabriu e esta já foi paga ou mexida.
+// O que a tela conta de cada lançamento ligado ao TakeOne (só lê): Map id → { veio, falta?, meta?, nota?, videos?, reabriu?, velha? }
+//  veio = o valor é o do TakeOne; falta/meta = do dia 20 em diante, quanto falta para o mínimo do Joel;
+//  nota/videos = o período fechou com outro valor; reabriu = o período reabriu e esta já foi "paga" ou "mexida" por ele;
+//  velha = o Mac não lê o TakeOne há mais de 24 h (hora da última leitura).
 export function sinais(doc, leitura, agora = new Date()) {
   const r = new Map();
-  if (!leituraValida(leitura)) return r;
+  if (!doc || !leituraValida(leitura)) return r;
   for (const l of doc.lancamentos) {
     const ags = l.tk && leitura.meses[l.tk.mes];
     if (!ags) continue;
@@ -199,16 +200,33 @@ export function sinais(doc, leitura, agora = new Date()) {
       const a = ags.find((x) => x.id === l.tk.ag);
       if (!a) continue;
       const s = { veio: !mexida(l) };
-      if (a.fechado && a.nota !== undefined && cent(a.nota) !== cent(a.valor)) s.nota = a.nota;
-      if (!a.fechado) s.reabriu = true;
+      if (a.fechado && a.nota !== undefined && cent(a.nota) !== cent(a.valor)) { s.nota = a.nota; s.videos = a.valor; }
+      if (!a.fechado && (l.pago || mexida(l))) s.reabriu = l.pago ? "paga" : "mexida";
       r.set(l.id, s);
     } else if (ehConta(l) && !l.pago) {
       const total = ags.reduce((t, a) => t + cent(a.valor), 0);
-      const doTakeOne = total - soma(l.tk.fora);
-      const s = { veio: !mexida(l) && cent(l.valor) === doTakeOne };
-      if (l.tk.piso > total && hojeISO(agora) >= `${l.tk.mes}-${DIA_LIVRE}`) s.falta = reais(l.tk.piso - total);
+      const s = { veio: !mexida(l) && cent(l.valor) === total - soma(l.tk.fora) };
+      if (l.tk.piso > total && hojeISO(agora) >= `${l.tk.mes}-${DIA_LIVRE}`) { s.falta = reais(l.tk.piso - total); s.meta = reais(l.tk.piso); }
+      if (!leituraRecente(leitura, agora)) s.velha = leitura.lidoEm;
       r.set(l.id, s);
     }
   }
   return r;
+}
+
+const quando = (iso, agora) => {
+  const d = new Date(iso), ontem = new Date(agora);
+  ontem.setDate(ontem.getDate() - 1);
+  const dia = hojeISO(d) === hojeISO(ontem) ? "ontem" : `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
+  return `${dia}, ${d.getHours()}h${p2(d.getMinutes())}`;
+};
+
+// A faixa amarela da linha ("" = nada a avisar). `v` escreve os valores: com "esconder valores" ligado, eles somem aqui também.
+export function textoAviso(s, v, agora = new Date()) {
+  const t = [];
+  if (s.reabriu) t.push(`O período reabriu no TakeOne. Você já tinha ${s.reabriu === "paga" ? "marcado como recebida" : "mudado o valor"}, então não mexi nela.`);
+  if (s.nota !== undefined) t.push(`A nota foi de ${v(s.nota)} e os vídeos somam ${v(s.videos)}.`);
+  if (s.falta) t.push(`Faltam ${v(s.falta)} para os seus ${v(s.meta)}.`);
+  if (s.velha) t.push(`Sem notícia do TakeOne desde ${quando(s.velha, agora)}. O valor pode ter mudado.`);
+  return t.join(" ");
 }

@@ -244,6 +244,7 @@ describe("Casa só pra ver (conta do Antonio)", () => {
 
 describe("entrando como o Joel", () => {
   it("as três abas continuam, nas linhas de sempre, e a do Antonio nem é lida", async () => {
+    await import("../src/invest/Investimentos.jsx"); // pedaço à parte: carrega em tempo de verdade, fora do relógio de mentira
     await montar(React.createElement(Shell, { perfil: "joel" }));
     expect(caixa.querySelectorAll(".sh-baixo-abas button").length).toBe(3);
     const ids = new Set(idsPedidos());
