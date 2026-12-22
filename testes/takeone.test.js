@@ -440,6 +440,16 @@ describe("nunca conta em dobro", () => {
     expect(d.lancamentos.find((x) => x.id === "luz").pago).toBe(true);
     expect([aConta(d).valor, aConta(d).pago, doTakeOne(d)]).toEqual([2000, false, 6500]);
   });
+  it("voltar conta e separada juntas: a separada se confere com a conta que ficou, não com a que foi recusada", () => {
+    const M = (a, b) => [ag("aurora", 1500, a), ag("bosque", 3000, b)], em = "2026-12-23";
+    let d = rodar(docCom(4500), "2026-12-22", M(true, false)).doc;
+    const lote = [aConta(d), sep(d, "aurora")], pagas = lote.map((x) => ({ ...x, pago: true }));
+    d = rodar(d, em, M(false, true)).doc; // Aurora reabre, Bosque fecha
+    d = mexer(d, ID, { pago: true });
+    expect(doTakeOne(d)).toBe(4500);
+    d = rodar(trocar(d, lote, pagas), em, M(false, true)).doc;
+    expect(doTakeOne(d)).toBe(4500);
+  });
   it("conta paga e separada legítima: apagar, desfazer, marcar e desmarcar a separada não some com ela", () => {
     const base = mexer(rodar(docCom(7200), "2026-12-22", G()).doc, ID, { pago: true });
     const s = sep(base, "aurora"), p = { ...s, pago: true };

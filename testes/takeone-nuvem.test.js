@@ -341,7 +341,9 @@ describe("Desfazer, formulário aberto e dois aparelhos", () => {
     await act(async () => { window.dispatchEvent(new CustomEvent("oink-abrir", { detail: "atividades" })); });
     await andar(300);
     const n = nuvem.historico.length;
-    await clicar([...c.querySelectorAll(".mc-ev")].find((e) => e.textContent.includes("apagou Aurora")).querySelector(".mc-voltar"));
+    const cartao = [...c.querySelectorAll(".mc-ev")].find((e) => e.textContent.includes("apagou Aurora"));
+    await clicar(cartao.querySelector(".mc-voltar"));
+    expect(cartao.textContent).not.toContain("Voltou como estava");
     expect(document.body.textContent).toContain("Aurora não voltou: a conta do mês já foi recebida.");
     await andar(5000);
     expect(naNuvem()).toEqual({ c1: 4500 });

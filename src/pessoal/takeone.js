@@ -234,7 +234,9 @@ export function trocarLancs(lancs, tirar, por) {
   const voltam = new Map(por.map((l) => [l.id, l]));
   const todos = lancs.filter((l) => voltam.has(l.id) || !ids.has(l.id)).map((l) => voltam.get(l.id) || l)
     .concat(por.filter((l) => !atual.has(l.id)));
-  return todos.map((l) => (voltam.has(l.id) ? semDobrar(l, todos, atual.has(l.id)) || atual.get(l.id) : l)).filter(Boolean);
+  const acertar = (lista, separadas) => lista.map((l) => (
+    voltam.has(l.id) && !!l.tk?.ag === separadas ? semDobrar(l, lista, atual.has(l.id)) || atual.get(l.id) : l)).filter(Boolean);
+  return acertar(acertar(todos, false), true); // primeiro a conta; as separadas se conferem com a que ficou de fato
 }
 
 // Este aparelho editou e, antes de salvar, outro aplicou o TakeOne. Junta as duas coisas só quando não há dúvida: na nuvem

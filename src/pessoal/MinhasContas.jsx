@@ -432,7 +432,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
       if (recusado) {
         mostrarToast(recusado.tk?.ag ? `${recusado.desc} não voltou: a conta do mês já foi recebida. Se faltar, lance à mão.`
           : `${recusado.desc} não voltou: o valor dela já está nas receitas separadas.`);
-        return;
+        return semEles(antes).length > 0; // nada voltou: o registro continua com o botão
       }
     }
     mostrarToast("Voltou como estava");
@@ -2195,7 +2195,7 @@ function TelaAtividades({ chave, catPorId, oculto, onVoltar, onFechar }) {
                   {podeVoltar(e) && (
                     feitos[chaveEv]
                       ? <div className="mc-fraco mc-peq"><Check size={14} /> Voltou como estava</div>
-                      : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { onVoltar(e); setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>
+                      : <button className="mc-btn-s mc-btn-peq mc-voltar" onClick={() => { if (onVoltar(e) !== false) setFeitos((o) => ({ ...o, [chaveEv]: true })); }}>
                           <Undo2 size={15} /> {acao === "apagou" ? "Recuperar" : acao === "lancou" ? "Desfazer lançamento" : "Voltar como estava"}
                         </button>
                   )}
