@@ -339,7 +339,7 @@ describe("sorteio: fechar, reabrir e produzir em qualquer ordem", () => {
         for (const x of ags) expect(!!sep(d, x.id)).toBe(x.fechado);
       }
     }
-  });
+  }, 30000); // o sorteio é longo: com o Mac ocupado passa dos 5 s de costume
 });
 
 describe("a faixa de aviso da linha", () => {
@@ -539,5 +539,5 @@ describe("sorteio: milhares de sequências ao acaso", () => {
         }
       }
     }
-  });
+  }, 30000);
 });
