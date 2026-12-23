@@ -190,7 +190,7 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
   display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex-shrink:0;transition:color .3s ease}
 .mc-chip.on{color:var(--o-bg);font-weight:900}
 .mc-chip.on:not([data-on]){background:var(--o-ink)}
-.mc-fpill > .mc-chip[data-f]{flex:1 1 0;min-width:0;padding:0 2px}
+.mc-fpill > .mc-chip[data-f]{flex:1 1 auto;min-width:0;padding:0 2px} /* largura pelo texto: "A receber" é o maior */
 /* alvo de toque de 44px sem engordar a pílula */
 .mc-fpill > .mc-chip::after{content:"";position:absolute;inset:-4px 0}
 .mc-pilula{position:absolute;top:0;left:0;z-index:0;border-radius:999px;background:var(--o-ink);pointer-events:none;will-change:transform,width}

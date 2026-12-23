@@ -114,6 +114,17 @@ export function totais(itens) {
   return { entradas: reais(e), saidas: reais(s), resultado: reais(e - s) };
 }
 
+// Filtros de cima da lista, junto com o de categorias (conjunto vazio = todas). "A pagar" são só
+// as dívidas em aberto e "A receber" só as entradas em aberto; "Pagas" tem as duas já quitadas.
+// "Fora da soma" continua aparecendo.
+export function filtrarLancs(itens, estado, cats) {
+  return itens.filter((l) =>
+    (estado === "apagar" ? !l.pago && l.tipo !== "receita"
+      : estado === "areceber" ? !l.pago && l.tipo === "receita"
+      : estado === "pagas" ? l.pago : true) &&
+    (!cats.size || cats.has(l.catId)));
+}
+
 // Soma do que está marcado no modo "Selecionar" (só pra ver; não grava nada).
 // Diferente de `totais`: conta também os "fora da soma", porque foi o Joel que
 // escolheu cada um na mão (decidido em 2026-12-06). Paga ou a pagar soma igual.

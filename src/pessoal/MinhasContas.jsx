@@ -14,7 +14,7 @@ import {
   uid, hojeISO, ymHoje, somaYm, criarLancamentos, totais, aplicarNasProximas,
   proximasDaSerie, foraSomaNasProximas, proxMes, normalizar, docValido, nomeMes, nomeDia, fmtValor, fmtReais, lerValor, MESES, p2,
   periodoCom, andarPeriodo, nomePeriodo, dentroDo, doPeriodo, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, maisUsadas, sugestoesDesc,
-  podeVoltar, cent,
+  podeVoltar, cent, filtrarLancs,
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
@@ -162,7 +162,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
     document.addEventListener("click", fechar);
     return () => document.removeEventListener("click", fechar);
   }, [obsAberta]);
-  const [estado, setEstado] = useState("todas"); // todas | apagar | pagas
+  const [estado, setEstado] = useState("todas"); // todas | apagar | areceber | pagas
   const [catsFiltro, setCatsFiltro] = useState(() => new Set());
   const [filtrosRef, pilulaFiltros] = usePilula([estado, busca, [...catsFiltro].join(), selecionando, ativo, larga, nv.carregado]);
   const [escolhendoFiltro, setEscolhendoFiltro] = useState(false);
@@ -212,12 +212,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   const aPagar = useMemo(() => totais(doMesTodos.filter((l) => !l.pago)).saidas, [doMesTodos]);
   // quantas contas formam o "A pagar" (mesma regra do total: saídas não pagas que contam na soma)
   const nAPagar = useMemo(() => doMesTodos.filter((l) => !l.pago && l.tipo !== "receita" && !l.foraSoma).length, [doMesTodos]);
-  const visiveis = useMemo(
-    () => doMesTodos.filter((l) =>
-      (estado === "todas" || (estado === "receitas" ? l.tipo === "receita" : estado === "pagas" ? l.pago : !l.pago)) &&
-      (!catsFiltro.size || catsFiltro.has(l.catId))),
-    [doMesTodos, estado, catsFiltro]
-  );
+  const visiveis = useMemo(() => filtrarLancs(doMesTodos, estado, catsFiltro), [doMesTodos, estado, catsFiltro]);
   const filtrando = estado !== "todas" || catsFiltro.size > 0;
   const totFiltro = useMemo(() => totais(visiveis), [visiveis]);
   const catsEscolhidas = [...catsFiltro].map((id) => catPorId[id] || { id, nome: "Sem categoria" });
@@ -965,7 +960,7 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
             ) : (
               <div className="mc-chips mc-fpill" ref={filtrosRef}>
                 <div className="mc-pilula" data-pilula style={pilulaFiltros} />
-                {[["todas", "Todas"], ["apagar", "A pagar"], ["pagas", "Pagas"], ["receitas", "Receitas"]].map(([k, t]) => (
+                {[["todas", "Todas"], ["apagar", "A pagar"], ["areceber", "A receber"], ["pagas", "Pagas"]].map(([k, t]) => (
                   <button key={k} data-f={k} className={"mc-chip" + (estado === k && busca === null ? " on" : "")} data-on={estado === k && busca === null ? "1" : undefined} onClick={() => { setBusca(null); setEstado(k); }}>{t}</button>
                 ))}
               </div>

@@ -4,7 +4,7 @@ import {
   lerValor, totais, criarLancamentos, somaMeses, somaYm, diasNoMes, hojeISO, cent, reais, FIXO_MESES,
   daquiPraFrente, aplicarNasProximas, foraSomaNasProximas, proximasDaSerie, proxMes, normalizar,
   periodoCom, andarPeriodo, somaDias, dentroDo, doPeriodo, doMes, nomeDia, nomeMes, nomePeriodo,
-  fmtValor, fmtReais, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados,
+  fmtValor, fmtReais, semAcento, saidasPorCategoria, maioresEOutras, somaMarcados, filtrarLancs,
 } from "../src/pessoal/logica.js";
 
 afterEach(() => vi.useRealTimers());
@@ -403,6 +403,28 @@ describe("texto", () => {
   it("busca sem acento nem maiúscula", () => {
     expect(semAcento("  Açúcar ÓTIMO ")).toBe("acucar otimo");
     expect(semAcento(null)).toBe("");
+  });
+});
+
+describe("filtrarLancs (os botões de cima da lista)", () => {
+  const l = (id, tipo, pago, extra) => ({ id, tipo, pago, catId: "c1", ...extra });
+  const itens = [
+    l("conta-aberta", "despesa", false),
+    l("conta-paga", "despesa", true),
+    l("entrada-aberta", "receita", false, { catId: "c2" }),
+    l("entrada-recebida", "receita", true, { catId: "c2" }),
+    l("fora", "despesa", false, { foraSoma: true, catId: "c2" }),
+  ];
+  const ids = (estado, cats = []) => filtrarLancs(itens, estado, new Set(cats)).map((x) => x.id);
+
+  it("Todas mostra tudo", () => expect(ids("todas")).toEqual(itens.map((x) => x.id)));
+  it("A pagar: só dívida em aberto, inclusive a fora da soma", () => expect(ids("apagar")).toEqual(["conta-aberta", "fora"]));
+  it("A receber: só entrada ainda não recebida", () => expect(ids("areceber")).toEqual(["entrada-aberta"]));
+  it("Pagas: contas pagas e entradas recebidas", () => expect(ids("pagas")).toEqual(["conta-paga", "entrada-recebida"]));
+  it("combina com o filtro de categorias", () => {
+    expect(ids("apagar", ["c2"])).toEqual(["fora"]);
+    expect(ids("areceber", ["c1"])).toEqual([]);
+    expect(ids("todas", ["c1"])).toEqual(["conta-aberta", "conta-paga"]);
   });
 });
 
