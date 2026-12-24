@@ -164,15 +164,15 @@ describe("no app", () => {
     expect(localStorage.getItem("oink-festa-ano-2027")).toBe(null);
   });
 
-  it("vem antes das Novidades (nesta versão, o tutorial de boas-vindas): ele só aparece depois de fechar o aviso", async () => {
+  it("vem antes das Novidades: o cartão só aparece depois de fechar o aviso", async () => {
     localStorage.removeItem("oink-novidades-vista");
     await montar(dia(2026, 12, 25, 9));
     expect(document.querySelector(".fx-aviso")).toBeTruthy();
-    expect(document.querySelector(".bv")).toBe(null);
+    expect(document.querySelector(".nv-card")).toBe(null);
     await act(async () => { botao("Ver minhas contas").click(); });
     await andar(400);
-    expect(document.querySelector(".bv [role=dialog]")).toBeTruthy();
-    expect(document.querySelector(".nv-card")).toBe(null);
+    expect(document.querySelector(".nv-card")).toBeTruthy();
+    expect(document.querySelector(".bv [role=dialog]")).toBe(null);
   });
 
   it("fora das festas nada aparece", async () => {

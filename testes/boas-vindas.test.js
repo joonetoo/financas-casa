@@ -21,6 +21,11 @@ vi.mock("../src/supa.js", () => ({
     },
   },
 }));
+// o tutorial é a novidade da versão de 19/12: aqui o app faz de conta que ainda está nela
+vi.mock("../src/Novidades.jsx", async (original) => {
+  const V = "2026-12-19", K = "oink-novidades-vista";
+  return { ...(await original()), VERSAO: V, novidadesPendentes: () => localStorage.getItem(K) !== V, marcarNovidadesVistas: () => localStorage.setItem(K, V) };
+});
 const { default: Shell } = await import("../src/Shell.jsx");
 const { VERSAO } = await import("../src/Novidades.jsx");
 const { CHAVE_BOAS, VERSAO_BOAS, telasDe, boasPendentes, tutorialDaVersao } = await import("../src/BoasVindas.jsx");
@@ -192,6 +197,6 @@ describe("no app", () => {
     await clicar(botao("Ver a lista do que mudou"));
     expect(dialogo()).toBe(null);
     expect(document.querySelector(".nv-card")).toBeTruthy();
-    expect(document.querySelector(".nv-card").textContent).toContain("Trocar o valor com um toque");
+    expect(document.querySelector(".nv-card").textContent).toContain("O que tem de novo");
   });
 });

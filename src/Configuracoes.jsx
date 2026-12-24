@@ -5,9 +5,9 @@ import { usePrefs, usePilula, IconeOink } from "./tema.jsx";
 import { VERSAO_ATUAL } from "./AvisoVersao.jsx";
 import { Cenario } from "./visual/Quintal.jsx";
 
-// "versão 5 · 19/12/2026": o número é o do visual (o 5 é o Oink novo de dezembro de 2026) e a data é a da
+// "versão 6 · 24/12/2026": o número é o do visual (o 6 é o quintal, de dezembro de 2026) e a data é a da
 // publicação que este aparelho está usando (sai do carimbo do build), pra saber se o aparelho já atualizou
-const VERSAO_TEXTO = "versão 5" + (/^\d{8}/.test(VERSAO_ATUAL) ? ` · ${VERSAO_ATUAL.slice(6, 8)}/${VERSAO_ATUAL.slice(4, 6)}/${VERSAO_ATUAL.slice(0, 4)}` : "");
+const VERSAO_TEXTO = "versão 6" + (/^\d{8}/.test(VERSAO_ATUAL) ? ` · ${VERSAO_ATUAL.slice(6, 8)}/${VERSAO_ATUAL.slice(4, 6)}/${VERSAO_ATUAL.slice(0, 4)}` : "");
 import { supabase } from "./supa.js";
 import { casaValida } from "./sinc.js";
 import { docValido as pessoalValido } from "./pessoal/logica.js";

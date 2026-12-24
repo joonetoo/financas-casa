@@ -22,7 +22,7 @@ vi.mock("../src/supa.js", () => ({
   },
 }));
 const { default: Shell } = await import("../src/Shell.jsx");
-const { VERSAO } = await import("../src/Novidades.jsx");
+const { VERSAO, ITENS } = await import("../src/Novidades.jsx");
 const { CHAVE_BOAS, VERSAO_BOAS } = await import("../src/BoasVindas.jsx");
 
 // montar o Shell inteiro é pesado: com a suíte toda rodando junto, 5 s às vezes não bastam
@@ -203,12 +203,12 @@ describe("3 · criar categoria na hora de lançar", () => {
 });
 
 describe("4 · novidades", () => {
-  it("aparece uma vez por aparelho (com o tutorial desta versão já visto) e Configurações → Novidades abre o tutorial", async () => {
+  it("aparece uma vez por aparelho (com o tutorial desta versão já visto) e Configurações → Novidades abre o cartão de novo", async () => {
     localStorage.removeItem("oink-novidades-vista");
     localStorage.setItem(CHAVE_BOAS, VERSAO_BOAS);
     await montar();
     expect(document.querySelector(".nv-card")).toBeTruthy();
-    expect(document.querySelector(".nv-card").textContent).toContain("Seus dados mais protegidos");
+    expect(document.querySelector(".nv-card").textContent).toContain("O porquinho ganhou um quintal");
     await clicar(botao("Entendi"));
     expect(document.querySelector(".nv-card")).toBe(null);
     expect(localStorage.getItem("oink-novidades-vista")).toBe(VERSAO);
@@ -217,9 +217,9 @@ describe("4 · novidades", () => {
     caixa.remove();
     await montar();
     expect(document.querySelector(".nv-card")).toBe(null);
-    // Configurações → Novidades: nesta versão abre o tutorial de boas-vindas
+    // Configurações → Novidades abre o cartão de novo (o tutorial era só da versão de 19/12)
     await act(async () => { window.dispatchEvent(new Event("oink-novidades")); });
-    expect(document.querySelector(".bv [role=dialog]")).toBeTruthy();
+    expect(document.querySelector(".nv-card")).toBeTruthy();
     // nenhum dado foi gravado por causa disso
     expect(doc()).toEqual(DOC);
   });
@@ -233,8 +233,6 @@ describe("4 · novidades", () => {
     await act(async () => { raiz.render(React.createElement(Shell, { perfil: "antonio" })); });
     await andar(3000);
     const card = document.querySelector(".nv-card");
-    expect(card.textContent).toContain("Ícones novos");
-    expect(card.textContent).not.toContain("Na Casa, um botão");
-    expect(card.textContent).not.toContain("Seus dados mais protegidos");
+    for (const it of ITENS) expect(card.textContent.includes(it.titulo), it.titulo).toBe(!it.soJoel);
   });
 });
