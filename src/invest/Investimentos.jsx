@@ -5,12 +5,13 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from "react";
 import { useVoltar } from "../voltar.js";
 import {
-  ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Info, Scale, TrendingUp, Atualizar,
+  ChevronLeft, ChevronDown, Plus, Minus, X, Eye, EyeOff, Settings, Pencil, Info, Scale, Atualizar,
 } from "../visual/Icone.jsx";
 import { useDocNuvem, registrar, nuvem } from "../pessoal/nuvem.js";
 import { MCStyles } from "../pessoal/estilo.jsx";
 import { Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, LogoPorco, Enfeite } from "../festas/Epoca.jsx";
+import { LogoTexto } from "../festas/Epoca.jsx";
+import { Cenario, Placa, EntraSai } from "../visual/Quintal.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { IVStyles } from "./estilo.jsx";
@@ -273,14 +274,9 @@ export default function Investimentos({ chave, ativo = true, larga }) {
     </button>
   );
   const [inteiro, centavos] = fmt(carteira.bruto).split(",");
-  const rendeu = `${oculto ? "••••" : fmtSinal(carteira.ganho)}${carteira.custo > 0 && !oculto ? (larga ? ` · ${pct1(carteira.pct)}` : ` (${pct1(carteira.pct)})`) : ""}`;
   const esteMes = `${oculto ? "••••" : fmtSinal(carteira.esteMes)} este mês`;
   const hero = (
     <section className={"mc-heroi3 iv-heroi" + (larga ? " mc-heroi-mac" : "")} aria-label="Minha carteira">
-      <Pisca />
-      <Enfeite />
-      <span className="mc-heroi3-bola" aria-hidden="true" />
-      <span className="mc-heroi3-sombra" aria-hidden="true" />
       <Porquinho className="o-porco3d mc-porco3d" pulo={pulo} humor={humorDoMes({ saldo: carteira.esteMes })} />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">Minha carteira</span>{!larga && olho}</div>
@@ -289,20 +285,10 @@ export default function Investimentos({ chave, ativo = true, larga }) {
           <NumeroRola texto={oculto ? "••••" : inteiro} className="mc-hero-int" />
           {!oculto && <NumeroRola texto={"," + centavos} className="mc-hero-cent" />}
         </div>
-        {larga ? (
-          <div className="mc-heroi-pils mc-vl" key={oculto ? "po" : "pv"}>
-            <span className="mc-heroi3-pil">Guardei {v(carteira.custo)}</span>
-            <span className="mc-heroi3-pil"><TrendingUp size={16} />Rendeu {rendeu}</span>
-            <span className="mc-heroi3-pil">{esteMes}</span>
-            {carteira.vsCDI != null && <span className="mc-heroi3-pil" title="Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI">{Math.round(carteira.vsCDI)}% do CDI</span>}
-          </div>
-        ) : (
-          <>
-            <div className="mc-heroi3-linha iv-heroi-linha mc-vl" key={oculto ? "lo" : "lv"}><span>Guardei {v(carteira.custo)}</span><span>Rendeu {rendeu}</span></div>
-            <span className="mc-heroi3-pil mc-vl" key={oculto ? "po" : "pv"}><TrendingUp size={16} /> {esteMes}</span>
-          </>
-        )}
+        <EntraSai chave={oculto} itens={[["", `Guardei ${v(carteira.custo)}`], ["", esteMes],
+          ...(larga && carteira.vsCDI != null ? [["", `${Math.round(carteira.vsCDI)}% do CDI`, "Quanto a carteira rendeu comparado a deixar o mesmo dinheiro em 100% do CDI"]] : [])]} />
       </div>
+      <Placa chave={oculto} rot="Rendeu" nota={carteira.custo > 0 && !oculto ? pct1(carteira.pct) : ""} valor={oculto ? "••••" : fmtSinal(carteira.ganho)} />
     </section>
   );
 
@@ -500,8 +486,9 @@ export default function Investimentos({ chave, ativo = true, larga }) {
     <div className={"mc-wrap iv" + (larga ? " mc-larga" : "")}>
       <MCStyles />
       <IVStyles />
+      <Cenario tipo="invest" larga={larga} falta={carteira.esteMes < -0.004} flores={4} ate={[".iv-heroi", ".iv-cab"]} />
       <header className="iv-cab">
-        {larga ? <h1>Investimentos</h1> : <LogoPorco size={40} />}
+        {larga ? <h1>Investimentos</h1> : <LogoTexto />}
         <div className="iv-cab-bts">
           {larga && olho}
           {larga && <button type="button" className="o-cta iv-cta" onClick={() => setForm({ tipo: "novo" })}><Plus size={19} strokeWidth={2.6} /> Novo investimento</button>}

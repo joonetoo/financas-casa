@@ -49,16 +49,15 @@ describe("arte das épocas sob demanda", () => {
   it("o logo sem arte não quebra: só fica sem o gorrinho", async () => {
     vi.resetModules();
     vi.doMock("../src/festas/arte.js", () => { throw new Error("sem internet"); });
-    const { LogoTexto, EpocaProvider, FundoAno } = await import("../src/festas/Epoca.jsx");
+    const { LogoTexto, EpocaProvider } = await import("../src/festas/Epoca.jsx");
     const el = document.createElement("div");
     document.body.appendChild(el);
     const raiz = createRoot(el);
     await act(async () => raiz.render(React.createElement(EpocaProvider, { epoca: "natal" },
-      React.createElement(LogoTexto), React.createElement(FundoAno, { larga: false }))));
+      React.createElement(LogoTexto))));
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(el.textContent).toContain("oink");
     expect(el.querySelector(".fx-logo-gorro")).toBeNull();
-    expect(el.querySelector(".fx-fundo-ano")).toBeNull();
     act(() => raiz.unmount());
     el.remove();
   });

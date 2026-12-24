@@ -46,9 +46,9 @@ export function useCartaoEncolhe(cartao, larga) {
       const alvo = porcoNaFaixa({
         caixa: pq ? { esq: pq.offsetLeft, cima: pq.offsetTop, larg: pq.offsetWidth, alt: pq.offsetHeight } : {},
         largCartao: cartao.offsetWidth,
-        tam: larga ? 126 : 118,
-        topo: larga ? 8 : 5,
-        direita: larga ? 26 : 8,
+        tam: larga ? 128 : 134,
+        topo: larga ? 2 : -2,
+        direita: larga ? 40 : 6,
       });
       const chave = [p, h0, h1, alvo.s, alvo.x, alvo.y].join("|");
       if (chave === ultimo) return;

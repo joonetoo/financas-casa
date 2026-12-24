@@ -95,7 +95,7 @@ describe("3 · Minhas contas no celular", () => {
     expect(caixa.textContent).toContain("dezembro");
     expect(caixa.textContent).not.toContain("Dezembro 2026");
     // Feira (80) + Curso de inglês (265) estão a pagar; receita e pago não contam
-    const pil = caixa.querySelector(".mc-heroi3-pil");
+    const pil = caixa.querySelector(".mc-heroi3 .q-placa");
     expect(pil.textContent).toContain("A pagar");
     expect(pil.textContent).toContain("345,00");
     expect(pil.textContent).toContain("2 contas");

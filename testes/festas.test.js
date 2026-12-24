@@ -184,33 +184,34 @@ describe("no app", () => {
 // ---------------------------------------------------------------- aparência da época (cores, pisca, balões)
 
 describe("aparência da época", () => {
-  it("Natal: botões vermelhos, pisca no cartão verde e gorrinho; Ano novo: champanhe e balões; depois volta ao normal", async () => {
+  it("Natal: botões vermelhos, luzinhas e neve no quintal e gorrinho; Ano novo: champanhe e fogos; depois volta ao normal", async () => {
     const antes = JSON.stringify(nuvem.ler(PESSOAL));
     localStorage.setItem("oink-festa-natal-2026", "visto");
     await montar(dia(2026, 12, 10, 9));
     expect(document.documentElement.dataset.epoca).toBe("natal");
-    expect(document.querySelector(".mc-heroi3 [data-pisca]")).toBeTruthy(); // no jsdom o cartão não tem largura: o fio em si se confere na prévia
+    expect(document.querySelector(".mc-heroi3 .q-varal")).toBeTruthy();
+    expect(document.querySelector(".mc-heroi3 .q-neve")).toBeTruthy();
     // o porquinho vem depois das luzinhas e fica na frente delas (pedido do Joel), sem texto pro leitor de tela
     const porco = document.querySelector(".mc-heroi3 .mc-porco3d");
     expect(porco.getAttribute("aria-hidden")).toBe("true");
     expect(porco.dataset.roupa).toBe("natal"); // no Natal ele usa a roupa vermelha e o gorro
-    expect(document.querySelector(".mc-heroi3 [data-pisca]").compareDocumentPosition(porco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector(".mc-heroi3 .q-varal").compareDocumentPosition(porco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector(".fx-logo-gorro")).toBeTruthy();
-    expect(document.querySelector(".fx-fundo-ano")).toBe(null);
+    expect(document.querySelector(".q-fogos")).toBe(null);
     await desmontar();
     expect(document.documentElement.dataset.epoca).toBe(undefined);
 
     await montar(dia(2026, 12, 28, 9));
     expect(document.documentElement.dataset.epoca).toBe("ano");
-    expect(document.querySelector(".fx-fundo-ano .fx-bal")).toBeTruthy();
-    expect(document.querySelector("[data-pisca]")).toBe(null);
+    expect(document.querySelector(".mc-heroi3 .q-fogos")).toBeTruthy();
+    expect(document.querySelector(".q-varal, .q-neve")).toBe(null);
     expect(document.querySelector(".fx-logo-gorro")).toBe(null);
     await desmontar();
 
     localStorage.setItem("oink-festa-ano-2027", "visto");
     await montar(dia(2027, 1, 7, 9));
     expect(document.documentElement.dataset.epoca).toBe(undefined);
-    expect(document.querySelector(".fx-fundo-ano, [data-pisca], .fx-logo-gorro")).toBe(null);
+    expect(document.querySelector(".q-fogos, .q-varal, .q-neve, .fx-logo-gorro")).toBe(null);
     expect(JSON.stringify(nuvem.ler(PESSOAL))).toBe(antes);
   });
 

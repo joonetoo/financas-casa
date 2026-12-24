@@ -123,8 +123,6 @@ export const CSS_CASA = `
 .fc-hero-resumo{position:relative}
 /* o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base); o texto ocupa a coluna da esquerda */
 .fc-hero.o-heroi::before{display:none}
-.fc-hero-bola{position:absolute;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-.fc-hero-sombra{position:absolute;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
 /* celular: ele ocupa quase a altura toda do cartão (cresce com o cartão), até onde não encosta no texto */
 .fc-porco-mac{position:absolute;right:-16px;bottom:4px;height:min(calc(100% + 12px),206px,calc(100vw - 196px));width:auto;aspect-ratio:1;z-index:4;transform-origin:50% 92%}
 .fc-hero-topo, .fc-hero-divide, .fc-pessoas{position:relative;z-index:5;max-width:calc(100% - 145px)}
@@ -327,13 +325,8 @@ export const CSS_CASA = `
 
   /* cartão verde mais baixo, Antonio e Joel numa linha */
   .fc-hero{padding:14px 16px 12px}
-  /* Natal: as luzinhas correm na borda de cima do cartão; o título desce pra não ficar embaixo delas */
-  html[data-epoca="natal"] .fc-hero{padding-top:26px}
   .fc-hero-eyebrow{margin-bottom:4px;font-size:13px}
   .fc-hero-number{font-size:36px}
-  /* Carnaval e Páscoa têm enfeite em cima do cartão: ele desce pra dar lugar */
-  .fc-hero-resumo:has(> .fx-enfeite){padding-top:46px}
-  .fc-hero-resumo > .fx-enfeite{top:2px}
   .fc-hero-divide{margin:12px 0 8px}
   /* Antonio e Joel um embaixo do outro, na coluna do texto (o porquinho fica à direita) */
   .fc-pessoas{display:flex;flex-direction:column;gap:2px}
@@ -364,10 +357,6 @@ export const CSS_CASA = `
   .fc-linha-txt small{font-size:12px;font-weight:700;color:var(--o-faint)}
   .fc-linha-valor{flex-shrink:0;font-size:15px;font-weight:900;white-space:nowrap}
   @media (max-width:374px){ .fc-pessoas .fc-so-cel{display:none} }
-  /* no celular a bola e a sombra são desenhadas pelo próprio porquinho (acompanham o tamanho dele); as peças soltas ficam só no Mac */
-  .fc-hero-bola, .fc-hero-sombra{display:none}
-  .fc-porco-mac::before{content:"";position:absolute;z-index:-1;left:11%;top:14%;width:78%;height:78%;border-radius:50%;background:var(--o-heroi2)}
-  .fc-porco-mac::after{content:"";position:absolute;z-index:-1;left:24%;bottom:1.5%;width:52%;height:8%;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px)}
   .fc-linha-editando .fc-icon-btn-solid{width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
 }
 
@@ -416,19 +405,13 @@ export const CSS_CASA = `
   /* Resumo: em cima o cartão verde com o porquinho e as contas fixas; embaixo orçamentos e últimos (1,3 : 1) */
   .fc-hero-resumo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"hero fixas" "orc ult";gap:20px;align-items:start}
   .fc-hero-resumo:not(:has(.fc-hero)){grid-template-areas:"orc fixas" "orc ult"}
-  html[data-epoca] .fc-hero-resumo:has(.fc-hero){margin-top:34px}
   .fc-hero{grid-area:hero;align-self:stretch;position:relative;min-width:0;min-height:256px;padding:22px 26px 14px;border-radius:32px;container-type:inline-size}
-  .fc-hero > .fx-enfeite{top:-42px}
-  html[data-epoca="natal"] .fc-hero{padding-top:34px}
   /* Mac: o cartão da Casa é mais alto que o da Minhas contas, então o porquinho é maior aqui (--pq é o lado da caixa dele) */
   .fc-hero > *{--pq:min(340px,54cqw)}
-  .fc-hero-bola{bottom:30px;right:calc(4px + var(--pq) * .13);width:calc(var(--pq) * .74);height:calc(var(--pq) * .74)}
-  .fc-hero-sombra{right:calc(4px + var(--pq) * .27);bottom:12px;width:calc(var(--pq) * .46);height:20px}
   .fc-porco-mac{bottom:4px;right:4px;width:var(--pq);height:var(--pq)}
   .fc-hero-topo, .fc-hero-divide, .fc-pessoas{max-width:calc(100% + 34px - var(--pq))}
   .fc-hero-eyebrow{margin-bottom:8px}
   .fc-hero-number{font-size:60px}
-  .fc-hero-resumo > .fx-enfeite{display:none}
   .fc-hero-divide{margin:16px 0 8px}
   .fc-pessoas{display:flex;flex-direction:column;gap:0}
   .fc-pes{grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto;grid-template-areas:"av nome valor" "av nota valor";column-gap:11px;row-gap:0;

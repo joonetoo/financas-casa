@@ -48,14 +48,8 @@ html[data-tema="escuro"] .iv{--iv-ceu-f:#1E3447;--iv-ceu-t:#A9D0F2;--iv-rosa-f:#
 .iv-tracejado:hover{border-color:var(--o-ink);background:var(--o-bg)}
 .mc-larga .iv-tracejado{height:38px;font-size:13.5px}
 
-/* ---------------- cartão verde: o da Minhas contas, com duas linhas embaixo do número ---------------- */
-.iv-heroi-linha{flex-direction:column;row-gap:2px}
-.iv-heroi .mc-heroi3-pil svg{flex-shrink:0}
-/* Mac: a altura acompanha as pílulas (numa coluna o "flex" da Minhas contas cortaria a última fileira) */
+/* ---------------- topo: o da Minhas contas ---------------- */
 .mc-wrap.iv.mc-larga .iv-heroi{flex:none}
-.mc-wrap.iv.mc-larga .iv-heroi .mc-heroi-pils{max-width:none;gap:6px;margin-top:16px}
-.mc-wrap.iv.mc-larga .iv-heroi .mc-heroi3-pil{height:34px;padding:0 12px;font-size:12.5px}
-.mc-wrap.iv.mc-larga .iv-heroi .mc-heroi3-pil:has(svg){padding-left:10px}
 
 /* ---------------- quadradinhos de cor suave ---------------- */
 .iv-tl{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--o-ok-f);color:var(--o-ok-t)}

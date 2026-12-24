@@ -119,19 +119,11 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-hero-num.longo .mc-hero-cent{font-size:18px;margin-bottom:4px}
 .mc-hero-num.longo .mc-hero-rs{font-size:15px;margin-bottom:6px}
 /* celular: o porquinho fica DENTRO do cartão verde, à direita, em pé na sombra (preso pela base, como no Mac), nunca solto no alto.
-   Ele fica na frente das luzinhas (.fx-pisca z 2) e o texto na frente de tudo, pra nunca ser coberto. */
+   Ele fica na frente do cenário e o texto na frente de tudo, pra nunca ser coberto. */
 .mc-heroi3{position:relative;margin-top:12px;padding:16px 18px;border-radius:30px;background:var(--o-heroi);color:var(--o-sobre)}
-.mc-heroi3-bola{position:absolute;border-radius:50%;background:var(--o-heroi2);pointer-events:none}
-.mc-heroi3-sombra{position:absolute;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px);pointer-events:none}
-/* no celular a bola e a sombra são desenhadas pelo próprio porquinho (acompanham o tamanho dele); as peças soltas ficam só no Mac */
-.mc-heroi3:not(.mc-heroi-mac) > .mc-heroi3-bola, .mc-heroi3:not(.mc-heroi-mac) > .mc-heroi3-sombra{display:none}
-.mc-heroi3:not(.mc-heroi-mac) > .mc-porco3d::before{content:"";position:absolute;z-index:-1;left:11%;top:14%;width:78%;height:78%;border-radius:50%;background:var(--o-heroi2)}
-.mc-heroi3:not(.mc-heroi-mac) > .mc-porco3d::after{content:"";position:absolute;z-index:-1;left:24%;bottom:1.5%;width:52%;height:8%;border-radius:50%;background:rgba(0,0,0,.26);filter:blur(5px)}
 .o-porco3d{display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
 /* celular: ele ocupa quase a altura toda do cartão (cresce com o cartão), até onde não encosta no texto */
 .mc-porco3d{position:absolute;right:-18px;bottom:4px;height:min(calc(100% + 12px),210px,calc(100vw - 204px));width:auto;aspect-ratio:1;z-index:4;transform-origin:50% 92%}
-/* Carnaval e Páscoa têm enfeite em cima do cartão: ele desce pra dar lugar */
-.mc-heroi3:has(> .fx-enfeite){margin-top:46px}
 /* a moeda cai por trás da cabeça do porquinho (ele está na frente, z 4) */
 .mc-moeda3d{position:absolute;right:67px;top:-44px;width:24px;height:24px;border-radius:50%;z-index:3;opacity:0;pointer-events:none;
   background:radial-gradient(circle at 36% 30%,#F7DA78,#D29E22 62%,#A87512);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);animation:mc-moeda3d .62s cubic-bezier(.5,0,.75,0)}
@@ -147,10 +139,6 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 /* sobrou = verdinho, faltou = vermelhinho leve (no celular também; a regra de cima deixava tudo branco) */
 .mc-heroi3.mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
 .mc-heroi3.mc-hero-falta .mc-hero-num{color:var(--o-rosa)}
-.mc-heroi3-linha{display:flex;flex-wrap:wrap;column-gap:4px;margin-top:9px;font-size:12.5px;font-weight:700;opacity:.86}
-.mc-heroi3-linha span{white-space:nowrap}
-.mc-heroi3-pil{display:inline-flex;align-items:center;gap:7px;height:36px;margin-top:12px;padding:0 14px 0 11px;border-radius:18px;background:rgba(255,255,255,.13);
-  font-size:13px;font-weight:800;white-space:nowrap}
 @media (max-width:374px){
   .mc-moeda3d{right:50px}
 }
@@ -164,17 +152,11 @@ html[data-tema="escuro"] .mc-wrap{--veu:rgba(4,8,6,.66)}
 .mc-pagina.mc-larga{--enc-t:94px;--enc-h1:82px;--enc-gap:16px;--enc-rot-y:-15px;--enc-num-y:-28px;--enc-raio:32px}
 .mc-encolhe{--p:0;position:sticky;top:var(--enc-t);z-index:7}
 .mc-encolhe[data-encolhendo]{clip-path:inset(-64px 0 var(--enc-corte,0px) 0 round 0 0 calc(var(--enc-raio) - 6px * var(--p)) calc(var(--enc-raio) - 6px * var(--p)))}
-.mc-encolhe .mc-heroi3-linha,.mc-encolhe .mc-heroi3-txt > .mc-heroi3-pil,.mc-encolhe .mc-heroi-pils{opacity:calc(1 - var(--p) * 3.2)}
-.mc-encolhe .mc-olho{opacity:calc(1 - var(--p) * 2)}
-.mc-encolhe[data-faixa] .mc-heroi3-linha,.mc-encolhe[data-faixa] .mc-heroi3-pil,.mc-encolhe[data-faixa] .mc-olho{pointer-events:none;visibility:hidden}
 .mc-encolhe .mc-hero-topo2{translate:0 calc(var(--p) * var(--enc-rot-y))}
 .mc-encolhe .mc-hero-rot{transform-origin:0 50%;scale:calc(1 - .14 * var(--p))}
 .mc-encolhe .mc-hero-num{transform-origin:0 0;translate:0 calc(var(--p) * var(--enc-num-y));scale:calc(1 - .5 * var(--p))}
 .mc-encolhe > .mc-porco3d{translate:var(--pq-x,0px) var(--pq-y,0px);scale:var(--pq-s,1)}
-.mc-encolhe > .mc-porco3d::before,.mc-encolhe > .mc-porco3d::after,.mc-encolhe > .mc-heroi3-bola,.mc-encolhe > .mc-heroi3-sombra{opacity:calc(1 - var(--p) * 2.5)}
-.mc-encolhe > .fx-enfeite,.mc-encolhe[data-faixa] > .mc-moeda3d{opacity:calc(1 - var(--p) * 6)}
-/* na faixa as luzinhas de Natal sairiam por cima do texto: elas se apagam enquanto o cartão encolhe */
-.mc-encolhe .fx-pisca{opacity:calc(1 - var(--p) * 1.4)}
+.mc-encolhe[data-faixa] > .mc-moeda3d{opacity:calc(1 - var(--p) * 6)}
 /* filtros: grudam embaixo da faixa; o fundinho creme atrás deles cobre a lista que passa por baixo */
 .mc-pagina .mc-lista-card{display:flow-root}
 .mc-pagina .mc-encolhe ~ .mc-fbar{position:sticky;top:calc(var(--enc-t) + var(--enc-h1) + var(--enc-gap));z-index:6;margin-top:var(--enc-gap)}
@@ -620,14 +602,9 @@ html[data-tema="escuro"] .mc-grade-ic button.on{background:color-mix(in srgb, va
 .mc-larga .mc-cab:not(:has(.mc-fbusca)) .mc-btn-rosa{margin-left:auto}
 .mc-larga .mc-cab .mc-btn-rosa{height:46px}
 @media (max-width:1199px){.mc-larga .mc-per-bt{min-width:118px}.mc-larga .mc-fbusca{min-width:212px}}
-/* nas épocas o porquinho usa chapéu (e no Carnaval/Páscoa o enfeite fica em cima do cartão): a fileira desce */
-html[data-epoca] .mc-larga .mc-corpo{margin-top:34px}
 .mc-wrap.mc-larga .mc-heroi-mac{flex:1.3 1 0;min-width:0;min-height:256px;margin-top:0;padding:22px 26px;border-radius:32px;container-type:inline-size}
-.mc-heroi-mac .mc-heroi3-bola{top:auto;bottom:26px;right:44px;width:min(214px,34cqw);height:min(214px,34cqw)}
-.mc-heroi-mac .mc-heroi3-sombra{right:calc(4px + min(292px,46cqw) * .27);bottom:12px;width:calc(min(292px,46cqw) * .46);height:20px}
 .mc-heroi-mac .mc-porco3d,html[data-epoca] .mc-heroi-mac .mc-porco3d{top:auto;bottom:4px;right:4px;width:min(292px,46cqw);height:min(292px,46cqw)}
 .mc-heroi-mac .mc-moeda3d{top:auto;bottom:calc(min(292px,46cqw) * .78);right:calc(4px + min(292px,46cqw) * .25)}
-.mc-heroi-mac > .fx-enfeite{top:-42px}
 .mc-heroi-mac .mc-heroi3-txt{max-width:calc(100% + 34px - min(292px,46cqw))}
 .mc-heroi-mac .mc-hero-rot{font-size:14.5px}
 .mc-heroi-mac.mc-hero-sobra .mc-hero-num{color:var(--o-lima-base)}
@@ -643,9 +620,6 @@ html[data-epoca] .mc-larga .mc-corpo{margin-top:34px}
   .mc-heroi-mac .mc-hero-cent{font-size:24px}
   .mc-heroi-mac .mc-hero-num.longo .mc-hero-int{font-size:36px}
 }
-.mc-heroi-pils{display:flex;flex-wrap:wrap;gap:8px;max-width:340px;margin-top:18px}
-.mc-heroi-pils .mc-heroi3-pil{margin-top:0;padding:0 14px}
-.mc-heroi-pils .mc-heroi3-pil:has(svg){padding-left:11px}
 /* Mac: à esquerda o cartão verde e a lista; à direita, do topo até embaixo, "Para onde foi" (ou o lançamento aberto) */
 .mc-larga .mc-corpo{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
 .mc-larga .mc-lista-card{grid-column:1;grid-row:1}

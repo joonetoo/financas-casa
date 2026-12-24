@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // O porquinho desenhado (19/12/2026): roupa certa por época, cara certa por humor.
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
@@ -69,6 +69,15 @@ describe("componente", () => {
   });
   it("a cara visível segue o humor", () => {
     expect(montar({ epoca: null, humor: "susto" }).dataset.humor).toBe("susto");
+  });
+  it("cutucado ri um instante, mesmo no mês do susto, e volta ao que era", () => {
+    vi.useFakeTimers();
+    const pq = montar({ epoca: null, humor: "susto" });
+    act(() => pq.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(pq.dataset.humor).toBe("feliz");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(pq.dataset.humor).toBe("susto");
+    vi.useRealTimers();
   });
   it("dois porquinhos na mesma tela não dividem o recorte do braço", () => {
     const pq = montar({ epoca: null });

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback, useR
 import { useVoltar } from "./voltar.js";
 import { Carregando, SemInternet } from "./tema.jsx";
 import { registrarSalvamento } from "./salvamento.js";
-import { Pisca, Enfeite, LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
+import { LogoPorco, LogoTexto } from "./festas/Epoca.jsx";
+import { Cenario } from "./visual/Quintal.jsx";
 import Porquinho, { humorDoMes } from "./visual/Porquinho.jsx";
 import { NumeroRola } from "./visual/NumeroRola.jsx";
 import { registrar, enviarFila } from "./pessoal/nuvem.js";
@@ -1556,6 +1557,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
   return (
     <div className="fc-wrap">
       <FcStyles />
+      <Cenario tipo="casa" larga={larga} falta={totalGasto > totalPrevisto} flores={4} ate={[".fc-hero", ".fc-header"]} dep={activeTab === "resumo" && !soLeitura} />
 
       {/* topo: porquinho + título + olho + configurações (celular) / título + olho + Lançar (Mac);
           embaixo, as sub-abas e o mês */}
@@ -1756,14 +1758,7 @@ export default function FinancasCasa({ ativo = true, soLeitura = false, larga = 
         )}
         {activeTab === "resumo" && (
           <div className="fc-hero-resumo fc-tab-content">
-            {/* celular: o enfeite de Carnaval/Páscoa fica em cima do cartão */}
-            {!soLeitura && !larga && <Enfeite />}
             {!soLeitura && <section className="fc-hero o-heroi">
-              <Pisca />
-              {/* o porquinho fica dentro do cartão, à direita, em pé na sombra (enfeites de época atrás dele) */}
-              {larga && <Enfeite />}
-              <span className="fc-hero-bola" aria-hidden="true" />
-              <span className="fc-hero-sombra" aria-hidden="true" />
               <Porquinho className="o-porco3d fc-porco-mac" humor={humorDoMes({ usado: totalGasto, orcado: totalPrevisto })} />
               <div className="fc-hero-topo">
                 <div className="fc-hero-total">

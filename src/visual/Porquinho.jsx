@@ -41,7 +41,8 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moed
   const daTela = useEpocaAtual();
   // só na prévia (nunca no app publicado): ?humor=feliz|susto pra conferir as caras
   if (import.meta.env.DEV && typeof location !== "undefined") humor = new URLSearchParams(location.search).get("humor") || humor;
-  const p = pecasDoPorquinho(epoca !== undefined ? epoca : daTela, humor);
+  const [rindo, setRindo] = useState(false); // cutucado: ri um instante, mesmo no mês do susto
+  const p = pecasDoPorquinho(epoca !== undefined ? epoca : daTela, rindo ? "feliz" : humor);
   const id = useId().replace(/:/g, "");
   // cada porquinho da tela precisa de um nome próprio pro recorte do braço (dois iguais na página se atrapalham)
   const arte = useMemo(() => PORCO[p.roupa].replaceAll("fora-corpo", "fc" + id), [p.roupa, id]);
@@ -75,9 +76,7 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moed
   };
 
   // comemorar: pulinho, um segundo menor, e o braço sobe (sem quicar)
-  const primeiroPulo = useRef(pulo);
-  useEffect(() => {
-    if (pulo === primeiroPulo.current) return;
+  const comemora = () => {
     mexe(".p-tudo", [
       { transform: "translateY(0)", easing: CHEGA },
       { transform: "translateY(-34px)", offset: 0.27, easing: SAI },
@@ -92,12 +91,12 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moed
       { transform: "rotate(-58deg)", offset: 0.72, easing: MUDA },
       { transform: "rotate(55deg)" },
     ], { duration: 1700, delay: 120 });
-  }, [pulo]);
+  };
+  const primeiroPulo = useRef(pulo);
+  useEffect(() => { if (pulo !== primeiroPulo.current) comemora(); }, [pulo]);
 
   // lançou: a mão levanta a moeda, ela gira duas vezes e brilha
-  const primeiraMoeda = useRef(moeda);
-  useEffect(() => {
-    if (moeda === primeiraMoeda.current) return;
+  const giraMoeda = () => {
     mexe(".p-moeda", [
       { transform: "translateY(0)", easing: CHEGA },
       { transform: "translateY(-12px)", offset: 0.2 },
@@ -112,7 +111,18 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moed
       { opacity: 1, transform: "scale(1)", offset: 0.35 },
       { opacity: 0, transform: "scale(1.25)" },
     ], { duration: 800, delay: 900, cascata: 110, easing: "ease-out" });
-  }, [moeda]);
+  };
+  const primeiraMoeda = useRef(moeda);
+  useEffect(() => { if (moeda !== primeiraMoeda.current) giraMoeda(); }, [moeda]);
+
+  // cutucou: ri, pula e gira a moeda; tocar de novo no meio não embola
+  const parar = useRef(0);
+  useEffect(() => () => clearTimeout(parar.current), []);
+  const cutucar = () => {
+    if (rindo) return;
+    setRindo(true); comemora(); giraMoeda();
+    parar.current = setTimeout(() => setRindo(false), 1900);
+  };
 
   // susto: treme um instante quando a cara muda pra susto (a gotinha fica por conta do CSS)
   useEffect(() => {
@@ -124,7 +134,7 @@ export default function Porquinho({ tam, humor = "parado", epoca, pulo = 0, moed
   }, [p.humor]);
 
   return (
-    <span ref={raiz} className={"pq " + className} aria-hidden="true" data-humor={p.humor} data-roupa={p.roupa}
+    <span ref={raiz} onClick={cutucar} className={"pq " + className} aria-hidden="true" data-humor={p.humor} data-roupa={p.roupa}
       data-oi={acenando ? "" : undefined} data-quieto={ativo ? undefined : ""} style={tam ? { width: tam, height: tam } : undefined}>
       <style>{CSS_PQ}</style>
       <svg viewBox={VB} preserveAspectRatio="xMidYMax meet" focusable="false" dangerouslySetInnerHTML={{ __html: arte }} />

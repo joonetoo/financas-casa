@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, ChevronDown, Plus, X, Eye, EyeOff, ThumbsUp, MessageSquare, Repeat,
   Tags, Trash2, Copy, ArrowRight, Check, Undo2, Search, Pencil, ShieldCheck,
   Archive, ArchiveRestore, Info, Settings, CheckSquare, Calculator,
-  Icone, nomeCat, Relogio, Filtro, Caneta2, LayoutGrid, Sobe, Atualizar,
+  Icone, nomeCat, Filtro, Caneta2, LayoutGrid, Atualizar,
 } from "../visual/Icone.jsx";
 import Porquinho, { humorDoMes } from "../visual/Porquinho.jsx";
 import { useDocNuvem, registrar, lerHistorico } from "./nuvem.js";
@@ -18,7 +18,8 @@ import {
 } from "./logica.js";
 import { MCStyles } from "./estilo.jsx";
 import { usePrefs, Carregando, SemInternet, usePilula } from "../tema.jsx";
-import { Pisca, Enfeite, LogoTexto } from "../festas/Epoca.jsx";
+import { LogoTexto } from "../festas/Epoca.jsx";
+import { Cenario, Placa, EntraSai } from "../visual/Quintal.jsx";
 import { NumeroRola } from "../visual/NumeroRola.jsx";
 import { useCartaoEncolhe } from "./encolhe.js";
 import { useTakeOne } from "./useTakeOne.js";
@@ -651,61 +652,45 @@ export default function MinhasContas({ chave, chaveTakeOne, ativo = true, larga:
   );
   // número grande do cartão: os algarismos rolam até o valor novo; escondido, vira bolinhas
   const numeroHero = (sinal, int, cent) => (
-    <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= (larga ? 7 : 6) ? " longo" : "")} key={oculto ? "o" : "v"}>
+    <div className={"mc-hero-num mc-vl" + (!oculto && int.length >= (larga ? 7 : 5) ? " longo" : "")} key={oculto ? "o" : "v"}>
       <span className="mc-hero-rs">{oculto ? "" : sinal}R$</span>
       <NumeroRola texto={oculto ? "••••" : int} className="mc-hero-int" />
       {!oculto && <NumeroRola texto={"," + cent} className="mc-hero-cent" />}
     </div>
   );
-  const pil = (icone, txt) => <span className="mc-heroi3-pil">{icone}{txt}</span>;
+  // o quintal floresce com as contas pagas do período
+  const flores = doMesTodos.length ? Math.max(1, Math.round((doMesTodos.filter((l) => l.pago).length / doMesTodos.length) * 8)) : 2;
+  const contasAPagar = nAPagar > 0 ? `${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}` : "";
   const hero = larga ? (
     // Mac (proposta de dezembro): o mesmo cartão do celular, mais largo, com o porquinho grande à direita.
     // Com categorias no filtro, mostra a soma delas (pago e a pagar), como antes.
     <section ref={setCartaoEl} className={"mc-heroi3 mc-heroi-mac mc-encolhe" + (somaCats ? "" : res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
-      <Pisca />
-      <Enfeite />
-      <span className="mc-heroi3-bola" aria-hidden="true" />
-      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      <Cenario tipo="minhas" larga={larga} falta={res < 0} flores={flores} />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
       <Porquinho className="o-porco3d mc-porco3d" pulo={festa} moeda={moedaCaindo} humor={humorDoMes({ saldo: res, festejando })} />
+      <i className="q-borda" aria-hidden="true" />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{somaCats ? rotSoma : rotHero}</span>{olho}</div>
         {somaCats
           ? numeroHero(somaCats.total < 0 ? "−" : "", sInteiro, sCentavos)
           : numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
-        <div className="mc-heroi-pils mc-vl" key={oculto ? "po" : "pv"}>
-          {somaCats ? (
-            <>
-              {pil(null, `Pago ${comSinal(somaCats.pago)}`)}
-              {pil(<Relogio size={16} />, `A pagar ${comSinal(somaCats.apagar)}`)}
-            </>
-          ) : (
-            <>
-              {pil(<Sobe size={16} />, `Entrou ${v(tot.entradas)}`)}
-              {pil(null, `Saiu ${v(tot.saidas)}`)}
-              {pil(<Relogio size={16} />, `A pagar ${v(aPagar)}${nAPagar > 0 ? ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}` : ""}`)}
-            </>
-          )}
-        </div>
+        <EntraSai chave={oculto} itens={somaCats ? [["", `Pago ${comSinal(somaCats.pago)}`]] : [["entra", `Entrou ${v(tot.entradas)}`], ["sai", `Saiu ${v(tot.saidas)}`]]} />
       </div>
+      <Placa chave={oculto} rot="A pagar" nota={somaCats ? "" : contasAPagar} valor={somaCats ? comSinal(somaCats.apagar) : v(aPagar)} />
     </section>
   ) : (
     // celular (proposta de dezembro): cartão mais baixo, porquinho 3D saindo do cartão; as luzinhas ficam atrás dele
     <section ref={setCartaoEl} className={"mc-heroi3 mc-encolhe" + (res < 0 ? " mc-hero-falta" : res > 0 ? " mc-hero-sobra" : "")} aria-label="Resumo do período">
-      <Pisca />
-      <Enfeite />
-      <span className="mc-heroi3-bola" aria-hidden="true" />
-      <span className="mc-heroi3-sombra" aria-hidden="true" />
+      <Cenario tipo="minhas" larga={larga} falta={res < 0} flores={flores} />
       {moedaCaindo > 0 && <span key={"m" + moedaCaindo} className="mc-moeda3d" aria-hidden="true" />}
       <Porquinho className="o-porco3d mc-porco3d" pulo={festa} moeda={moedaCaindo} humor={humorDoMes({ saldo: res, festejando })} />
+      <i className="q-borda" aria-hidden="true" />
       <div className="mc-heroi3-txt">
         <div className="mc-hero-topo2"><span className="mc-hero-rot">{rotHero}</span>{olho}</div>
         {numeroHero(res < 0 ? "−" : res > 0 ? "+" : "", inteiro, centavos)}
-        <div className="mc-heroi3-linha mc-vl" key={oculto ? "lo" : "lv"}><span>Entrou {v(tot.entradas)}</span> <span>· Saiu {v(tot.saidas)}</span></div>
-        <span className="mc-heroi3-pil mc-vl" key={oculto ? "po" : "pv"}>
-          <Relogio size={16} /> A pagar {v(aPagar)}{nAPagar > 0 && ` · ${nAPagar} ${nAPagar === 1 ? "conta" : "contas"}`}
-        </span>
+        <EntraSai chave={oculto} itens={[["entra", `Entrou ${v(tot.entradas)}`], ["sai", `Saiu ${v(tot.saidas)}`]]} />
       </div>
+      <Placa chave={oculto} rot="A pagar" nota={contasAPagar} valor={v(aPagar)} />
     </section>
   );
 

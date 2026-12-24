@@ -9,7 +9,7 @@ import { chavePessoalDoAntonio } from "./perfil.js";
 import Novidades, { novidadesPendentes } from "./Novidades.jsx";
 import BoasVindas, { boasPendentes, tutorialDaVersao } from "./BoasVindas.jsx";
 import AvisoFesta from "./festas/AvisoFesta.jsx";
-import { useEpoca, EpocaProvider, EpocaStyles, FundoAno, LogoTexto } from "./festas/Epoca.jsx";
+import { useEpoca, EpocaProvider, EpocaStyles, LogoTexto } from "./festas/Epoca.jsx";
 import AvisoVersao from "./AvisoVersao.jsx";
 import { estadoSalvamento } from "./salvamento.js";
 import { useVoltar } from "./voltar.js";
@@ -211,8 +211,7 @@ export default function Shell({ perfil }) {
         .sh-mais:active,.sh-cfg:active{transform:scale(.94)}
       `}</style>
 
-      <div className={(larga ? "sh-larga" : "") + (epoca === "ano" ? " fx-com-fundo" : "")}>
-        {epoca === "ano" && <FundoAno larga={larga} />}
+      <div className={larga ? "sh-larga" : ""}>
         {larga && (
           <nav className="sh-lado" aria-label="Abas" ref={ladoRef}>
             <div className="sh-pilula" data-pilula style={pilulaLado} />

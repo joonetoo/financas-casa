@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ShieldCheck, Download, Upload, History, Tabl
 import { nuvem, registrar, ultimaFoto } from "./pessoal/nuvem.js";
 import { usePrefs, usePilula, IconeOink } from "./tema.jsx";
 import { VERSAO_ATUAL } from "./AvisoVersao.jsx";
+import { Cenario } from "./visual/Quintal.jsx";
 
 // "versão 5 · 19/12/2026": o número é o do visual (o 5 é o Oink novo de dezembro de 2026) e a data é a da
 // publicação que este aparelho está usando (sai do carimbo do build), pra saber se o aparelho já atualizou
@@ -446,7 +447,8 @@ export default function Configuracoes({ chaveCasa, chavePessoal, chaveInvest, ch
 
   return (
     <div className={"cf-tela" + (larga ? " cf-larga" : "")}>
-      {/* o visual desta tela mora em src/visual/config.js */}
+      <Cenario tipo="faixa" larga={larga} />
+      {/* o visual desta tela mora em src/visual/config.js e em src/visual/quintal.js */}
       <div className="cf-in">
         <div className="cf-topo">
           <button className="cf-ib" aria-label="Voltar" onClick={onFechar}><ChevronLeft size={19} strokeWidth={2.2} /></button>
