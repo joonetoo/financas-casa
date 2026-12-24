@@ -90,6 +90,9 @@ html[data-epoca="natal"] .q-flores{display:none}
 @keyframes q-placa{from{transform:translateY(46px);opacity:0}}
 
 /* ---------------- topo comum ---------------- */
+/* tela muito larga: o conteúdo para em 1320 px, no meio (1556 = 1320 + a barra lateral); o quintal vai de ponta a ponta */
+${N} .sh-larga{--q-fora:max(0px,(100vw - 1556px) / 2)}
+${N} .sh-larga :is(.fc-wrap,.iv)>.q-cena{left:calc(var(--q-fora) * -1);right:calc(var(--q-fora) * -1)}
 ${N} :is(html,body),${N} body,${N}{background:var(--q-folha)!important}
 ${N} .sh-conteudo{position:relative;background:var(--q-folha)}
 ${N} :is(.mc-cab,.fc-header,.iv-cab) .oink-logo{color:var(--q-logo);transition:color .6s ease}
@@ -123,7 +126,7 @@ html[data-tema="escuro"] .q-placa div{background:#EBDDBE}
 
 /* ---------------- Minhas contas ---------------- */
 ${N} .mc-pagina{--enc-t:8px;--enc-h1:136px;--enc-gap:-16px;--enc-rot-y:0px;--enc-num-y:2px;--q-lado:16px}
-${N} .mc-pagina.mc-larga{--enc-t:94px;--enc-h1:128px;--enc-gap:-12px;--enc-rot-y:-10px;--enc-num-y:-14px;--q-lado:32px}
+${N} .mc-pagina.mc-larga{--enc-t:94px;--enc-h1:128px;--enc-gap:-12px;--enc-rot-y:-10px;--enc-num-y:-14px;--q-lado:calc(32px + var(--q-fora))}
 ${N} .mc-pagina .mc-cab{position:relative;z-index:9}
 ${N} .mc-pagina.mc-larga>.mc-cab{position:sticky;background:none}
 ${N} .mc-pagina .mc-heroi3{margin-top:10px;padding:10px 4px 0;min-height:290px}
@@ -161,7 +164,7 @@ ${N} .mc-wrap .mc-linha .mc-t{font-size:15.5px}${N} .mc-wrap .mc-linha .mc-s{fon
 ${N} .mc-pagina.mc-larga .mc-heroi-mac{margin-top:0;padding:10px 0 0;min-height:300px}
 ${N} .mc-pagina.mc-larga .q-minhas{top:-94px;right:auto;width:calc(100vw - 236px)}
 ${N} .mc-pagina.mc-larga .q-borda{right:auto;width:calc(100vw - 236px)}
-${N} .mc-pagina.mc-larga .mc-encolhe[data-encolhendo]{clip-path:inset(-110px calc(-100vw) var(--enc-corte,0px) -32px)}
+${N} .mc-pagina.mc-larga .mc-encolhe[data-encolhendo]{clip-path:inset(-110px calc(-100vw) var(--enc-corte,0px) calc(var(--q-lado) * -1))}
 ${N} .mc-pagina.mc-larga .q-varal{top:82px}
 ${N} .mc-larga .mc-heroi3 .mc-hero-num{margin-top:4px}
 ${N} .mc-larga .mc-heroi3 .mc-hero-int{font-size:76px}${N} .mc-larga .mc-heroi3 .mc-hero-cent{font-size:38px;margin-bottom:9px}${N} .mc-larga .mc-heroi3 .mc-hero-rs{font-size:30px;margin-bottom:11px}

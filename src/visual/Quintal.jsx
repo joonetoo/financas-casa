@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEpocaAtual } from "../festas/Epoca.jsx";
 
+const LARGURA = 1320; // a largura máxima do conteúdo no Mac (.mc-wrap e .fc-wrap)
 const H = 300; // altura do desenho do chão, contada da base
 const morro = (w, y, pts) => {
   const p = pts.map(([a, b]) => [a * w, y + b]);
@@ -94,7 +95,9 @@ export function Cenario({ tipo = "minhas", larga, falta, flores = 3, ate, dep })
       const pai = el.parentElement; if (!pai || !el.offsetWidth) return;
       setW(el.offsetWidth);
       const eu = el.getBoundingClientRect(), pq = pai.querySelector(".mc-heroi3 > .pq, .fc-hero > .pq") || (pai.matches(".mc-heroi3") ? pai.querySelector(":scope > .pq") : null);
-      setPorco(pq && pq.offsetWidth ? { x: pq.getBoundingClientRect().left - eu.left + pq.offsetWidth / 2, l: pq.offsetWidth } : null);
+      // o lugar dele parado (offsetLeft): na tela ele pode estar no meio da entrada, e a lua e a sombra ficariam para trás
+      const lugar = (x) => { let n = 0; for (; x; x = x.offsetParent) n += x.offsetLeft; return n; };
+      setPorco(pq && pq.offsetWidth ? { x: lugar(pq) - lugar(el) + pq.offsetWidth / 2, l: pq.offsetWidth } : null);
       if (ate) { const heroi = pai.querySelector(ate[0]), topo = pai.querySelector(ate[1]), base = (heroi || topo)?.getBoundingClientRect().bottom; if (base) setAlt(Math.round(base - eu.top + (heroi ? 0 : 54))); }
     };
     medir();
@@ -114,7 +117,9 @@ export function Cenario({ tipo = "minhas", larga, falta, flores = 3, ate, dep })
     return () => mo.disconnect();
   }, [larga, tipo, falta]);
   const faixa = tipo === "faixa" || (ate && dep === false);
-  const y = larga ? H - 104 : H - 90, px = porco?.x ?? w * .77, f = w / 1204;
+  const y = larga ? H - 104 : H - 90, e = larga ? Math.max(0, (w - LARGURA) / 2) : 0, wc = w - 2 * e;
+  // X: lugar na largura do conteúdo. Em tela muito larga ele fica no meio e só o céu e os morros vão até as bordas
+  const X = (a) => e + a * wc, f = wc / 1204, px = porco?.x ?? X(.77);
   const cabe = faixa ? 0 : flores;
   const chao = useMemo(() => larga
     ? { m1: [[0, 0], [.14, -26], [.34, 16], [.56, -20], [.8, 14], [1, -16]], m2: [[0, 10], [.2, 18], [.44, -10], [.7, 12], [.88, -8], [1, 4]], c: [[0, 6], [.36, -4], [.7, 3], [1, -3]] }
@@ -130,26 +135,26 @@ export function Cenario({ tipo = "minhas", larga, falta, flores = 3, ate, dep })
         <i className="q-sol" /><svg className="q-lua" viewBox="-1 -1 2 2"><Lua /></svg>
       </div>
       <svg className="q-nuvens" width={w} height="230" viewBox={`0 0 ${w} 230`}>
-        <g className="q-vai"><path d={NUVEM} transform={larga ? `translate(${.46 * w} 92) scale(1.1)` : `translate(${.64 * w} 76) scale(.8)`} /></g>
-        <g className="q-vai q-vai2"><path d={NUVEM} transform={larga ? `translate(${.88 * w} 108)` : `translate(${.05 * w} 58) scale(.55)`} /></g>
+        <g className="q-vai"><path d={NUVEM} transform={larga ? `translate(${X(.46)} 92) scale(1.1)` : `translate(${X(.64)} 76) scale(.8)`} /></g>
+        <g className="q-vai q-vai2"><path d={NUVEM} transform={larga ? `translate(${X(.88)} 108)` : `translate(${X(.05)} 58) scale(.55)`} /></g>
         <g className="q-pesadas"><path d={NUVEM} transform={`translate(${px - 82} ${larga ? 78 : 84}) scale(${larga ? 2.3 : 1.7})`} /><path className="q-n2" d={NUVEM} transform={`translate(${px + 6} ${larga ? 116 : 112}) scale(${larga ? 1.9 : 1.35})`} /></g>
       </svg>
       <svg className="q-terra" width={w} height={H} viewBox={`0 0 ${w} ${H}`}>
         <g className="q-l1"><path className="q-m1" d={morro(w, y - 74, chao.m1)} /></g>
         <g className="q-l2"><path className="q-m2" d={morro(w, y - 36, chao.m2)} /></g>
         <g className="q-l3">
-          {tipo === "minhas" && !larga && <path className="q-cerca" d={cerca(.45 * w, .7 * w, y + 2)} />}
-          {larga && !faixa && <><Arvore x={1092 * f} y={y - 14} s={1.05} cls="q-copa2" /><Arvore x={1158 * f} y={y - 6} s={.8} cls="q-copa3" /><path className="q-cerca" d={cerca(.555 * w, .7 * w, y + 1) + cerca(.8 * w, w + 6, y + 4)} /></>}
-          {tipo === "casa" && !faixa && <Casinha x={larga ? .66 * w : px - 8} y={y + 6} s={larga ? 1.25 : .98} />}
+          {tipo === "minhas" && !larga && <path className="q-cerca" d={cerca(X(.45), X(.7), y + 2)} />}
+          {larga && !faixa && <><Arvore x={e + 1092 * f} y={y - 14} s={1.05} cls="q-copa2" /><Arvore x={e + 1158 * f} y={y - 6} s={.8} cls="q-copa3" /><path className="q-cerca" d={cerca(X(.555), X(.7), y + 1) + cerca(X(.8), w + 6, y + 4)} /></>}
+          {tipo === "casa" && !faixa && <Casinha x={larga ? X(.66) : px - 8} y={y + 6} s={larga ? 1.25 : .98} />}
           <path className="q-chao" d={morro(w, y, chao.c)} />
-          {tipo === "invest" && !faixa && <Arvore x={larga ? .595 * w : Math.max(px - 106, w * .52)} y={y + 24} s={larga ? 1.5 : 1.02} moedas />}
-          {!faixa && <Pinheiro x={larga ? (tipo === "minhas" ? .8 : tipo === "casa" ? .815 : .85) * w : w * .53} y={y + (larga ? 26 : 22)} s={larga ? 1.15 : tipo === "minhas" ? .82 : 0} />}
+          {tipo === "invest" && !faixa && <Arvore x={larga ? X(.595) : Math.max(px - 106, X(.52))} y={y + 24} s={larga ? 1.5 : 1.02} moedas />}
+          {!faixa && <Pinheiro x={X(larga ? (tipo === "minhas" ? .8 : tipo === "casa" ? .815 : .85) : .53)} y={y + (larga ? 26 : 22)} s={larga ? 1.15 : tipo === "minhas" ? .82 : 0} />}
           {!faixa && porco && <ellipse className="q-som" cx={px} cy={H - (larga ? 49 : 46)} rx={porco.l * .32} ry={larga ? 9 : 7} />}
-          {(larga ? [[60, 40, 1], [300, 54, .9], [470, 44, 1], [1010, 44, 1], [1150, 56, .9]] : [[30, 46, .9], [196, 30, 1], [334, 56, .8]]).map(([a, b, s], i) => <Tufo key={i} x={larga ? a * f : a * w / 390} y={y + b} s={s} />)}
-          <g className="q-flores">{jardim.slice(0, cabe).map(([a, b], i) => <Flor key={i} i={i} x={a * w} y={y + b} cor={cores[i]} s={larga ? 1.1 : 1} />)}</g>
-          {!faixa && <><Presente x={(larga ? .8 : .605) * w} y={y + (larga ? 38 : 42)} c="#C7343D" f="#FFE08A" s={larga ? 1.1 : .8} /><Presente x={(larga ? .735 : .47) * w} y={y + (larga ? 44 : 52)} c="#2B9476" f="#FFF1CF" s={larga ? .9 : .7} />
-            <Coelho x={(larga ? (tipo === "minhas" ? .775 : .84) : .53) * w} y={y + (larga ? 22 : 20)} s={larga ? 1.15 : .8} />
-            {(larga ? [[.04, 52, 0], [.3, 48, 1], [.33, 58, 2], [.62, 44, 3], [.735, 50, 4], [.82, 46, 0], [.93, 54, 1]] : [[.035, 46, 0], [.49, 52, 1], [.6, 47, 2], [.965, 44, 3], [.07, 54, 4]]).map(([a, b, c], i) => <Ovo key={i} x={a * w} y={y + b} g={(i % 2 ? 1 : -1) * (8 + i * 2)} c={["#7FB5EA", "#F58FB0", "#F2CF4B", "#6FCB93", "#B9A6F2"][c]} s={larga ? 1.15 : .95} />)}</>}
+          {(larga ? [[60, 40, 1], [300, 54, .9], [470, 44, 1], [1010, 44, 1], [1150, 56, .9]] : [[30, 46, .9], [196, 30, 1], [334, 56, .8]]).map(([a, b, s], i) => <Tufo key={i} x={larga ? e + a * f : a * w / 390} y={y + b} s={s} />)}
+          <g className="q-flores">{jardim.slice(0, cabe).map(([a, b], i) => <Flor key={i} i={i} x={X(a)} y={y + b} cor={cores[i]} s={larga ? 1.1 : 1} />)}</g>
+          {!faixa && <><Presente x={X(larga ? .8 : .605)} y={y + (larga ? 38 : 42)} c="#C7343D" f="#FFE08A" s={larga ? 1.1 : .8} /><Presente x={X(larga ? .735 : .47)} y={y + (larga ? 44 : 52)} c="#2B9476" f="#FFF1CF" s={larga ? .9 : .7} />
+            <Coelho x={X(larga ? (tipo === "minhas" ? .775 : .84) : .53)} y={y + (larga ? 22 : 20)} s={larga ? 1.15 : .8} />
+            {(larga ? [[.04, 52, 0], [.3, 48, 1], [.33, 58, 2], [.62, 44, 3], [.735, 50, 4], [.82, 46, 0], [.93, 54, 1]] : [[.035, 46, 0], [.49, 52, 1], [.6, 47, 2], [.965, 44, 3], [.07, 54, 4]]).map(([a, b, c], i) => <Ovo key={i} x={X(a)} y={y + b} g={(i % 2 ? 1 : -1) * (8 + i * 2)} c={["#7FB5EA", "#F58FB0", "#F2CF4B", "#6FCB93", "#B9A6F2"][c]} s={larga ? 1.15 : .95} />)}</>}
         </g>
       </svg>
       {(epoca === "natal" || epoca === "carnaval") && <Varal w={w} tipo={epoca} />}
