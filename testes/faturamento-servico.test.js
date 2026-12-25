@@ -72,6 +72,26 @@ describe("uma volta do serviço", () => {
     await expect(volta(cfg, { agora: AGORA, buscar })).rejects.toThrow("venceu");
     expect(gravacoes()).toHaveLength(0);
   });
+  it("com os carimbos do lançador em dia e iguais, não pergunta nada; mudou, velho, falhou ou passou uma hora, lê", async () => {
+    let g = null;
+    const memoria = { ler: () => g, guardar: (o) => { g = o; } }, c = { agencias: "1", fechamentos: "1", lancamentos: "1", videos: "1" };
+    const em = async (min, arquivo = min) => {
+      writeFileSync(join(pasta, "carimbos.json"), JSON.stringify({ em: +AGORA + arquivo * 60e3, carimbos: c }));
+      pedidos = []; const r = await volta(cfg, { agora: new Date(+AGORA + min * 60e3), buscar, memoria }); return [r, pedidos.length];
+    };
+    expect(await em(0)).toEqual(["gravei", 5]);
+    expect(await em(1)).toEqual(["igual", 0]);
+    c.videos = "2"; expect(await em(2)).toEqual(["igual", 0]);
+    c.lancamentos = "2"; banco.lancamentos[2].valor = 60; expect(await em(3)).toEqual(["gravei", 5]);
+    expect(banco.app_data[0].data.meses["2026-12"][1].valor).toBe(60);
+    expect(await em(10, 5)).toEqual(["igual", 4]); // o lançador parou de deixar carimbo: lê como sempre
+    c.fechamentos = "2"; banco.erro = "fechamentos"; await expect(em(11)).rejects.toThrow(); banco.erro = null;
+    expect(await em(12)).toEqual(["igual", 4]);
+    expect(await em(13)).toEqual(["igual", 0]);
+    for (const n of ["takeone", "ritmo"]) sessao(n, 200);
+    expect(await em(62)).toEqual(["igual", 0]);
+    expect(await em(63)).toEqual(["gravei", 5]); // uma hora depois da última hora gravada
+  });
   it("só lê o login: o arquivo do lançador fica como estava", async () => {
     const antes = readFileSync(cfg.takeone.sessao, "utf8");
     await volta(cfg, { agora: AGORA, buscar });
