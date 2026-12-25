@@ -13,13 +13,27 @@ const TEXTOS = {
   pascoa: "Que o coelho capriche no chocolate e que as contas do mês venham levinhas.",
 };
 
-// Carnaval e Páscoa (2026-12-18): o porquinho 3D da época no cartão verde, com confete ou ovinhos atrás dele
+// O porquinho do aviso é sempre o do app, com a roupa da época, na frente do cenário.
+// tam = tamanho, pe = distância dos pés até o fim do cartão, meio = onde ele fica na largura (no Ano novo dá lugar pra garrafa).
+function Boneco({ tipo, largo }) {
+  const H = largo ? 300 : 252;
+  const { tam, pe, meio } = {
+    natal: largo ? { tam: 256, pe: 22, meio: "50%" } : { tam: 212, pe: 22, meio: "50%" },
+    ano: largo ? { tam: 250, pe: 26, meio: "38%" } : { tam: 200, pe: 26, meio: "36%" },
+  }[tipo] || { tam: largo ? 262 : 220, pe: 12, meio: "50%" };
+  return ( // os pés dele ficam a 95,4% da caixa
+    <div className="fx-porco-box" style={{ position: "absolute", left: meio, top: Math.round(H - pe - 0.954 * tam), marginLeft: -tam / 2, width: tam, height: tam }}>
+      <Porquinho tam={tam} epoca={tipo} humor="feliz" />
+    </div>
+  );
+}
+
+// Carnaval e Páscoa (2026-12-18): cartão verde com confete ou ovinhos
 const CORES_CARNAVAL = ["#F4C430", "#E8478B", "#3DB6E3", "#7C4DDB"];
 const CORES_OVOS = ["#A9D0F2", "#F7B0C6", "#EBD877", "#9FE0B6", "#CFC6F7"];
 function PalcoNovo({ tipo, largo }) {
   const H = largo ? 300 : 252;
   const W = largo ? 440 : 342;
-  const tam = largo ? 262 : 220;
   let x = 7;
   const r = (a, b) => { x = (x * 16807) % 2147483647; return a + (x % (b - a + 1)); };
   const pecas = [];
@@ -45,10 +59,6 @@ function PalcoNovo({ tipo, largo }) {
     <div className="fx-palco-f" style={{ position: "relative", height: H, background: "var(--o-heroi)", overflow: "hidden" }}>
       <svg aria-hidden="true" width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
         preserveAspectRatio="xMidYMid slice">{pecas}</svg>
-      {/* os pés dele ficam a 95,4% da caixa: em pé a 12 px do fim do cartão */}
-      <div className="fx-porco-box" style={{ position: "absolute", left: "50%", top: Math.round(H - 12 - 0.954 * tam), marginLeft: -tam / 2, width: tam, height: tam }}>
-        <Porquinho tam={tam} epoca={tipo} humor="feliz" />
-      </div>
     </div>
   );
 }
@@ -96,9 +106,12 @@ export default function AvisoFesta({ aviso, onFechar }) {
         <div className="fx-entra">
           <div className="fx-cartao" role="dialog" aria-modal="true" aria-labelledby="fx-tit">
             {/* arte fixa do próprio app (gerada do quadro), sem nada vindo de fora */}
-            {arte && (arte.PALCO[tipo]
-              ? <div dangerouslySetInnerHTML={{ __html: arte.PALCO[tipo][largo ? "mac" : "cel"] }} />
-              : <PalcoNovo tipo={tipo} largo={largo} />)}
+            {arte && (
+              <div style={{ position: "relative", overflow: "hidden" }}>
+                {arte.PALCO[tipo] ? <div dangerouslySetInnerHTML={{ __html: arte.PALCO[tipo][largo ? "mac" : "cel"] }} /> : <PalcoNovo tipo={tipo} largo={largo} />}
+                <Boneco tipo={tipo} largo={largo} />
+              </div>
+            )}
             <div className="fx-corpo">
               <h2 id="fx-tit" className="fx-tx1">{titulo}<span>.</span></h2>
               <p className="fx-tx2">{TEXTOS[tipo]}</p>

@@ -23,11 +23,24 @@ describe("arte das épocas sob demanda", () => {
     vi.resetModules();
     const { default: AvisoFesta } = await import("../src/festas/AvisoFesta.jsx");
     const { el, fim } = await montar(AvisoFesta, natal);
-    await vi.waitFor(() => expect(el.querySelector(".fx-porco-svg")).toBeTruthy());
+    await vi.waitFor(() => expect(el.querySelector(".fx-palco-f .fx-neve")).toBeTruthy());
     expect(el.textContent).toContain("Feliz Natal");
     expect(el.querySelector("button.fx-bt")).toBeTruthy();
     expect(el.querySelector("style").textContent).toContain(".fx-porco-svg"); // CSS_FESTA entrou
     fim();
+  });
+
+  it("nos quatro avisos o porquinho é o do app, com a roupa da festa (nunca mais o antigo)", async () => {
+    vi.resetModules();
+    const { default: AvisoFesta } = await import("../src/festas/AvisoFesta.jsx");
+    for (const tipo of ["natal", "ano", "carnaval", "pascoa"]) {
+      const { el, fim } = await montar(AvisoFesta, { tipo, ano: 2027, chave: "x", titulo: "Festa" });
+      await vi.waitFor(() => expect(el.querySelectorAll(".pq")).toHaveLength(1));
+      expect(el.querySelector(".pq").dataset.roupa).toBe(tipo);
+      expect(el.querySelector(".fx-porco")).toBeNull();
+      expect(!!el.querySelector(".fx-garrafa")).toBe(tipo === "ano");
+      fim();
+    }
   });
 
   it("sem a arte (falhou ao baixar): o aviso aparece só com texto e botão, e o botão fecha", async () => {
@@ -37,7 +50,7 @@ describe("arte das épocas sob demanda", () => {
     const onFechar = vi.fn();
     const { el, fim } = await montar(AvisoFesta, natal, onFechar);
     await vi.waitFor(() => expect(el.textContent).toContain("Feliz Natal"));
-    expect(el.querySelector(".fx-porco-svg")).toBeNull();
+    expect(el.querySelector(".fx-palco-f, .pq")).toBeNull();
     vi.useFakeTimers();
     act(() => el.querySelector("button.fx-bt").click());
     act(() => vi.advanceTimersByTime(400));

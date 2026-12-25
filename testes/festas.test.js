@@ -139,7 +139,7 @@ describe("no app", () => {
     const aviso = document.querySelector(".fx-aviso");
     expect(aviso).toBeTruthy();
     expect(aviso.textContent).toContain("Feliz Natal");
-    expect(document.querySelector(".fx-gorro")).toBeTruthy();
+    expect(aviso.querySelector(".pq").dataset.roupa).toBe("natal");
     // tocar fora não fecha
     await act(async () => { document.querySelector(".fx-veu").click(); });
     await andar(400);
